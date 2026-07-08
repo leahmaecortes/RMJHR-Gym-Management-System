@@ -1,0 +1,213 @@
+﻿@page
+@model RMJHR_Gym.Pages.DashboardModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="p-4 w-100">
+    <div class="mb-4">
+        <h3 class="fw-bold m-0">Dashboard</h3>
+        <span class="text-muted small">Welcome back! Here's what's happening at RMJHR Gym.</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Total Members</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.TotalMembers</h3>
+                </div>
+                <div class="kpi-icon bg-blue-light"><i class="bi bi-people"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Active Members</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.ActiveMembers</h3>
+                </div>
+                <div class="kpi-icon bg-green-light"><i class="bi bi-person-check"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Expired Members</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.ExpiredMembers</h3>
+                </div>
+                <div class="kpi-icon bg-red-light"><i class="bi bi-person-x"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Today's Attendance</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.TodayAttendance</h3>
+                </div>
+                <div class="kpi-icon bg-purple-light"><i class="bi bi-clipboard-check"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Today's Income</span>
+                    <h3 class="fw-bold m-0 mt-1">&#8369;@Model.TodayIncome.ToString("N2")</h3>
+                </div>
+                <div class="kpi-icon bg-green-light"><i class="bi bi-currency-dollar"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Monthly Sales</span>
+                    <h3 class="fw-bold m-0 mt-1">&#8369;@Model.MonthlySales.ToString("N2")</h3>
+                </div>
+                <div class="kpi-icon bg-blue-light"><i class="bi bi-graph-up-arrow"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Total Equipment</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.TotalEquipment</h3>
+                </div>
+                <div class="kpi-icon bg-blue-light"><i class="bi bi-box-seam"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="text-muted small fw-medium">Low Stock Alert</span>
+                    <h3 class="fw-bold m-0 mt-1">@Model.LowStockAlertCount</h3>
+                </div>
+                <div class="kpi-icon bg-orange-light"><i class="bi bi-exclamation-triangle"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-7">
+            <div class="bg-white p-4 rounded-3 shadow-sm h-100">
+                <h6 class="fw-bold mb-3">Daily Attendance (Last 7 Days)</h6>
+                <div style="height: 220px; position: relative;">
+                    <canvas id="attendanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="bg-white p-4 rounded-3 shadow-sm h-100">
+                <h6 class="fw-bold mb-3">Membership Status</h6>
+                <div class="d-flex justify-content-center" style="height: 220px; position: relative;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-7">
+            <div class="bg-white p-4 rounded-3 shadow-sm h-100">
+                <h6 class="fw-bold mb-3">Recent Payments</h6>
+                <div class="table-responsive">
+                    <table class="table table-borderless align-middle m-0">
+                        <tbody>
+                            @foreach (var payment in Model.RecentPayments)
+                            {
+                                <tr class="border-bottom" style="border-color: #f1f5f9 !important;">
+                                    <td class="ps-0 py-3">
+                                        <div class="fw-bold text-dark">@payment.MemberName</div>
+                                        <small class="text-muted">@payment.Date &middot; @payment.Method</small>
+                                    </td>
+                                    <td class="text-end fw-bold text-dark">&#8369;@payment.Amount.ToString("N2")</td>
+                                    <td class="text-end pe-0">
+                                        <span class="status-badge @(payment.Status == "Verified" ? "status-verified" : "status-pending")">
+                                            @payment.Status
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="bg-white p-4 rounded-3 shadow-sm h-100">
+                <h6 class="fw-bold mb-3">Alerts</h6>
+                <div>
+                    @foreach (var alert in Model.SystemAlerts)
+                    {
+                        var alertClass = alert.Type switch
+                        {
+                                    "Warning" => "alert-custom-warning",
+                                    "Info" => "alert-custom-info",
+                                    "Danger" => "alert-custom-danger",
+                            _ => "alert-custom-info"
+                        };
+
+                        var iconClass = alert.Type switch
+                        {
+                                    "Warning" => "bi bi-exclamation-triangle",
+                                    "Info" => "bi bi-currency-dollar",
+                                    "Danger" => "bi bi-box-seam",
+                            _ => "bi bi-info-circle"
+                        };
+
+                        <div class="alert-custom @alertClass">
+                            <i class="@iconClass fs-5"></i>
+                            <div class="flex-grow-1">@alert.Message</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ctxAttendance = document.getElementById('attendanceChart').getContext('2d');
+    new Chart(ctxAttendance, {
+        type: 'bar',
+        data: {
+            labels: ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'],
+            datasets: [{
+                data: @Html.Raw(Json.Serialize(Model.WeeklyAttendance)),
+                backgroundColor: '#3b82f6',
+                borderRadius: 4,
+                barThickness: 36
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                y: { min: 0, max: 4, ticks: { stepSize: 1, color: '#94a3b8' } }
+            }
+        }
+    });
+
+    const ctxStatus = document.getElementById('statusChart').getContext('2d');
+    new Chart(ctxStatus, {
+        type: 'pie',
+        data: {
+            labels: ['Active: 2', 'Near Expiry: 2', 'Expired: 2'],
+            datasets: [{
+                data: [@Model.ActiveMembers, @Model.ExpiredMembers, 2],
+                backgroundColor: ['#3b82f6', '#f59e0b', '#ef4444']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 12, font: { size: 13 } } }
+            }
+        }
+    });
+</script>
