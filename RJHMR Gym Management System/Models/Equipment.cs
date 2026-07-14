@@ -21,7 +21,7 @@ namespace GymManagement.Models
         [Required]
         public string Condition { get; set; } = "Good";
 
-        public string? Notes { get; set; }
+       
 
         // Helper property to check low stock status
         public bool IsLowStock => Quantity <= LowStockThreshold;

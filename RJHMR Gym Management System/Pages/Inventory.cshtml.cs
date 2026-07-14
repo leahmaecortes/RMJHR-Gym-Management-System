@@ -27,13 +27,13 @@ namespace RMJHR_Gym_Management_System.Pages
         // Temporary static list to mimic database state across page reloads
         private static List<InventoryItem> _dbMockData = new()
         {
-            new() { Id = "EQP-07777971", Name = "Treadmill", Quantity = 5, Condition = "Good", LowStockThreshold = 2 },
-            new() { Id = "EQP-000001", Name = "Dumbbells (10kg pair)", Quantity = 8, Condition = "Good", LowStockThreshold = 2 },
-            new() { Id = "EQP-000002", Name = "Bench Press", Quantity = 3, Condition = "Good", LowStockThreshold = 2 },
-            new() { Id = "EQP-000003", Name = "Yoga Mat", Quantity = 1, Condition = "Good", LowStockThreshold = 2 },
-            new() { Id = "EQP-000004", Name = "Leg Press Machine", Quantity = 1, Condition = "Needs Repair", LowStockThreshold = 2 },
-            new() { Id = "EQP-000005", Name = "Resistance Bands", Quantity = 2, Condition = "Good", LowStockThreshold = 2 },
-            new() { Id = "EQP-000006", Name = "Cable Machine", Quantity = 2, Condition = "Good", LowStockThreshold = 3 }
+            new() { Id = "EQP-000001", Name = "Treadmill", Quantity = 5, Condition = "Good", LowStockThreshold = 2 },
+            new() { Id = "EQP-000002", Name = "Dumbbells (10kg pair)", Quantity = 8, Condition = "Good", LowStockThreshold = 2 },
+            new() { Id = "EQP-000003", Name = "Bench Press", Quantity = 3, Condition = "Good", LowStockThreshold = 2 },
+            new() { Id = "EQP-000004", Name = "Yoga Mat", Quantity = 1, Condition = "Good", LowStockThreshold = 2 },
+            new() { Id = "EQP-000005", Name = "Leg Press Machine", Quantity = 1, Condition = "Needs Repair", LowStockThreshold = 2 },
+            new() { Id = "EQP-000006", Name = "Resistance Bands", Quantity = 2, Condition = "Good", LowStockThreshold = 2 },
+            new() { Id = "EQP-000007", Name = "Cable Machine", Quantity = 2, Condition = "Good", LowStockThreshold = 3 }
         };
 
         public void OnGet()
@@ -64,8 +64,15 @@ namespace RMJHR_Gym_Management_System.Pages
                 return RedirectToPage();
             }
 
-            // Auto generate next incremental ID sequence
-            int nextIdNum = _dbMockData.Count + 1;
+            // Auto generate next incremental ID sequence by parsing sequential formats, filtering out anomalies
+            int maxIdNum = _dbMockData
+                .Select(i => i.Id.Replace("EQP-", ""))
+                .Where(id => id.Length == 6 && int.TryParse(id, out _))
+                .Select(int.Parse)
+                .DefaultIfEmpty(0)
+                .Max();
+
+            int nextIdNum = maxIdNum + 1;
             NewEquipment.Id = $"EQP-{nextIdNum:D6}";
 
             _dbMockData.Add(NewEquipment);
@@ -87,6 +94,43 @@ namespace RMJHR_Gym_Management_System.Pages
             }
             return RedirectToPage();
         }
+
+        // ==========================================
+        // ADDED: FUNCTIONAL UPDATE PIECES BELOW HERE
+        // ==========================================
+
+        [BindProperty]
+        public InventoryItem SelectedEquipment { get; set; } = new();
+
+        // AJAX GET endpoint for loading existing record data into your Edit Modal fields
+        public JsonResult OnGetEquipmentDetails(string id)
+        {
+            var item = _dbMockData.FirstOrDefault(i => i.Id == id);
+            return new JsonResult(item);
+        }
+
+        // Action handler to save the modified values back to the static list state
+        public IActionResult OnPostUpdateEquipment()
+        {
+            if (SelectedEquipment == null || string.IsNullOrWhiteSpace(SelectedEquipment.Name))
+            {
+                return RedirectToPage();
+            }
+
+            var item = _dbMockData.FirstOrDefault(i => i.Id == SelectedEquipment.Id);
+            if (item != null)
+            {
+                item.Name = SelectedEquipment.Name;
+                item.Quantity = SelectedEquipment.Quantity;
+                item.LowStockThreshold = SelectedEquipment.LowStockThreshold;
+                item.Condition = SelectedEquipment.Condition;
+                item.Notes = SelectedEquipment.Notes;
+
+                TempData["ToastNotification"] = "Equipment updated";
+            }
+
+            return RedirectToPage();
+        }
     }
 
     public class InventoryItem
@@ -95,7 +139,7 @@ namespace RMJHR_Gym_Management_System.Pages
         public string Name { get; set; } = string.Empty;
         public int Quantity { get; set; } = 1;
         public int LowStockThreshold { get; set; } = 2; // Matches form inputs field 
-        public string Condition { get; set; } = "Good"; // Good, Needs Repair
+        public string Condition { get; set; } = "Good"; // Good, Needs Repair, Damaged
         public string? Notes { get; set; }
 
         // Evaluation helper check for conditional badge text styles
