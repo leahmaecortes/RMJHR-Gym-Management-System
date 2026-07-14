@@ -1,0 +1,422 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.EquipmentModel
+@{
+    ViewData["Title"] = "Equipment Management";
+}
+
+<style>
+    .equipment-shell {
+        width: 100%;
+        padding: 2rem;
+        background:
+            radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%),
+            radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%),
+            linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+    }
+
+    .equipment-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%);
+        color: #fff;
+        border-radius: 24px;
+        padding: 1.75rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
+    }
+
+    .equipment-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+        background-size: 42px 42px;
+        opacity: 0.14;
+        pointer-events: none;
+    }
+
+    .equipment-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.8rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(8px);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    .equipment-stat {
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 18px;
+        padding: 1.1rem;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .equipment-stat .icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+
+    .stat-blue { background: #eff6ff; color: #2563eb; }
+    .stat-amber { background: #fffbeb; color: #d97706; }
+    .stat-red { background: #fef2f2; color: #dc2626; }
+    .stat-emerald { background: #ecfdf5; color: #059669; }
+
+    .panel-card {
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(226, 232, 240, 0.85);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .search-input {
+        background: #fff;
+        border: 1px solid #dbe4f0;
+        border-radius: 14px;
+        padding-left: 2.75rem;
+        min-height: 46px;
+    }
+
+    .search-wrap {
+        position: relative;
+    }
+
+    .search-wrap .bi-search {
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+    }
+
+    .filter-select {
+        min-height: 46px;
+        border-radius: 14px;
+        border: 1px solid #dbe4f0;
+        min-width: 180px;
+    }
+
+    .table-shell {
+        overflow: hidden;
+    }
+
+    .equipment-table thead th {
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        color: #64748b;
+        text-transform: uppercase;
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 1rem;
+    }
+
+    .equipment-table tbody td {
+        padding-top: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .condition-badge {
+        padding: 0.38rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .condition-good { background: #dcfce7; color: #166534; }
+    .condition-repair { background: #fef3c7; color: #92400e; }
+    .condition-damaged { background: #fee2e2; color: #991b1b; }
+
+    .low-stock {
+        color: #dc2626;
+        font-weight: 700;
+    }
+
+    .action-btn {
+        background: transparent;
+        border: 0;
+        color: #64748b;
+        padding: 0.25rem;
+        font-size: 1.05rem;
+    }
+
+    .action-btn:hover {
+        color: #2563eb;
+    }
+
+    .action-delete:hover {
+        color: #dc2626;
+    }
+
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+        color: #64748b;
+    }
+</style>
+
+<div class="equipment-shell">
+    <div class="equipment-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="me-auto">
+                    <div class="equipment-chip mb-3">
+                        <i class="bi bi-box-seam"></i>
+                        Equipment control center
+                    </div>
+                    <h2 class="fw-bold mb-2">Equipment Management</h2>
+                    <p class="mb-0 text-white-50" style="max-width: 720px;">
+                        Track gym equipment details and maintenance condition from one workspace.
+                    </p>
+                </div>
+                <button class="btn btn-light fw-semibold px-4 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#addEquipmentModal">
+                    <i class="bi bi-plus-lg me-2"></i>Add Equipment
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="equipment-stat d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium">Total Equipment</div>
+                    <h3 class="fw-bold m-0 mt-1">@Model.TotalEquipment</h3>
+                </div>
+                <div class="icon stat-blue"><i class="bi bi-box-seam"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="equipment-stat d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium">Good Condition</div>
+                    <h3 class="fw-bold m-0 mt-1">@Model.GoodConditionCount</h3>
+                </div>
+                <div class="icon stat-amber"><i class="bi bi-exclamation-triangle"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="equipment-stat d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium">Needs Repair</div>
+                    <h3 class="fw-bold m-0 mt-1">@Model.NeedsRepairCount</h3>
+                </div>
+                <div class="icon stat-red"><i class="bi bi-wrench-adjustable-circle"></i></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="equipment-stat d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium">Damaged</div>
+                    <h3 class="fw-bold m-0 mt-1">@Model.DamagedCount</h3>
+                </div>
+                <div class="icon stat-emerald"><i class="bi bi-shield-check"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <form method="get" class="row g-3 align-items-center">
+            <div class="col-lg-8">
+                <div class="search-wrap">
+                    <i class="bi bi-search"></i>
+                    <input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search by name or equipment ID..." onchange="this.form.submit();" />
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <select asp-for="ConditionFilter" class="form-select filter-select" onchange="this.form.submit();">
+                    <option value="All">All Conditions</option>
+                    <option value="Good">Good</option>
+                    <option value="Needs Repair">Needs Repair</option>
+                    <option value="Damaged">Damaged</option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <div class="panel-card table-shell">
+        <div class="table-responsive">
+            <table class="table equipment-table align-middle m-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">ID</th>
+                        <th>Equipment</th>
+                        <th>Condition</th>
+                        <th class="text-end pe-4"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.EquipmentList.Any())
+                    {
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty-state">
+                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                    No equipment matches your current filters.
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.EquipmentList)
+                        {
+                            <tr>
+                                <td class="ps-4 text-secondary">@item.Id</td>
+                                <td class="fw-semibold">@item.Name</td>
+                                <td>
+                                    @if (item.Condition == "Good")
+                                    {
+                                        <span class="condition-badge condition-good">@item.Condition</span>
+                                    }
+                                    else if (item.Condition == "Needs Repair")
+                                    {
+                                        <span class="condition-badge condition-repair">@item.Condition</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="condition-badge condition-damaged">@item.Condition</span>
+                                    }
+                                </td>
+                                <td class="text-end pe-4">
+                                    <button type="button" class="action-btn me-2" title="Edit equipment" onclick="openEditModal('@item.Id')">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Delete this equipment item?');">
+                                        <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
+                                        <input type="hidden" name="ConditionFilter" value="@Model.ConditionFilter" />
+                                        <button type="submit" class="action-btn action-delete" title="Delete equipment">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addEquipmentModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0 pt-3 px-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1">Add Equipment</h5>
+                    <small class="text-muted">Create a new equipment record for the gym floor.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-page-handler="AddEquipment">
+                <div class="modal-body px-4 py-3">
+                    <input type="hidden" asp-for="SearchTerm" />
+                    <input type="hidden" asp-for="ConditionFilter" />
+                    <div class="mb-3">
+                        <label asp-for="NewEquipment.Name" class="form-label fw-semibold">Equipment Name *</label>
+                        <input asp-for="NewEquipment.Name" class="form-control" placeholder="e.g. Battle ropes" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewEquipment.Condition" class="form-label fw-semibold">Condition *</label>
+                        <select asp-for="NewEquipment.Condition" class="form-select">
+                            <option value="Good" selected>Good</option>
+                            <option value="Needs Repair">Needs Repair</option>
+                            <option value="Damaged">Damaged</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4">Add Equipment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editEquipmentModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0 pt-3 px-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1">Edit Equipment</h5>
+                    <small class="text-muted">Update the selected equipment details.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-page-handler="UpdateEquipment">
+                <input type="hidden" asp-for="SelectedEquipment.Id" id="editEquipmentId" />
+                <input type="hidden" asp-for="SearchTerm" />
+                <input type="hidden" asp-for="ConditionFilter" />
+                <div class="modal-body px-4 py-3">
+                    <div class="mb-3">
+                        <label asp-for="SelectedEquipment.Name" class="form-label fw-semibold">Equipment Name *</label>
+                        <input asp-for="SelectedEquipment.Name" id="editEquipmentName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="SelectedEquipment.Condition" class="form-label fw-semibold">Condition *</label>
+                        <select asp-for="SelectedEquipment.Condition" id="editCondition" class="form-select">
+                            <option value="Good">Good</option>
+                            <option value="Needs Repair">Needs Repair</option>
+                            <option value="Damaged">Damaged</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-4" style="z-index: 1080;">
+    <div id="equipmentToast" class="toast align-items-center bg-white border-0 shadow-lg rounded-3 p-2" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="3500">
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="toast-body fw-medium text-dark" id="equipmentToastMessage"></div>
+            <button type="button" class="btn-close me-2" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var serverMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastMessage"]?.ToString() ?? ""));
+            if (serverMessage && serverMessage.trim() !== "") {
+                var toastMessageElement = document.getElementById('equipmentToastMessage');
+                var toastElement = document.getElementById('equipmentToast');
+                if (toastMessageElement && toastElement) {
+                    toastMessageElement.innerText = serverMessage;
+                    new bootstrap.Toast(toastElement).show();
+                }
+            }
+        });
+
+        function openEditModal(id) {
+            fetch(`?handler=EquipmentDetails&id=${id}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (!data) {
+                        return;
+                    }
+
+                    document.getElementById('editEquipmentId').value = data.id;
+                    document.getElementById('editEquipmentName').value = data.name;
+                    document.getElementById('editCondition').value = data.condition;
+
+                    new bootstrap.Modal(document.getElementById('editEquipmentModal')).show();
+                });
+        }
+    </script>
+}

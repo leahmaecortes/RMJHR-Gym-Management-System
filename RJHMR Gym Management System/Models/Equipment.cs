@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace GymManagement.Models
 {
@@ -11,19 +11,15 @@ namespace GymManagement.Models
         public string Name { get; set; } = string.Empty;
 
         [Required]
-        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1")]
-        public int Quantity { get; set; } = 1;
-
-        [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Threshold cannot be negative")]
-        public int LowStockThreshold { get; set; } = 2;
-
-        [Required]
         public string Condition { get; set; } = "Good";
 
-       
-
-        // Helper property to check low stock status
-        public bool IsLowStock => Quantity <= LowStockThreshold;
+        public string Brand { get; set; } = string.Empty;
+        public string Model { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Status { get; set; } = "Active";
+        public DateTime? PurchaseDate { get; set; }
+        public string Location { get; set; } = string.Empty;
+        public string Notes { get; set; } = string.Empty;
+        public string Image { get; set; } = string.Empty;
     }
 }
