@@ -1,5 +1,5 @@
 ﻿@page
-@model RMJHR_Gym_Management_System.Pages.InventoryModel
+@model RJHMR_Gym_Management_System.Pages.InventoryModel
 @{
     ViewData["Title"] = "Inventory Management";
 }
@@ -312,7 +312,7 @@
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             // Evaluates if the backend pipeline pushed an addition feedback item flag
-            var serverMessage = "@(TempData["ToastNotification"] != null ? TempData["ToastNotification"].ToString() : "")";
+            var serverMessage = "@(TempData["ToastNotification"]?.ToString() ?? "")";
 
             if (serverMessage && serverMessage.trim() !== "") {
                 var toastEl = document.getElementById('actionFeedbackToast');

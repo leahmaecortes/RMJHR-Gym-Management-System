@@ -1,4 +1,4 @@
-using GymManagement.Models;
+using RJHMR_Gym_Management_System.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -7,44 +7,109 @@ namespace RJHMR_Gym_Management_System.Pages
     public class EquipmentModel : PageModel
     {
         [BindProperty(SupportsGet = true)]
-        public string SearchTerm { get; set; } = string.Empty;
+        public string? SearchTerm { get; set; } = string.Empty;
 
         [BindProperty(SupportsGet = true)]
         public string ConditionFilter { get; set; } = "All";
 
         [BindProperty]
-        public Equipment NewEquipment { get; set; } = new();
+        public Equipment NewEquipment { get; set; } = new() { Condition = string.Empty };
 
         [BindProperty]
         public Equipment SelectedEquipment { get; set; } = new();
 
         public List<Equipment> EquipmentList { get; set; } = new();
 
-        public int TotalEquipment => EquipmentList.Count;
-        public int GoodConditionCount => EquipmentList.Count(item => item.Condition == "Good");
-        public int NeedsRepairCount => EquipmentList.Count(item => item.Condition == "Needs Repair");
-        public int DamagedCount => EquipmentList.Count(item => item.Condition == "Damaged");
+        public int TotalEquipment { get; private set; }
+        public int GoodConditionCount { get; private set; }
+        public int UnderMaintenanceCount { get; private set; }
+        public int DamagedCount { get; private set; }
 
         public void OnGet()
         {
-            EquipmentList = ApplyFilters(EquipmentCatalog.GetSnapshot());
+            var allEquipment = EquipmentCatalog.GetSnapshot();
+            EquipmentList = ApplyFilters(allEquipment);
+            UpdateStatistics(EquipmentList);
         }
 
         public IActionResult OnPostAddEquipment()
         {
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(NewEquipment.Name))
+            ModelState.Clear();
+
+            var name = NewEquipment.Name?.Trim() ?? string.Empty;
+            var condition = NewEquipment.Condition?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(name))
             {
-                TempData["ToastMessage"] = "Please fill out the required equipment fields.";
-                return RedirectToPage(new { SearchTerm, ConditionFilter });
+                ModelState.AddModelError("NewEquipment.Name", "Equipment Name is required.");
             }
 
-            NewEquipment.Id = EquipmentCatalog.GenerateNextId();
-            NewEquipment.Name = NewEquipment.Name.Trim();
-            NewEquipment.Condition = NewEquipment.Condition.Trim();
-            EquipmentCatalog.Add(NewEquipment);
+            if (condition is not ("Good" or "Under Maintenance" or "Damaged"))
+            {
+                ModelState.AddModelError("NewEquipment.Condition", "Select a valid equipment condition.");
+            }
 
-            TempData["ToastMessage"] = "Equipment added";
-            return RedirectToPage(new { SearchTerm, ConditionFilter });
+            if (!string.IsNullOrWhiteSpace(name) && EquipmentCatalog.NameExists(name))
+            {
+                ModelState.AddModelError("NewEquipment.Name", "An equipment item with this name already exists.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return new JsonResult(new
+                {
+                    success = false,
+                    errors = GetValidationErrors()
+                });
+            }
+
+            try
+            {
+                NewEquipment.Id = EquipmentCatalog.GenerateNextId();
+                NewEquipment.Name = name;
+                NewEquipment.Condition = condition;
+                if (!EquipmentCatalog.Add(NewEquipment))
+                {
+                    ModelState.AddModelError("NewEquipment.Name", "An equipment item with this name already exists.");
+                    return new JsonResult(new
+                    {
+                        success = false,
+                        errors = GetValidationErrors()
+                    });
+                }
+
+                var allEquipment = EquipmentCatalog.GetSnapshot();
+                var filteredEquipment = ApplyFilters(allEquipment);
+                return new JsonResult(new
+                {
+                    success = true,
+                    message = "Equipment added successfully.",
+                    items = filteredEquipment,
+                    statistics = CreateStatistics(filteredEquipment)
+                });
+            }
+            catch
+            {
+                return new JsonResult(new
+                {
+                    success = false,
+                    errors = new Dictionary<string, string[]>
+                    {
+                        [string.Empty] = new[] { "The equipment could not be saved. Please try again." }
+                    }
+                });
+            }
+        }
+
+        public JsonResult OnGetEquipmentData()
+        {
+            var allEquipment = EquipmentCatalog.GetSnapshot();
+            var filteredEquipment = ApplyFilters(allEquipment);
+            return new JsonResult(new
+            {
+                items = filteredEquipment,
+                statistics = CreateStatistics(filteredEquipment)
+            });
         }
 
         public IActionResult OnPostUpdateEquipment()
@@ -84,6 +149,37 @@ namespace RJHMR_Gym_Management_System.Pages
             return new JsonResult(EquipmentCatalog.Find(id));
         }
 
+        private void UpdateStatistics(List<Equipment> allEquipment)
+        {
+            var statistics = CreateStatistics(allEquipment);
+            TotalEquipment = statistics.TotalEquipment;
+            GoodConditionCount = statistics.GoodConditionCount;
+            UnderMaintenanceCount = statistics.UnderMaintenanceCount;
+            DamagedCount = statistics.DamagedCount;
+        }
+
+        private static EquipmentStatistics CreateStatistics(List<Equipment> allEquipment)
+        {
+            return new EquipmentStatistics
+            {
+                TotalEquipment = allEquipment.Count,
+                GoodConditionCount = allEquipment.Count(item => item.Condition == "Good"),
+                UnderMaintenanceCount = allEquipment.Count(item => item.Condition == "Under Maintenance"),
+                DamagedCount = allEquipment.Count(item => item.Condition == "Damaged")
+            };
+        }
+
+        private Dictionary<string, string[]> GetValidationErrors()
+        {
+            return ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value!.Errors
+                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "The value is invalid." : error.ErrorMessage)
+                        .ToArray());
+        }
+
         private List<Equipment> ApplyFilters(List<Equipment> items)
         {
             var filtered = items.AsEnumerable();
@@ -91,8 +187,8 @@ namespace RJHMR_Gym_Management_System.Pages
             if (!string.IsNullOrWhiteSpace(SearchTerm))
             {
                 filtered = filtered.Where(item =>
-                    item.Name.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ||
-                    item.Id.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase));
+                    item.Name.Contains(SearchTerm!, StringComparison.OrdinalIgnoreCase) ||
+                    item.Id.Contains(SearchTerm!, StringComparison.OrdinalIgnoreCase));
             }
 
             if (!string.IsNullOrWhiteSpace(ConditionFilter) && ConditionFilter != "All")
@@ -101,9 +197,24 @@ namespace RJHMR_Gym_Management_System.Pages
             }
 
             return filtered
-                .OrderBy(item => item.Condition)
-                .ThenBy(item => item.Name)
+                .OrderByDescending(item => GetEquipmentNumber(item.Id))
                 .ToList();
+        }
+
+        private static int GetEquipmentNumber(string id)
+        {
+            var prefixLength = id.StartsWith("EQ-", StringComparison.OrdinalIgnoreCase) ? 3 :
+                id.StartsWith("EQP-", StringComparison.OrdinalIgnoreCase) ? 4 : 0;
+
+            return prefixLength > 0 && int.TryParse(id[prefixLength..], out var number) ? number : 0;
+        }
+
+        private sealed class EquipmentStatistics
+        {
+            public int TotalEquipment { get; set; }
+            public int GoodConditionCount { get; set; }
+            public int UnderMaintenanceCount { get; set; }
+            public int DamagedCount { get; set; }
         }
     }
 }

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System;
 using System.Collections.Generic;
 
-namespace RMJHR_Gym.Pages
+namespace RJHMR_Gym_Management_System.Pages
 {
     public class DashboardModel : PageModel
     {

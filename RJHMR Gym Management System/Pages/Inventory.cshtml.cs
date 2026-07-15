@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace RMJHR_Gym_Management_System.Pages
+namespace RJHMR_Gym_Management_System.Pages
 {
     public class InventoryModel : PageModel
     {

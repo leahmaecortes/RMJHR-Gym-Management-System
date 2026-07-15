@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace RMJHRGymManagement.Models
+namespace RJHMR_Gym_Management_System.Models
 {
     public class User
     {

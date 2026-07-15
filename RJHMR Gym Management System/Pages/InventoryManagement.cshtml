@@ -5,195 +5,28 @@
 }
 
 <style>
-    .inventory-shell {
-        width: 100%;
-        padding: 2rem;
-        background:
-            radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%),
-            radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%),
-            linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
-    }
-
-    .inventory-hero {
-        background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%);
-        color: #fff;
-        border-radius: 24px;
-        padding: 1.75rem;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
-    }
-
-    .inventory-hero::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-        background-size: 42px 42px;
-        opacity: 0.14;
-        pointer-events: none;
-    }
-
-    .inventory-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.45rem 0.8rem;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.12);
-        backdrop-filter: blur(8px);
-        font-size: 0.82rem;
-        font-weight: 600;
-    }
-
-    .inventory-stat {
-        background: rgba(255, 255, 255, 0.92);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-radius: 18px;
-        padding: 1.1rem;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-    }
-
-    .inventory-stat .icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 14px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.2rem;
-    }
-
-    .stat-blue { background: #eff6ff; color: #2563eb; }
-    .stat-amber { background: #fffbeb; color: #d97706; }
-    .stat-red { background: #fef2f2; color: #dc2626; }
-    .stat-emerald { background: #ecfdf5; color: #059669; }
-
-    .panel-card {
-        background: rgba(255, 255, 255, 0.94);
-        border: 1px solid rgba(226, 232, 240, 0.85);
-        border-radius: 20px;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-    }
-
-    .search-input {
-        background: #fff;
-        border: 1px solid #dbe4f0;
-        border-radius: 14px;
-        padding-left: 2.75rem;
-        min-height: 46px;
-    }
-
-    .search-wrap {
-        position: relative;
-    }
-
-    .search-wrap .bi-search {
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #94a3b8;
-    }
-
-    .filter-select {
-        min-height: 46px;
-        border-radius: 14px;
-        border: 1px solid #dbe4f0;
-    }
-
-    .table-shell {
-        overflow: hidden;
-    }
-
-    .inventory-table thead th {
-        font-size: 0.78rem;
-        letter-spacing: 0.08em;
-        color: #64748b;
-        text-transform: uppercase;
-        border-bottom: 1px solid #e2e8f0;
-        padding-bottom: 1rem;
-    }
-
-    .inventory-table tbody td {
-        padding-top: 1rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid #f1f5f9;
-    }
-
-    .badge-status {
-        padding: 0.38rem 0.75rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-    }
-
-    .status-in-stock { background: #dcfce7; color: #166534; }
-    .status-low-stock { background: #fef3c7; color: #92400e; }
-    .status-out-stock { background: #fee2e2; color: #991b1b; }
-
-    .action-btn {
-        background: transparent;
-        border: 0;
-        color: #64748b;
-        padding: 0.25rem;
-        font-size: 1.05rem;
-    }
-
-    .action-btn:hover {
-        color: #2563eb;
-    }
-
-    .action-delete:hover {
-        color: #dc2626;
-    }
-
-    .section-heading {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #0f172a;
-        margin-bottom: 0.85rem;
-        letter-spacing: 0.03em;
-    }
-
-    .report-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 18px;
-        background: #fff;
-        height: 100%;
-    }
-
-    .empty-state {
-        padding: 3rem 1rem;
-        text-align: center;
-        color: #64748b;
-    }
-
-    .history-badge {
-        padding: 0.3rem 0.65rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-
-    .history-in { background: #dcfce7; color: #166534; }
-    .history-out { background: #fee2e2; color: #991b1b; }
-    .history-adjust { background: #e0f2fe; color: #075985; }
-
-    .modal-title small {
-        display: block;
-        margin-top: 0.2rem;
-    }
-
-    @@media print {
-        .inventory-shell .no-print,
-        .inventory-shell .modal,
-        .inventory-shell .toast-container {
-            display: none !important;
-        }
-    }
+    .inventory-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%), linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+    .inventory-hero { background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18); }
+    .inventory-hero::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px); background-size: 42px 42px; opacity: 0.14; pointer-events: none; }
+    .inventory-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); font-size: 0.82rem; font-weight: 600; }
+    .inventory-stat { background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 18px; padding: 1.1rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
+    .inventory-stat .icon { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+    .stat-blue { background: #eff6ff; color: #2563eb; } .stat-amber { background: #fffbeb; color: #d97706; } .stat-red { background: #fef2f2; color: #dc2626; } .stat-emerald { background: #ecfdf5; color: #059669; }
+    .panel-card { background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(226, 232, 240, 0.85); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
+    .search-input { background: #fff; border: 1px solid #dbe4f0; border-radius: 14px; padding-left: 2.75rem; min-height: 46px; }
+    .search-wrap { position: relative; } .search-wrap .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+    .filter-select { min-height: 46px; border-radius: 14px; border: 1px solid #dbe4f0; }
+    .table-shell { overflow: hidden; } .inventory-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem; }
+    .inventory-table tbody td { padding-top: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #f1f5f9; }
+    .badge-status { padding: 0.38rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; }
+    .status-in-stock { background: #dcfce7; color: #166534; } .status-low-stock { background: #fef3c7; color: #92400e; } .status-out-stock { background: #fee2e2; color: #991b1b; }
+    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; } .action-delete:hover { color: #dc2626; }
+    .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
+    .report-card { border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; height: 100%; }
+    .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
+    .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: #e0f2fe; color: #075985; }
+    @@media print { .inventory-shell .no-print, .inventory-shell .modal, .inventory-shell .toast-container { display: none !important; } }
 </style>
 
 <div class="inventory-shell">
@@ -201,217 +34,64 @@
         <div class="position-relative" style="z-index: 1;">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div class="me-auto">
-                    <div class="inventory-chip mb-3">
-                        <i class="bi bi-archive"></i>
-                        Inventory control center
-                    </div>
+                    <div class="inventory-chip mb-3"><i class="bi bi-archive"></i>Inventory control center</div>
                     <h2 class="fw-bold mb-2">Inventory Management</h2>
-                    <p class="mb-0 text-white-50" style="max-width: 760px;">
-                        Track stock, suppliers, categories, and movement history from one workspace without leaving the gym management flow.
-                    </p>
+                    <p class="mb-0 text-white-50" style="max-width: 760px;">Track equipment stock quantities, minimum levels, storage locations, and movement history from one workspace.</p>
                 </div>
-
                 <div class="d-flex flex-wrap gap-2">
                     @if (Model.CanManageInventory)
                     {
-                        <button class="btn btn-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#addItemModal">
-                            <i class="bi bi-plus-lg me-2"></i>Add Item
-                        </button>
-                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockInModal">
-                            <i class="bi bi-box-arrow-in-down me-2"></i>Stock In
-                        </button>
-                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockOutModal">
-                            <i class="bi bi-box-arrow-up me-2"></i>Stock Out
-                        </button>
-                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#adjustStockModal">
-                            <i class="bi bi-sliders2 me-2"></i>Adjust Stock
-                        </button>
+                        <button class="btn btn-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#addItemModal"><i class="bi bi-plus-lg me-2"></i>Add Inventory</button>
+                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockInModal"><i class="bi bi-box-arrow-in-down me-2"></i>Stock In</button>
+                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockOutModal"><i class="bi bi-box-arrow-up me-2"></i>Stock Out</button>
+                        <button class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#adjustStockModal"><i class="bi bi-sliders2 me-2"></i>Adjust Stock</button>
                     }
-                    <button class="btn btn-light fw-semibold px-3 py-2 rounded-3" onclick="window.print()">
-                        <i class="bi bi-printer me-2"></i>Print
-                    </button>
+                    <button class="btn btn-light fw-semibold px-3 py-2 rounded-3" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print</button>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="inventory-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Total Items</div>
-                    <h3 class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3>
-                </div>
-                <div class="icon stat-blue"><i class="bi bi-archive"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="inventory-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Low Stock</div>
-                    <h3 class="fw-bold m-0 mt-1">@Model.LowStockCount</h3>
-                </div>
-                <div class="icon stat-amber"><i class="bi bi-exclamation-triangle"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="inventory-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Out of Stock</div>
-                    <h3 class="fw-bold m-0 mt-1">@Model.OutOfStockCount</h3>
-                </div>
-                <div class="icon stat-red"><i class="bi bi-x-circle"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="inventory-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Inventory Value</div>
-                    <h3 class="fw-bold m-0 mt-1">&#8369;@Model.TotalInventoryValue.ToString("N2")</h3>
-                </div>
-                <div class="icon stat-emerald"><i class="bi bi-currency-dollar"></i></div>
-            </div>
-        </div>
+        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Items</div><h3 id="totalInventoryStat" class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3></div><div class="icon stat-blue"><i class="bi bi-archive"></i></div></div></div>
+        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Low Stock</div><h3 id="lowStockStat" class="fw-bold m-0 mt-1">@Model.LowStockCount</h3></div><div class="icon stat-amber"><i class="bi bi-exclamation-triangle"></i></div></div></div>
+        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Out of Stock</div><h3 id="outOfStockStat" class="fw-bold m-0 mt-1">@Model.OutOfStockCount</h3></div><div class="icon stat-red"><i class="bi bi-x-circle"></i></div></div></div>
+        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Tracked Quantity</div><h3 id="trackedQuantityStat" class="fw-bold m-0 mt-1">@Model.InventoryOptions.Sum(item => item.Quantity)</h3></div><div class="icon stat-emerald"><i class="bi bi-boxes"></i></div></div></div>
     </div>
 
     <div class="panel-card p-3 p-md-4 mb-4 no-print">
         <form method="get" class="row g-3 align-items-center">
-            <div class="col-xl-3 col-lg-6">
-                <div class="search-wrap">
-                    <i class="bi bi-search"></i>
-                    <input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search inventory..." onchange="this.form.submit();" />
-                </div>
-            </div>
-            <div class="col-xl-2 col-lg-6">
-                <select asp-for="CategoryFilter" class="form-select filter-select" onchange="this.form.submit();">
-                    <option value="">All Categories</option>
-                    @foreach (var category in Model.CategoryList)
-                    {
-                        <option value="@category.Id">@category.Name</option>
-                    }
-                </select>
-            </div>
-            <div class="col-xl-2 col-lg-6">
-                <select asp-for="StatusFilter" class="form-select filter-select" onchange="this.form.submit();">
-                    <option value="All">All Status</option>
-                    <option value="In Stock">In Stock</option>
-                    <option value="Low Stock">Low Stock</option>
-                    <option value="Out of Stock">Out of Stock</option>
-                </select>
-            </div>
-            <div class="col-xl-2 col-lg-6">
-                <select asp-for="SortField" class="form-select filter-select" onchange="this.form.submit();">
-                    <option value="updated">Last Updated</option>
-                    <option value="name">Item Name</option>
-                    <option value="category">Category</option>
-                    <option value="quantity">Quantity</option>
-                </select>
-            </div>
-            <div class="col-xl-1 col-lg-6">
-                <select asp-for="SortDirection" class="form-select filter-select" onchange="this.form.submit();">
-                    <option value="desc">Desc</option>
-                    <option value="asc">Asc</option>
-                </select>
-            </div>
-            <div class="col-xl-2 col-lg-6 text-end">
-                <div class="small text-muted fw-medium">Items in view</div>
-                <div class="fw-bold">@Model.TotalMatchingItems</div>
-            </div>
+            <div class="col-xl-4 col-lg-6"><div class="search-wrap"><i class="bi bi-search"></i><input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search inventory..." onchange="this.form.submit();" /></div></div>
+            <div class="col-xl-2 col-lg-6"><select asp-for="StatusFilter" class="form-select filter-select" onchange="this.form.submit();"><option value="All">All Status</option><option value="In Stock">In Stock</option><option value="Low Stock">Low Stock</option><option value="Out of Stock">Out of Stock</option></select></div>
+            <div class="col-xl-2 col-lg-6"><select asp-for="SortField" class="form-select filter-select" onchange="this.form.submit();"><option value="name">Equipment Name</option><option value="quantity">Quantity</option><option value="minimum">Minimum Stock Level</option></select></div>
+            <div class="col-xl-1 col-lg-6"><select asp-for="SortDirection" class="form-select filter-select" onchange="this.form.submit();"><option value="asc">Asc</option><option value="desc">Desc</option></select></div>
+            <div class="col-xl-3 col-lg-6 text-end"><div class="small text-muted fw-medium">Items in view</div><div class="fw-bold">@Model.TotalMatchingItems</div></div>
         </form>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(TempData["ToastMessage"]?.ToString()))
     {
-        <div class="toast-container position-fixed bottom-0 end-0 p-4" style="z-index: 1080;">
-            <div id="inventoryToast" class="toast align-items-center bg-white border-0 shadow-lg rounded-3 p-2" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="3500">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div class="toast-body fw-medium text-dark" id="inventoryToastMessage"></div>
-                    <button type="button" class="btn-close me-2" data-bs-dismiss="toast" aria-label="Close"></button>
-                </div>
-            </div>
-        </div>
+        <div class="toast-container position-fixed bottom-0 end-0 p-4" style="z-index: 1080;"><div id="inventoryToast" class="toast align-items-center bg-white border-0 shadow-lg rounded-3 p-2" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="3500"><div class="d-flex align-items-center justify-content-between"><div class="toast-body fw-medium text-dark" id="inventoryToastMessage"></div><button type="button" class="btn-close me-2" data-bs-dismiss="toast" aria-label="Close"></button></div></div></div>
     }
 
     <div class="panel-card table-shell mb-4">
         <div class="table-responsive">
             <table class="table inventory-table align-middle m-0">
-                <thead>
-                    <tr>
-                        <th class="ps-4">Item ID</th>
-                        <th>Item Name</th>
-                        <th>Category</th>
-                        <th>Brand</th>
-                        <th>Quantity</th>
-                        <th>Unit</th>
-                        <th>Min Stock</th>
-                        <th>Supplier</th>
-                        <th>Status</th>
-                        <th>Last Updated</th>
-                        <th class="text-end pe-4">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
+                <thead><tr><th class="ps-4">Inventory ID</th><th>Equipment Name</th><th>Quantity</th><th>Minimum Stock Level</th><th>Stock Status</th><th>Storage Location</th><th class="text-end pe-4">Actions</th></tr></thead>
+                <tbody id="inventoryTableBody">
                     @if (!Model.InventoryList.Any())
                     {
-                        <tr>
-                            <td colspan="11">
-                                <div class="empty-state">
-                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                                    No inventory items match your current filters.
-                                </div>
-                            </td>
-                        </tr>
+                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory items match your current filters.</div></td></tr>
                     }
                     else
                     {
                         foreach (var item in Model.InventoryList)
                         {
                             <tr>
-                                <td class="ps-4 text-secondary">@item.Id</td>
-                                <td class="fw-semibold text-dark">@item.ItemName</td>
-                                <td>@item.Category?.Name</td>
-                                <td>@item.Brand</td>
-                                <td class="fw-semibold">@item.Quantity</td>
-                                <td>@item.Unit</td>
-                                <td>@item.MinimumStockLevel</td>
-                                <td>@item.Supplier?.SupplierName</td>
-                                <td>
-                                    @if (item.Status == "In Stock")
-                                    {
-                                        <span class="badge-status status-in-stock">@item.Status</span>
-                                    }
-                                    else if (item.Status == "Low Stock")
-                                    {
-                                        <span class="badge-status status-low-stock">@item.Status</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge-status status-out-stock">@item.Status</span>
-                                    }
-                                </td>
-                                <td class="text-secondary">@item.UpdatedAt.ToString("MMM dd, yyyy")</td>
-                                <td class="text-end pe-4">
-                                    <button type="button" class="action-btn me-2" title="View item" onclick="openViewItemModal('@item.Id')">
-                                        <i class="bi bi-eye"></i>
-                                    </button>
-                                    @if (Model.CanManageInventory)
-                                    {
-                                        <button type="button" class="action-btn me-2" title="Edit item" onclick="openEditItemModal('@item.Id')">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        <form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Delete this inventory item?');">
-                                            <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-                                            <input type="hidden" name="CategoryFilter" value="@Model.CategoryFilter" />
-                                            <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                                            <input type="hidden" name="SortField" value="@Model.SortField" />
-                                            <input type="hidden" name="SortDirection" value="@Model.SortDirection" />
-                                            <input type="hidden" name="PageIndex" value="@Model.PageIndex" />
-                                            <button type="submit" class="action-btn action-delete" title="Delete item">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    }
-                                </td>
+                                <td class="ps-4 text-secondary">@item.Id</td><td class="fw-semibold text-dark">@item.ItemName</td><td class="fw-semibold">@item.Quantity</td><td>@item.MinimumStockLevel</td>
+                                <td>@if (item.Status == "In Stock") { <span class="badge-status status-in-stock">@item.Status</span> } else if (item.Status == "Low Stock") { <span class="badge-status status-low-stock">@item.Status</span> } else { <span class="badge-status status-out-stock">@item.Status</span> }</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(item.StorageLocation) ? "-" : item.StorageLocation)</td>
+                                <td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Delete this inventory item?');"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form> }</td>
                             </tr>
                         }
                     }
@@ -422,910 +102,231 @@
 
     @if (Model.TotalPages > 1)
     {
-        <div class="d-flex justify-content-between align-items-center mb-4 no-print">
-            <div class="text-muted small">Page @Model.PageIndex of @Model.TotalPages</div>
-            <nav>
-                <ul class="pagination mb-0">
-                    @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
-                    {
-                        <li class="page-item @(pageNumber == Model.PageIndex ? "active" : "")">
-                            <a class="page-link" asp-page="/InventoryManagement"
-                               asp-route-SearchTerm="@Model.SearchTerm"
-                               asp-route-CategoryFilter="@Model.CategoryFilter"
-                               asp-route-StatusFilter="@Model.StatusFilter"
-                               asp-route-SortField="@Model.SortField"
-                               asp-route-SortDirection="@Model.SortDirection"
-                               asp-route-PageIndex="@pageNumber">@pageNumber</a>
-                        </li>
-                    }
-                </ul>
-            </nav>
-        </div>
+        <div class="d-flex justify-content-between align-items-center mb-4 no-print"><div class="text-muted small">Page @Model.PageIndex of @Model.TotalPages</div><nav><ul class="pagination mb-0">@for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++) { <li class="page-item @(pageNumber == Model.PageIndex ? "active" : "")"><a class="page-link" asp-page="/InventoryManagement" asp-route-SearchTerm="@Model.SearchTerm" asp-route-StatusFilter="@Model.StatusFilter" asp-route-SortField="@Model.SortField" asp-route-SortDirection="@Model.SortDirection" asp-route-PageIndex="@pageNumber">@pageNumber</a></li> }</ul></nav></div>
     }
 
-    <div class="row g-4 mb-4">
-        <div class="col-lg-7">
-            <div class="report-card p-4 h-100">
-                <div class="section-heading">Recent Inventory Activity</div>
-                <div class="table-responsive">
-                    <table class="table table-borderless align-middle m-0">
-                        <tbody>
-                            @foreach (var transaction in Model.RecentActivity)
-                            {
-                                <tr class="border-bottom" style="border-color: #f1f5f9 !important;">
-                                    <td class="ps-0 py-3">
-                                        <div class="fw-bold text-dark">@transaction.ItemName</div>
-                                        <small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName</small>
-                                    </td>
-                                    <td class="text-center">
-                                        @if (transaction.Type == "Stock In")
-                                        {
-                                            <span class="history-badge history-in">@transaction.Type</span>
-                                        }
-                                        else if (transaction.Type == "Stock Out")
-                                        {
-                                            <span class="history-badge history-out">@transaction.Type</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="history-badge history-adjust">@transaction.Type</span>
-                                        }
-                                    </td>
-                                    <td class="text-end fw-bold text-dark">@transaction.Quantity</td>
-                                    <td class="text-end pe-0 text-muted">@transaction.Remarks</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-5">
-            <div class="report-card p-4 h-100">
-                <div class="section-heading">Reports</div>
-                @if (Model.CanViewReports)
-                {
-                    <div class="d-grid gap-2">
-                        <a class="btn btn-primary" asp-page-handler="ExportReport" asp-route-type="current">
-                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Export Current Inventory
-                        </a>
-                        <a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="low-stock">
-                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Export Low Stock Report
-                        </a>
-                        <a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="out-of-stock">
-                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Export Out of Stock Report
-                        </a>
-                        <a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="movements">
-                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Export Stock Movement Report
-                        </a>
-                        <a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="summary">
-                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Export Inventory Summary
-                        </a>
-                    </div>
-                }
-                else
-                {
-                    <div class="alert alert-light border mb-0">Report access is restricted for the current user role.</div>
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-lg-6">
-            <div class="report-card p-4 h-100">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div class="section-heading mb-0">Categories</div>
-                    @if (Model.CanManageInventory)
-                    {
-                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
-                            <i class="bi bi-plus-lg me-1"></i>Add Category
-                        </button>
-                    }
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-borderless align-middle m-0">
-                        <tbody>
-                            @foreach (var category in Model.CategoryList)
-                            {
-                                <tr class="border-bottom" style="border-color: #f1f5f9 !important;">
-                                    <td class="ps-0 py-3">
-                                        <div class="fw-bold text-dark">@category.Name</div>
-                                        <small class="text-muted">@category.Description</small>
-                                    </td>
-                                    <td class="text-end fw-semibold">@Model.InventoryOptions.Count(item => item.CategoryId == category.Id)</td>
-                                    <td class="text-end pe-0">
-                                        @if (Model.CanManageInventory)
-                                        {
-                                            <button type="button" class="action-btn me-2" onclick="openEditCategoryModal(@category.Id)"><i class="bi bi-pencil-square"></i></button>
-                                            <form method="post" asp-page-handler="DeleteCategory" asp-route-id="@category.Id" class="d-inline" onsubmit="return confirm('Delete this category?');">
-                                                <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-                                                <input type="hidden" name="CategoryFilter" value="@Model.CategoryFilter" />
-                                                <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                                                <input type="hidden" name="SortField" value="@Model.SortField" />
-                                                <input type="hidden" name="SortDirection" value="@Model.SortDirection" />
-                                                <input type="hidden" name="PageIndex" value="@Model.PageIndex" />
-                                                <button type="submit" class="action-btn action-delete"><i class="bi bi-trash"></i></button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-6">
-            <div class="report-card p-4 h-100">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div class="section-heading mb-0">Suppliers</div>
-                    @if (Model.CanManageInventory)
-                    {
-                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addSupplierModal">
-                            <i class="bi bi-plus-lg me-1"></i>Add Supplier
-                        </button>
-                    }
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-borderless align-middle m-0">
-                        <tbody>
-                            @foreach (var supplier in Model.SupplierList)
-                            {
-                                <tr class="border-bottom" style="border-color: #f1f5f9 !important;">
-                                    <td class="ps-0 py-3">
-                                        <div class="fw-bold text-dark">@supplier.SupplierName</div>
-                                        <small class="text-muted">@supplier.ContactPerson &middot; @supplier.Phone</small>
-                                    </td>
-                                    <td class="text-end fw-semibold">@Model.InventoryOptions.Count(item => item.SupplierId == supplier.Id)</td>
-                                    <td class="text-end pe-0">
-                                        @if (Model.CanManageInventory)
-                                        {
-                                            <button type="button" class="action-btn me-2" onclick="openEditSupplierModal(@supplier.Id)"><i class="bi bi-pencil-square"></i></button>
-                                            <form method="post" asp-page-handler="DeleteSupplier" asp-route-id="@supplier.Id" class="d-inline" onsubmit="return confirm('Delete this supplier?');">
-                                                <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-                                                <input type="hidden" name="CategoryFilter" value="@Model.CategoryFilter" />
-                                                <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                                                <input type="hidden" name="SortField" value="@Model.SortField" />
-                                                <input type="hidden" name="SortDirection" value="@Model.SortDirection" />
-                                                <input type="hidden" name="PageIndex" value="@Model.PageIndex" />
-                                                <button type="submit" class="action-btn action-delete"><i class="bi bi-trash"></i></button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+    <div class="row g-4 mb-4"><div class="col-lg-7"><div class="report-card p-4 h-100"><div class="section-heading">Recent Inventory Activity</div><div class="table-responsive"><table class="table table-borderless align-middle m-0"><tbody>@foreach (var transaction in Model.RecentActivity) { <tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">@transaction.ItemName</div><small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName</small></td><td class="text-center">@if (transaction.Type == "Stock In") { <span class="history-badge history-in">@transaction.Type</span> } else if (transaction.Type == "Stock Out") { <span class="history-badge history-out">@transaction.Type</span> } else { <span class="history-badge history-adjust">@transaction.Type</span> }</td><td class="text-end fw-bold text-dark">@transaction.Quantity</td><td class="text-end pe-0 text-muted">@transaction.Remarks</td></tr> }</tbody></table></div></div></div>
+        <div class="col-lg-5"><div class="report-card p-4 h-100"><div class="section-heading">Reports</div>@if (Model.CanViewReports) { <div class="d-grid gap-2"><a class="btn btn-primary" asp-page-handler="ExportReport" asp-route-type="current"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Current Inventory</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="low-stock"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Low Stock Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="out-of-stock"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Out of Stock Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="movements"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Stock Movement Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="summary"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Inventory Summary</a></div> } else { <div class="alert alert-light border mb-0">Report access is restricted for the current user role.</div> }</div></div>
     </div>
 </div>
 
-<div class="modal fade" id="viewItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 620px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Inventory Item</h5>
-                    <small class="text-muted">Read-only item details</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body px-4 py-3">
-                <div class="row g-3">
-                    <div class="col-md-6"><div class="text-muted small">Item ID</div><div class="fw-semibold" id="viewItemId"></div></div>
-                    <div class="col-md-6"><div class="text-muted small">Status</div><div class="fw-semibold" id="viewItemStatus"></div></div>
-                    <div class="col-md-6"><div class="text-muted small">Equipment</div><div class="fw-semibold" id="viewItemName"></div></div>
-                    <div class="col-md-6"><div class="text-muted small">Category</div><div class="fw-semibold" id="viewItemCategory"></div></div>
-                    <div class="col-md-6"><div class="text-muted small">Brand</div><div class="fw-semibold" id="viewItemBrand"></div></div>
-                    <div class="col-md-6"><div class="text-muted small">Supplier</div><div class="fw-semibold" id="viewItemSupplier"></div></div>
-                    <div class="col-md-3"><div class="text-muted small">Quantity</div><div class="fw-semibold" id="viewItemQuantity"></div></div>
-                    <div class="col-md-3"><div class="text-muted small">Unit</div><div class="fw-semibold" id="viewItemUnit"></div></div>
-                    <div class="col-md-3"><div class="text-muted small">Min Stock</div><div class="fw-semibold" id="viewItemMinimumStock"></div></div>
-                    <div class="col-md-3"><div class="text-muted small">Cost</div><div class="fw-semibold" id="viewItemCost"></div></div>
-                    <div class="col-12"><div class="text-muted small">Storage Location</div><div class="fw-semibold" id="viewItemLocation"></div></div>
-                    <div class="col-12"><div class="text-muted small">Description</div><div class="fw-semibold" id="viewItemDescription"></div></div>
-                    <div class="col-12"><div class="text-muted small">Notes</div><div class="fw-semibold" id="viewItemNotes"></div></div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="viewItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Inventory Details</h5><small class="text-muted" id="viewItemId"></small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body px-4 py-3"><div class="row g-3"><div class="col-md-8"><div class="text-muted small">Equipment Name</div><div class="fw-semibold" id="viewItemName"></div></div><div class="col-md-4"><div class="text-muted small">Stock Status</div><div class="fw-semibold" id="viewItemStatus"></div></div><div class="col-md-4"><div class="text-muted small">Quantity</div><div class="fw-semibold" id="viewItemQuantity"></div></div><div class="col-md-4"><div class="text-muted small">Minimum Stock Level</div><div class="fw-semibold" id="viewItemMinimumStock"></div></div><div class="col-md-4"><div class="text-muted small">Storage Location</div><div class="fw-semibold" id="viewItemLocation"></div></div><div class="col-12"><div class="text-muted small">Notes</div><div class="fw-semibold" id="viewItemNotes"></div></div></div></div></div></div></div>
 
-<div class="modal fade" id="addItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 640px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Add Inventory Item</h5>
-                    <small class="text-muted">Create a new stock record</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="AddItem">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label asp-for="NewItem.EquipmentId" class="form-label fw-semibold">Equipment *</label>
-                            <select asp-for="NewItem.EquipmentId" class="form-select">
-                                <option value="">Select equipment</option>
-                                @foreach (var equipment in GymManagement.Models.EquipmentCatalog.GetSnapshot())
-                                {
-                                    <option value="@equipment.Id">@equipment.Name (@equipment.Id)</option>
-                                }
-                            </select>
-                            <span asp-validation-for="NewItem.EquipmentId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewItem.CategoryId" class="form-label fw-semibold">Category *</label>
-                            <select asp-for="NewItem.CategoryId" class="form-select">
-                                <option value="">Select category</option>
-                                @foreach (var category in Model.CategoryList)
-                                {
-                                    <option value="@category.Id">@category.Name</option>
-                                }
-                            </select>
-                            <span asp-validation-for="NewItem.CategoryId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewItem.SupplierId" class="form-label fw-semibold">Supplier *</label>
-                            <select asp-for="NewItem.SupplierId" class="form-select">
-                                <option value="">Select supplier</option>
-                                @foreach (var supplier in Model.SupplierList)
-                                {
-                                    <option value="@supplier.Id">@supplier.SupplierName</option>
-                                }
-                            </select>
-                            <span asp-validation-for="NewItem.SupplierId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="NewItem.Quantity" class="form-label fw-semibold">Quantity *</label>
-                            <input asp-for="NewItem.Quantity" type="number" min="0" class="form-control" value="0" />
-                            <span asp-validation-for="NewItem.Quantity" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="NewItem.Unit" class="form-label fw-semibold">Unit *</label>
-                            <input asp-for="NewItem.Unit" class="form-control" placeholder="pcs" />
-                            <span asp-validation-for="NewItem.Unit" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="NewItem.MinimumStockLevel" class="form-label fw-semibold">Minimum *</label>
-                            <input asp-for="NewItem.MinimumStockLevel" type="number" min="0" class="form-control" value="0" />
-                            <span asp-validation-for="NewItem.MinimumStockLevel" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="NewItem.Cost" class="form-label fw-semibold">Cost *</label>
-                            <input asp-for="NewItem.Cost" type="number" min="0" step="0.01" class="form-control" />
-                            <span asp-validation-for="NewItem.Cost" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewItem.StorageLocation" class="form-label fw-semibold">Storage Location *</label>
-                            <input asp-for="NewItem.StorageLocation" class="form-control" />
-                            <span asp-validation-for="NewItem.StorageLocation" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewItem.Notes" class="form-label fw-semibold">Notes</label>
-                            <input asp-for="NewItem.Notes" class="form-control" />
-                            <span asp-validation-for="NewItem.Notes" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Add Item</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="addItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Add Inventory</h5><small class="text-muted">Create a stock record for existing equipment</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AddItem" id="addInventoryForm"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="NewItem.EquipmentId" class="form-label fw-semibold">Equipment *</label><select asp-for="NewItem.EquipmentId" class="form-select"><option value="">@(Model.EquipmentOptions.Any() ? "Select equipment" : "No equipment available.")</option>@foreach (var equipment in Model.EquipmentOptions) { <option value="@equipment.Id">@equipment.Name</option> }</select><span asp-validation-for="NewItem.EquipmentId" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="NewItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="NewItem.Quantity" type="number" min="1" class="form-control" /><span asp-validation-for="NewItem.Quantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="NewItem.MinimumStockLevel" class="form-label fw-semibold">Minimum Stock Level *</label><input asp-for="NewItem.MinimumStockLevel" type="number" min="0" class="form-control" /><span asp-validation-for="NewItem.MinimumStockLevel" class="text-danger small"></span></div><div class="col-12"><label asp-for="NewItem.StorageLocation" class="form-label fw-semibold">Storage Location</label><input asp-for="NewItem.StorageLocation" class="form-control" /><span asp-validation-for="NewItem.StorageLocation" class="text-danger small"></span></div><div class="col-12"><label asp-for="NewItem.Notes" class="form-label fw-semibold">Notes</label><textarea asp-for="NewItem.Notes" class="form-control" rows="3"></textarea><span asp-validation-for="NewItem.Notes" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Add Inventory</button></div></form></div></div></div>
 
-<div class="modal fade" id="editItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 640px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Edit Inventory Item</h5>
-                    <small class="text-muted">Preserve existing data while updating the record</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="UpdateItem">
-                <input type="hidden" asp-for="SelectedItem.Id" id="editItemId" />
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label asp-for="SelectedItem.EquipmentId" class="form-label fw-semibold">Equipment *</label>
-                            <select asp-for="SelectedItem.EquipmentId" id="editEquipmentId" class="form-select">
-                                <option value="">Select equipment</option>
-                                @foreach (var equipment in GymManagement.Models.EquipmentCatalog.GetSnapshot())
-                                {
-                                    <option value="@equipment.Id">@equipment.Name (@equipment.Id)</option>
-                                }
-                            </select>
-                            <span asp-validation-for="SelectedItem.EquipmentId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedItem.CategoryId" class="form-label fw-semibold">Category *</label>
-                            <select asp-for="SelectedItem.CategoryId" id="editCategoryId" class="form-select">
-                                <option value="">Select category</option>
-                                @foreach (var category in Model.CategoryList)
-                                {
-                                    <option value="@category.Id">@category.Name</option>
-                                }
-                            </select>
-                            <span asp-validation-for="SelectedItem.CategoryId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedItem.SupplierId" class="form-label fw-semibold">Supplier *</label>
-                            <select asp-for="SelectedItem.SupplierId" id="editSupplierId" class="form-select">
-                                <option value="">Select supplier</option>
-                                @foreach (var supplier in Model.SupplierList)
-                                {
-                                    <option value="@supplier.Id">@supplier.SupplierName</option>
-                                }
-                            </select>
-                            <span asp-validation-for="SelectedItem.SupplierId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="SelectedItem.Quantity" class="form-label fw-semibold">Quantity *</label>
-                            <input asp-for="SelectedItem.Quantity" id="editQuantity" type="number" min="0" class="form-control" />
-                            <span asp-validation-for="SelectedItem.Quantity" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="SelectedItem.Unit" class="form-label fw-semibold">Unit *</label>
-                            <input asp-for="SelectedItem.Unit" id="editUnit" class="form-control" />
-                            <span asp-validation-for="SelectedItem.Unit" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="SelectedItem.MinimumStockLevel" class="form-label fw-semibold">Minimum *</label>
-                            <input asp-for="SelectedItem.MinimumStockLevel" id="editMinimumStockLevel" type="number" min="0" class="form-control" />
-                            <span asp-validation-for="SelectedItem.MinimumStockLevel" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-3">
-                            <label asp-for="SelectedItem.Cost" class="form-label fw-semibold">Cost *</label>
-                            <input asp-for="SelectedItem.Cost" id="editCost" type="number" min="0" step="0.01" class="form-control" />
-                            <span asp-validation-for="SelectedItem.Cost" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedItem.StorageLocation" class="form-label fw-semibold">Storage Location *</label>
-                            <input asp-for="SelectedItem.StorageLocation" id="editStorageLocation" class="form-control" />
-                            <span asp-validation-for="SelectedItem.StorageLocation" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedItem.Notes" class="form-label fw-semibold">Notes</label>
-                            <input asp-for="SelectedItem.Notes" id="editNotes" class="form-control" />
-                            <span asp-validation-for="SelectedItem.Notes" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="editItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Edit Inventory</h5><small class="text-muted">Update stock tracking details</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="UpdateItem"><input type="hidden" asp-for="SelectedItem.Id" id="editItemId" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label class="form-label fw-semibold">Equipment</label><input id="editEquipmentName" class="form-control" readonly /></div><div class="col-md-6"><label asp-for="SelectedItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="SelectedItem.Quantity" id="editQuantity" type="number" min="0" class="form-control" /><span asp-validation-for="SelectedItem.Quantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="SelectedItem.MinimumStockLevel" class="form-label fw-semibold">Minimum Stock Level *</label><input asp-for="SelectedItem.MinimumStockLevel" id="editMinimumStockLevel" type="number" min="0" class="form-control" /><span asp-validation-for="SelectedItem.MinimumStockLevel" class="text-danger small"></span></div><div class="col-12"><label asp-for="SelectedItem.StorageLocation" class="form-label fw-semibold">Storage Location</label><input asp-for="SelectedItem.StorageLocation" id="editStorageLocation" class="form-control" /><span asp-validation-for="SelectedItem.StorageLocation" class="text-danger small"></span></div><div class="col-12"><label asp-for="SelectedItem.Notes" class="form-label fw-semibold">Notes</label><textarea asp-for="SelectedItem.Notes" id="editNotes" class="form-control" rows="3"></textarea><span asp-validation-for="SelectedItem.Notes" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Changes</button></div></form></div></div></div>
 
-<div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Stock In</h5>
-                    <small class="text-muted">Increase inventory quantity</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="StockIn">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label asp-for="StockIn.ItemId" class="form-label fw-semibold">Item *</label>
-                            <select asp-for="StockIn.ItemId" class="form-select">
-                                <option value="">Select item</option>
-                                @foreach (var item in Model.InventoryOptions)
-                                {
-                                    <option value="@item.Id">@item.ItemName (@item.Quantity @item.Unit)</option>
-                                }
-                            </select>
-                            <span asp-validation-for="StockIn.ItemId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockIn.QuantityAdded" class="form-label fw-semibold">Quantity Added *</label>
-                            <input asp-for="StockIn.QuantityAdded" type="number" min="1" class="form-control" />
-                            <span asp-validation-for="StockIn.QuantityAdded" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockIn.Date" class="form-label fw-semibold">Date *</label>
-                            <input asp-for="StockIn.Date" type="date" class="form-control" />
-                            <span asp-validation-for="StockIn.Date" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockIn.Supplier" class="form-label fw-semibold">Supplier</label>
-                            <input asp-for="StockIn.Supplier" class="form-control" />
-                            <span asp-validation-for="StockIn.Supplier" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="StockIn.ReferenceNumber" class="form-label fw-semibold">Reference Number</label>
-                            <input asp-for="StockIn.ReferenceNumber" class="form-control" />
-                            <span asp-validation-for="StockIn.ReferenceNumber" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="StockIn.Remarks" class="form-label fw-semibold">Remarks</label>
-                            <input asp-for="StockIn.Remarks" class="form-control" />
-                            <span asp-validation-for="StockIn.Remarks" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Record Stock In</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In</h5><small class="text-muted">Increase inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockIn"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockIn.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockIn.ItemId" class="form-select"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="StockIn.ItemId" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockIn.QuantityAdded" class="form-label fw-semibold">Quantity Added *</label><input asp-for="StockIn.QuantityAdded" type="number" min="1" class="form-control" /><span asp-validation-for="StockIn.QuantityAdded" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockIn.Date" class="form-label fw-semibold">Date *</label><input asp-for="StockIn.Date" type="date" class="form-control" /><span asp-validation-for="StockIn.Date" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.ReferenceNumber" class="form-label fw-semibold">Reference Number</label><input asp-for="StockIn.ReferenceNumber" class="form-control" /><span asp-validation-for="StockIn.ReferenceNumber" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.Remarks" class="form-label fw-semibold">Remarks</label><textarea asp-for="StockIn.Remarks" class="form-control" rows="3"></textarea><span asp-validation-for="StockIn.Remarks" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Record Stock In</button></div></form></div></div></div>
 
-<div class="modal fade" id="stockOutModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Stock Out</h5>
-                    <small class="text-muted">Decrease inventory quantity</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="StockOut">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label asp-for="StockOut.ItemId" class="form-label fw-semibold">Item *</label>
-                            <select asp-for="StockOut.ItemId" class="form-select">
-                                <option value="">Select item</option>
-                                @foreach (var item in Model.InventoryOptions)
-                                {
-                                    <option value="@item.Id">@item.ItemName (@item.Quantity @item.Unit)</option>
-                                }
-                            </select>
-                            <span asp-validation-for="StockOut.ItemId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockOut.QuantityRemoved" class="form-label fw-semibold">Quantity Removed *</label>
-                            <input asp-for="StockOut.QuantityRemoved" type="number" min="1" class="form-control" />
-                            <span asp-validation-for="StockOut.QuantityRemoved" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockOut.Date" class="form-label fw-semibold">Date *</label>
-                            <input asp-for="StockOut.Date" type="date" class="form-control" />
-                            <span asp-validation-for="StockOut.Date" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-4">
-                            <label asp-for="StockOut.Purpose" class="form-label fw-semibold">Purpose</label>
-                            <input asp-for="StockOut.Purpose" class="form-control" />
-                            <span asp-validation-for="StockOut.Purpose" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="StockOut.IssuedTo" class="form-label fw-semibold">Issued To</label>
-                            <input asp-for="StockOut.IssuedTo" class="form-control" />
-                            <span asp-validation-for="StockOut.IssuedTo" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="StockOut.Remarks" class="form-label fw-semibold">Remarks</label>
-                            <input asp-for="StockOut.Remarks" class="form-control" />
-                            <span asp-validation-for="StockOut.Remarks" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Record Stock Out</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="stockOutModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock Out</h5><small class="text-muted">Decrease inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockOut"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockOut.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockOut.ItemId" class="form-select"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="StockOut.ItemId" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockOut.QuantityRemoved" class="form-label fw-semibold">Quantity Removed *</label><input asp-for="StockOut.QuantityRemoved" type="number" min="1" class="form-control" /><span asp-validation-for="StockOut.QuantityRemoved" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockOut.Date" class="form-label fw-semibold">Date *</label><input asp-for="StockOut.Date" type="date" class="form-control" /><span asp-validation-for="StockOut.Date" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockOut.Purpose" class="form-label fw-semibold">Purpose</label><input asp-for="StockOut.Purpose" class="form-control" /></div><div class="col-md-6"><label asp-for="StockOut.IssuedTo" class="form-label fw-semibold">Issued To</label><input asp-for="StockOut.IssuedTo" class="form-control" /></div><div class="col-12"><label asp-for="StockOut.Remarks" class="form-label fw-semibold">Remarks</label><textarea asp-for="StockOut.Remarks" class="form-control" rows="3"></textarea></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Record Stock Out</button></div></form></div></div></div>
 
-<div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Adjust Stock</h5>
-                    <small class="text-muted">Set the item quantity to a new value</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="AdjustStock">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label asp-for="Adjustment.ItemId" class="form-label fw-semibold">Item *</label>
-                            <select asp-for="Adjustment.ItemId" class="form-select">
-                                <option value="">Select item</option>
-                                @foreach (var item in Model.InventoryOptions)
-                                {
-                                    <option value="@item.Id">@item.ItemName (@item.Quantity @item.Unit)</option>
-                                }
-                            </select>
-                            <span asp-validation-for="Adjustment.ItemId" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="Adjustment.NewQuantity" class="form-label fw-semibold">New Quantity *</label>
-                            <input asp-for="Adjustment.NewQuantity" type="number" min="0" class="form-control" />
-                            <span asp-validation-for="Adjustment.NewQuantity" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="Adjustment.Date" class="form-label fw-semibold">Date *</label>
-                            <input asp-for="Adjustment.Date" type="date" class="form-control" />
-                            <span asp-validation-for="Adjustment.Date" class="text-danger small"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="Adjustment.Remarks" class="form-label fw-semibold">Remarks</label>
-                            <input asp-for="Adjustment.Remarks" class="form-control" />
-                            <span asp-validation-for="Adjustment.Remarks" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Save Adjustment</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="addCategoryModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Add Category</h5>
-                    <small class="text-muted">Create a new inventory category</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="AddCategory">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="mb-3">
-                        <label asp-for="NewCategory.Name" class="form-label fw-semibold">Category Name *</label>
-                        <input asp-for="NewCategory.Name" class="form-control" />
-                        <span asp-validation-for="NewCategory.Name" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="NewCategory.Description" class="form-label fw-semibold">Description</label>
-                        <textarea asp-for="NewCategory.Description" class="form-control" rows="3"></textarea>
-                        <span asp-validation-for="NewCategory.Description" class="text-danger small"></span>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Add Category</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="editCategoryModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Edit Category</h5>
-                    <small class="text-muted">Update the selected category</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="UpdateCategory">
-                <input type="hidden" asp-for="SelectedCategory.Id" id="editCategoryId" />
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="mb-3">
-                        <label asp-for="SelectedCategory.Name" class="form-label fw-semibold">Category Name *</label>
-                        <input asp-for="SelectedCategory.Name" id="editCategoryName" class="form-control" />
-                        <span asp-validation-for="SelectedCategory.Name" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="SelectedCategory.Description" class="form-label fw-semibold">Description</label>
-                        <textarea asp-for="SelectedCategory.Description" id="editCategoryDescription" class="form-control" rows="3"></textarea>
-                        <span asp-validation-for="SelectedCategory.Description" class="text-danger small"></span>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="addSupplierModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Add Supplier</h5>
-                    <small class="text-muted">Create a new supplier record</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="AddSupplier">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label asp-for="NewSupplier.SupplierName" class="form-label fw-semibold">Supplier Name *</label>
-                            <input asp-for="NewSupplier.SupplierName" class="form-control" />
-                            <span asp-validation-for="NewSupplier.SupplierName" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewSupplier.ContactPerson" class="form-label fw-semibold">Contact Person *</label>
-                            <input asp-for="NewSupplier.ContactPerson" class="form-control" />
-                            <span asp-validation-for="NewSupplier.ContactPerson" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewSupplier.Phone" class="form-label fw-semibold">Phone *</label>
-                            <input asp-for="NewSupplier.Phone" class="form-control" />
-                            <span asp-validation-for="NewSupplier.Phone" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="NewSupplier.Email" class="form-label fw-semibold">Email *</label>
-                            <input asp-for="NewSupplier.Email" class="form-control" />
-                            <span asp-validation-for="NewSupplier.Email" class="text-danger small"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="NewSupplier.Address" class="form-label fw-semibold">Address</label>
-                            <input asp-for="NewSupplier.Address" class="form-control" />
-                            <span asp-validation-for="NewSupplier.Address" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Add Supplier</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="editSupplierModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
-        <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Edit Supplier</h5>
-                    <small class="text-muted">Update the selected supplier</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="UpdateSupplier">
-                <input type="hidden" asp-for="SelectedSupplier.Id" id="editSupplierIdField" />
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="CategoryFilter" />
-                    <input type="hidden" asp-for="StatusFilter" />
-                    <input type="hidden" asp-for="SortField" />
-                    <input type="hidden" asp-for="SortDirection" />
-                    <input type="hidden" asp-for="PageIndex" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label asp-for="SelectedSupplier.SupplierName" class="form-label fw-semibold">Supplier Name *</label>
-                            <input asp-for="SelectedSupplier.SupplierName" id="editSupplierName" class="form-control" />
-                            <span asp-validation-for="SelectedSupplier.SupplierName" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedSupplier.ContactPerson" class="form-label fw-semibold">Contact Person *</label>
-                            <input asp-for="SelectedSupplier.ContactPerson" id="editContactPerson" class="form-control" />
-                            <span asp-validation-for="SelectedSupplier.ContactPerson" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedSupplier.Phone" class="form-label fw-semibold">Phone *</label>
-                            <input asp-for="SelectedSupplier.Phone" id="editSupplierPhone" class="form-control" />
-                            <span asp-validation-for="SelectedSupplier.Phone" class="text-danger small"></span>
-                        </div>
-                        <div class="col-md-6">
-                            <label asp-for="SelectedSupplier.Email" class="form-label fw-semibold">Email *</label>
-                            <input asp-for="SelectedSupplier.Email" id="editSupplierEmail" class="form-control" />
-                            <span asp-validation-for="SelectedSupplier.Email" class="text-danger small"></span>
-                        </div>
-                        <div class="col-12">
-                            <label asp-for="SelectedSupplier.Address" class="form-label fw-semibold">Address</label>
-                            <input asp-for="SelectedSupplier.Address" id="editSupplierAddress" class="form-control" />
-                            <span asp-validation-for="SelectedSupplier.Address" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Adjust Stock</h5><small class="text-muted">Set the current inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AdjustStock"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="Adjustment.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="Adjustment.ItemId" class="form-select"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="Adjustment.ItemId" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.NewQuantity" class="form-label fw-semibold">New Quantity *</label><input asp-for="Adjustment.NewQuantity" type="number" min="0" class="form-control" /><span asp-validation-for="Adjustment.NewQuantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.Date" class="form-label fw-semibold">Date *</label><input asp-for="Adjustment.Date" type="date" class="form-control" /><span asp-validation-for="Adjustment.Date" class="text-danger small"></span></div><div class="col-12"><label asp-for="Adjustment.Remarks" class="form-label fw-semibold">Remarks</label><textarea asp-for="Adjustment.Remarks" class="form-control" rows="3"></textarea></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Adjustment</button></div></form></div></div></div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             var serverMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastMessage"]?.ToString() ?? ""));
-            if (serverMessage && serverMessage.trim() !== "") {
-                var toastMessageElement = document.getElementById('inventoryToastMessage');
-                var toastElement = document.getElementById('inventoryToast');
-                if (toastMessageElement && toastElement) {
-                    toastMessageElement.innerText = serverMessage;
-                    new bootstrap.Toast(toastElement).show();
-                }
-            }
-
+            if (serverMessage && serverMessage.trim() !== "") { var message = document.getElementById('inventoryToastMessage'); var toast = document.getElementById('inventoryToast'); if (message && toast) { message.innerText = serverMessage; new bootstrap.Toast(toast).show(); } }
             var openModal = "@(ViewData["OpenModal"]?.ToString() ?? string.Empty)";
-            if (openModal === "addItem") {
-                new bootstrap.Modal(document.getElementById('addItemModal')).show();
-            } else if (openModal === "editItem") {
-                new bootstrap.Modal(document.getElementById('editItemModal')).show();
-            } else if (openModal === "stockIn") {
-                new bootstrap.Modal(document.getElementById('stockInModal')).show();
-            } else if (openModal === "stockOut") {
-                new bootstrap.Modal(document.getElementById('stockOutModal')).show();
-            } else if (openModal === "adjustStock") {
-                new bootstrap.Modal(document.getElementById('adjustStockModal')).show();
-            } else if (openModal === "addCategory") {
-                new bootstrap.Modal(document.getElementById('addCategoryModal')).show();
-            } else if (openModal === "editCategory") {
-                new bootstrap.Modal(document.getElementById('editCategoryModal')).show();
-            } else if (openModal === "addSupplier") {
-                new bootstrap.Modal(document.getElementById('addSupplierModal')).show();
-            } else if (openModal === "editSupplier") {
-                new bootstrap.Modal(document.getElementById('editSupplierModal')).show();
-            }
+            if (openModal) { var modal = document.getElementById(openModal + 'Modal'); if (modal) new bootstrap.Modal(modal).show(); }
+            var addItemModal = document.getElementById('addItemModal');
+            if (addItemModal) { addItemModal.addEventListener('show.bs.modal', loadEquipmentOptions); }
+            var addInventoryForm = document.getElementById('addInventoryForm');
+            if (addInventoryForm) { addInventoryForm.addEventListener('submit', submitAddInventory); }
         });
 
-        function openViewItemModal(id) {
-            fetch(`?handler=ItemDetails&id=${id}`)
+        function loadEquipmentOptions() {
+            var equipmentSelect = document.querySelector('#addItemModal select[name="NewItem.EquipmentId"]');
+            if (!equipmentSelect) return;
+
+            var selectedEquipmentId = equipmentSelect.value;
+            fetch('?handler=EquipmentOptions')
                 .then(response => response.json())
-                .then(data => {
-                    if (!data || !data.id) {
-                        return;
+                .then(equipmentOptions => {
+                    equipmentSelect.innerHTML = '';
+                    var placeholder = document.createElement('option');
+                    placeholder.value = '';
+                    placeholder.textContent = equipmentOptions.length ? 'Select equipment' : 'No equipment available.';
+                    equipmentSelect.appendChild(placeholder);
+
+                    equipmentOptions.forEach(equipment => {
+                        var option = document.createElement('option');
+                        option.value = equipment.id;
+                        option.textContent = equipment.name;
+                        equipmentSelect.appendChild(option);
+                    });
+
+                    if (equipmentOptions.some(equipment => equipment.id === selectedEquipmentId)) {
+                        equipmentSelect.value = selectedEquipmentId;
                     }
-
-                    document.getElementById('viewItemId').innerText = data.id;
-                    document.getElementById('viewItemStatus').innerText = data.status;
-                    document.getElementById('viewItemName').innerText = data.itemName;
-                    document.getElementById('viewItemCategory').innerText = data.categoryName;
-                    document.getElementById('viewItemBrand').innerText = data.brand;
-                    document.getElementById('viewItemSupplier').innerText = data.supplierName;
-                    document.getElementById('viewItemQuantity').innerText = data.quantity;
-                    document.getElementById('viewItemUnit').innerText = data.unit;
-                    document.getElementById('viewItemMinimumStock').innerText = data.minimumStockLevel;
-                    document.getElementById('viewItemCost').innerText = `₱${Number(data.cost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                    document.getElementById('viewItemLocation').innerText = data.storageLocation;
-                    document.getElementById('viewItemDescription').innerText = data.description || '-';
-                    document.getElementById('viewItemNotes').innerText = data.notes || '-';
-
-                    new bootstrap.Modal(document.getElementById('viewItemModal')).show();
                 });
+        }
+
+        function clearAddInventoryValidation() {
+            var form = document.getElementById('addInventoryForm');
+            if (!form) return;
+
+            form.querySelectorAll('[data-valmsg-for]').forEach(function (element) {
+                element.innerText = '';
+            });
+
+            var summary = form.querySelector('[data-valmsg-summary="true"]');
+            if (summary) {
+                summary.innerHTML = '';
+                summary.classList.remove('validation-summary-errors');
+                summary.classList.add('validation-summary-valid');
+            }
+        }
+
+        function showAddInventoryValidation(errors) {
+            var form = document.getElementById('addInventoryForm');
+            if (!form) return;
+
+            clearAddInventoryValidation();
+            var summary = form.querySelector('[data-valmsg-summary="true"]');
+            var generalErrors = [];
+
+            Object.keys(errors || {}).forEach(function (key) {
+                var messages = errors[key] || [];
+                var message = messages[0] || 'The value is invalid.';
+                var target = form.querySelector('[data-valmsg-for="' + key + '"]');
+                if (target) {
+                    target.innerText = message;
+                } else {
+                    generalErrors.push(message);
+                }
+            });
+
+            if (summary && generalErrors.length) {
+                summary.innerHTML = '<ul>' + generalErrors.map(escapeHtml).map(function (message) { return '<li>' + message + '</li>'; }).join('') + '</ul>';
+                summary.classList.remove('validation-summary-valid');
+                summary.classList.add('validation-summary-errors');
+            }
+        }
+
+        async function submitAddInventory(event) {
+            event.preventDefault();
+
+            var form = event.currentTarget;
+            if (window.jQuery && !window.jQuery(form).valid()) {
+                return;
+            }
+
+            var submitButton = form.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+
+            try {
+                var response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                var result = await response.json();
+
+                if (!result.success) {
+                    showAddInventoryValidation(result.errors);
+                    return;
+                }
+
+                prependInventoryRow(result.item);
+                updateInventoryStatistics(result.statistics);
+                form.reset();
+                clearAddInventoryValidation();
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('addItemModal')).hide();
+                showInventoryToast('Inventory item added');
+            } catch (error) {
+                showInventoryToast('The inventory item could not be saved. Please try again.');
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        function showInventoryToast(message) {
+            var messageElement = document.getElementById('inventoryToastMessage');
+            var toastElement = document.getElementById('inventoryToast');
+            if (messageElement && toastElement) {
+                messageElement.innerText = message;
+                new bootstrap.Toast(toastElement).show();
+            }
+        }
+
+        function updateInventoryStatistics(statistics) {
+            if (!statistics) return;
+            document.getElementById('totalInventoryStat').innerText = statistics.totalInventoryItems;
+            document.getElementById('lowStockStat').innerText = statistics.lowStockCount;
+            document.getElementById('outOfStockStat').innerText = statistics.outOfStockCount;
+            document.getElementById('trackedQuantityStat').innerText = statistics.trackedQuantity;
+        }
+
+        function prependInventoryRow(item) {
+            var tableBody = document.getElementById('inventoryTableBody');
+            if (!tableBody || !item || !matchesInventoryFilters(item)) return;
+
+            var emptyState = tableBody.querySelector('.empty-state');
+            if (emptyState) tableBody.innerHTML = '';
+
+            var addForm = document.getElementById('addInventoryForm');
+            var tokenInput = addForm ? addForm.querySelector('[name="__RequestVerificationToken"]') : null;
+            var token = tokenInput ? tokenInput.value : '';
+            var id = escapeHtml(item.id);
+            var itemName = escapeHtml(item.itemName);
+            var storageLocation = escapeHtml(item.storageLocation || '-');
+            var encodedId = encodeURIComponent(item.id);
+            var row = document.createElement('tr');
+            row.innerHTML = '<td class="ps-4 text-secondary">' + id + '</td>' +
+                '<td class="fw-semibold text-dark">' + itemName + '</td>' +
+                '<td class="fw-semibold">' + item.quantity + '</td>' +
+                '<td>' + item.minimumStockLevel + '</td>' +
+                '<td><span class="badge-status ' + (item.status === 'In Stock' ? 'status-in-stock' : item.status === 'Low Stock' ? 'status-low-stock' : 'status-out-stock') + '">' + escapeHtml(item.status) + '</span></td>' +
+                '<td class="text-secondary">' + storageLocation + '</td>' +
+                '<td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + id + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + id + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form></td>';
+            tableBody.prepend(row);
+        }
+
+        function matchesInventoryFilters(item) {
+            var searchInput = document.querySelector('input[name="SearchTerm"]');
+            var statusFilter = document.querySelector('select[name="StatusFilter"]');
+            var searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            var status = statusFilter ? statusFilter.value : 'All';
+            var matchesSearch = !searchTerm || item.itemName.toLowerCase().includes(searchTerm) || item.id.toLowerCase().includes(searchTerm);
+            return matchesSearch && (status === 'All' || item.status === status);
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function openViewItemModal(id) {
+            fetch(`?handler=ItemDetails&id=${id}`).then(response => response.json()).then(data => {
+                if (!data || !data.id) return;
+                document.getElementById('viewItemId').innerText = data.id;
+                document.getElementById('viewItemStatus').innerText = data.status;
+                document.getElementById('viewItemName').innerText = data.itemName;
+                document.getElementById('viewItemQuantity').innerText = data.quantity;
+                document.getElementById('viewItemMinimumStock').innerText = data.minimumStockLevel;
+                document.getElementById('viewItemLocation').innerText = data.storageLocation || '-';
+                document.getElementById('viewItemNotes').innerText = data.notes || '-';
+                new bootstrap.Modal(document.getElementById('viewItemModal')).show();
+            });
         }
 
         function openEditItemModal(id) {
-            fetch(`?handler=ItemDetails&id=${id}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (!data || !data.id) {
-                        return;
-                    }
-
-                    document.getElementById('editItemId').value = data.id;
-                    document.getElementById('editEquipmentId').value = data.equipmentId;
-                    document.getElementById('editCategoryId').value = data.categoryId;
-                    document.getElementById('editQuantity').value = data.quantity;
-                    document.getElementById('editUnit').value = data.unit;
-                    document.getElementById('editMinimumStockLevel').value = data.minimumStockLevel;
-                    document.getElementById('editCost').value = data.cost;
-                    document.getElementById('editSupplierId').value = data.supplierId;
-                    document.getElementById('editStorageLocation').value = data.storageLocation;
-                    document.getElementById('editNotes').value = data.notes;
-
-                    new bootstrap.Modal(document.getElementById('editItemModal')).show();
-                });
-        }
-
-        function openEditCategoryModal(id) {
-            fetch(`?handler=CategoryDetails&id=${id}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (!data || !data.id) {
-                        return;
-                    }
-
-                    document.getElementById('editCategoryId').value = data.id;
-                    document.getElementById('editCategoryName').value = data.name;
-                    document.getElementById('editCategoryDescription').value = data.description;
-
-                    new bootstrap.Modal(document.getElementById('editCategoryModal')).show();
-                });
-        }
-
-        function openEditSupplierModal(id) {
-            fetch(`?handler=SupplierDetails&id=${id}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (!data || !data.id) {
-                        return;
-                    }
-
-                    document.getElementById('editSupplierIdField').value = data.id;
-                    document.getElementById('editSupplierName').value = data.supplierName;
-                    document.getElementById('editContactPerson').value = data.contactPerson;
-                    document.getElementById('editSupplierPhone').value = data.phone;
-                    document.getElementById('editSupplierEmail').value = data.email;
-                    document.getElementById('editSupplierAddress').value = data.address;
-
-                    new bootstrap.Modal(document.getElementById('editSupplierModal')).show();
-                });
+            fetch(`?handler=ItemDetails&id=${id}`).then(response => response.json()).then(data => {
+                if (!data || !data.id) return;
+                document.getElementById('editItemId').value = data.id;
+                document.getElementById('editEquipmentName').value = data.itemName;
+                document.getElementById('editQuantity').value = data.quantity;
+                document.getElementById('editMinimumStockLevel').value = data.minimumStockLevel;
+                document.getElementById('editStorageLocation').value = data.storageLocation;
+                document.getElementById('editNotes').value = data.notes;
+                new bootstrap.Modal(document.getElementById('editItemModal')).show();
+            });
         }
     </script>
 }

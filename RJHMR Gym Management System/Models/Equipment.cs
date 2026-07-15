@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace GymManagement.Models
+namespace RJHMR_Gym_Management_System.Models
 {
     public class Equipment
     {

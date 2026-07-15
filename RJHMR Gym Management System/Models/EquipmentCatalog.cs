@@ -1,18 +1,10 @@
-namespace GymManagement.Models
+namespace RJHMR_Gym_Management_System.Models
 {
     public static class EquipmentCatalog
     {
         private static readonly object StoreLock = new();
 
-        private static readonly List<Equipment> Items = new()
-        {
-            new() { Id = "EQP-000001", Name = "Treadmill", Brand = "LifeFitness", Model = "TR-9000", Condition = "Good", Status = "Active", Location = "Cardio Floor" },
-            new() { Id = "EQP-000002", Name = "Dumbbells Set", Brand = "IronCore", Model = "DB-SET", Condition = "Good", Status = "Active", Location = "Strength Floor" },
-            new() { Id = "EQP-000003", Name = "Bench Press", Brand = "PowerGym", Model = "BP-200", Condition = "Good", Status = "Active", Location = "Strength Floor" },
-            new() { Id = "EQP-000004", Name = "Cable Machine", Brand = "MotionPro", Model = "CM-500", Condition = "Needs Repair", Status = "Under Maintenance", Location = "Strength Floor" },
-            new() { Id = "EQP-000005", Name = "Yoga Mat", Brand = "ZenCore", Model = "YM-01", Condition = "Good", Status = "Active", Location = "Studio A" },
-            new() { Id = "EQP-000006", Name = "Resistance Bands", Brand = "FlexFit", Model = "RB-SET", Condition = "Damaged", Status = "Retired", Location = "Storage C" }
-        };
+        private static readonly List<Equipment> Items = new();
 
         public static List<Equipment> GetSnapshot()
         {
@@ -36,21 +28,41 @@ namespace GymManagement.Models
             lock (StoreLock)
             {
                 var maxNumber = Items
-                    .Select(item => item.Id.Replace("EQP-", string.Empty))
-                    .Where(value => value.Length == 6 && int.TryParse(value, out _))
+                    .Select(item => item.Id.StartsWith("EQ-", StringComparison.OrdinalIgnoreCase)
+                        ? item.Id[3..]
+                        : item.Id.StartsWith("EQP-", StringComparison.OrdinalIgnoreCase)
+                            ? item.Id[4..]
+                            : string.Empty)
+                    .Where(value => int.TryParse(value, out _))
                     .Select(int.Parse)
                     .DefaultIfEmpty(0)
                     .Max();
 
-                return $"EQP-{maxNumber + 1:D6}";
+                return $"EQ-{maxNumber + 1:D3}";
             }
         }
 
-        public static void Add(Equipment item)
+        public static bool NameExists(string name, string? excludingId = null)
         {
             lock (StoreLock)
             {
+                return Items.Any(item =>
+                    !string.Equals(item.Id, excludingId, StringComparison.OrdinalIgnoreCase) &&
+                    item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        public static bool Add(Equipment item)
+        {
+            lock (StoreLock)
+            {
+                if (Items.Any(existingItem => existingItem.Name.Equals(item.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return false;
+                }
+
                 Items.Add(Clone(item));
+                return true;
             }
         }
 
