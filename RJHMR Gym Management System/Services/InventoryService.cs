@@ -27,6 +27,8 @@ public sealed class InventoryService : IInventoryService
 
     public IReadOnlyList<Equipment> GetEquipmentOptions() => _db.Equipment
         .AsNoTracking()
+        .Where(equipment => equipment.Status != "Archived" && equipment.Status != "Deleted")
+        .Where(equipment => !_db.InventoryItems.Any(item => item.EquipmentId == equipment.EquipmentId && !item.IsDeleted))
         .OrderBy(item => item.EquipmentName)
         .ToList();
 
@@ -51,7 +53,7 @@ public sealed class InventoryService : IInventoryService
     {
         var equipmentId = form.EquipmentId?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(equipmentId)) return Failure("Select an existing equipment item.");
-        if (form.Quantity < 1) return Failure("Quantity must be greater than zero.");
+        if (form.Quantity < 0) return Failure("Quantity cannot be negative.");
         if (form.MinimumStockLevel < 0) return Failure("Stock level cannot be negative.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -86,9 +88,16 @@ public sealed class InventoryService : IInventoryService
             transaction.Rollback();
             return Failure("The equipment or inventory was changed by another user. Reload and try again.");
         }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
         catch (DbUpdateException)
         {
             transaction.Rollback();
+            if (HasActiveRecordForEquipment(equipmentId))
+                return Failure("This equipment already has an active inventory record.");
             return Failure("The inventory item could not be saved. Please try again.");
         }
     }
@@ -111,7 +120,7 @@ public sealed class InventoryService : IInventoryService
             item.UpdatedAt = DateTime.UtcNow;
 
             if (previousQuantity != form.Quantity)
-                AddTransaction(item, "Adjustment", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory adjustment", userName);
+                AddTransaction(item, "Inventory Edited", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory quantity adjustment", userName);
 
             SaveAndCommit(transaction);
             return Success("Inventory item updated successfully.", LoadForResponse(item.Id));
@@ -148,7 +157,7 @@ public sealed class InventoryService : IInventoryService
             item.IsDeleted = true;
             item.DeletedAt = DateTime.UtcNow;
             item.UpdatedAt = DateTime.UtcNow;
-            AddTransaction(item, "Inventory Archived", Math.Max(1, previousQuantity), 0, "Inventory record archived", userName);
+            AddTransaction(item, "Inventory Archived", previousQuantity, 0, "Inventory record archived", userName);
             SaveAndCommit(transaction);
             return Success("Inventory item archived successfully.");
         }
@@ -172,18 +181,21 @@ public sealed class InventoryService : IInventoryService
     public InventoryOperationResult StockIn(InventoryStockInForm form, string? userName)
     {
         if (form.QuantityAdded < 1) return Failure("Quantity added must be at least 1.");
-        return ChangeQuantity(form.ItemId, form.QuantityAdded, "Stock In", form.Remarks, userName, form.ReferenceNumber, null, null, form.Date);
+        return ChangeQuantity(form.ItemId, form.QuantityAdded, "Stock In", "Stock-in quantity received.", userName, form.ReferenceNumber);
     }
 
     public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
     {
         if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
-        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", form.Remarks, userName, null, form.Purpose, form.IssuedTo, form.Date);
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName);
     }
 
     public InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName)
     {
-        if (form.NewQuantity < 0) return Failure("Adjusted quantity cannot be negative.");
+        var adjustmentType = Normalize(form.AdjustmentType);
+        if (adjustmentType is not ("Increase" or "Decrease" or "SetExactQuantity"))
+            return Failure("Select a valid adjustment type.");
+        if (form.AdjustmentQuantity < 0) return Failure("Adjustment quantity cannot be negative.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -191,11 +203,25 @@ public sealed class InventoryService : IInventoryService
             var item = FindForUpdate(form.ItemId);
             if (item is null) return Failure("The selected inventory item was not found.");
             var previousQuantity = item.Quantity;
-            SetInventoryQuantity(item, form.NewQuantity);
-            item.Quantity = form.NewQuantity;
+            var newQuantity = adjustmentType switch
+            {
+                "Increase" => checked(previousQuantity + form.AdjustmentQuantity),
+                "Decrease" => previousQuantity - form.AdjustmentQuantity,
+                _ => form.AdjustmentQuantity
+            };
+            if (newQuantity < 0) return Failure("The adjustment cannot make quantity negative.");
+
+            SetInventoryQuantity(item, newQuantity);
+            item.Quantity = newQuantity;
             item.UpdatedAt = DateTime.UtcNow;
-            if (previousQuantity != form.NewQuantity)
-                AddTransaction(item, "Adjustment", Math.Abs(form.NewQuantity - previousQuantity), form.NewQuantity, form.Remarks, userName, transactionDate: form.Date);
+            var transactionType = adjustmentType switch
+            {
+                "Increase" => "Adjustment Increase",
+                "Decrease" => "Adjustment Decrease",
+                _ => "Exact Quantity Adjustment"
+            };
+            AddTransaction(item, transactionType, Math.Abs(newQuantity - previousQuantity), newQuantity,
+                adjustmentType == "SetExactQuantity" ? "Exact quantity adjustment." : $"Quantity adjustment: {adjustmentType}.", userName);
             SaveAndCommit(transaction);
             return Success("Inventory adjusted successfully.", LoadForResponse(item.Id));
         }
@@ -203,6 +229,11 @@ public sealed class InventoryService : IInventoryService
         {
             transaction.Rollback();
             return Failure(ex.Message);
+        }
+        catch (OverflowException)
+        {
+            transaction.Rollback();
+            return Failure("The resulting quantity is too large.");
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -222,17 +253,15 @@ public sealed class InventoryService : IInventoryService
         string type,
         string? remarks,
         string? userName,
-        string? referenceNumber,
-        string? purpose,
-        string? issuedTo,
-        DateTime date)
+        string? referenceNumber = null)
     {
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
             var item = FindForUpdate(itemId);
             if (item is null) return Failure("The selected inventory item was not found.");
-            if (delta < 0 && -delta > item.Equipment!.AvailableQuantity)
+            var availableQuantity = Math.Min(item.Quantity, item.Equipment!.AvailableQuantity);
+            if (delta < 0 && -delta > availableQuantity)
                 return Failure("Stock out cannot exceed the available quantity.");
 
             var newQuantity = checked(item.Quantity + delta);
@@ -240,7 +269,7 @@ public sealed class InventoryService : IInventoryService
             SetInventoryQuantity(item, newQuantity);
             item.Quantity = newQuantity;
             item.UpdatedAt = DateTime.UtcNow;
-            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, referenceNumber, purpose, issuedTo, date);
+            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, referenceNumber);
             SaveAndCommit(transaction);
             return Success($"{type} recorded successfully.", LoadForResponse(item.Id));
         }
@@ -287,22 +316,19 @@ public sealed class InventoryService : IInventoryService
         int balanceAfter,
         string? remarks,
         string? userName,
-        string? referenceNumber = null,
-        string? purpose = null,
-        string? issuedTo = null,
-        DateTime? transactionDate = null)
+        string? referenceNumber = null)
     {
         _db.InventoryTransactions.Add(new InventoryTransaction
         {
             InventoryItemId = item.Id,
             ItemName = item.Equipment?.EquipmentName ?? item.ItemName,
             Type = type,
-            Quantity = Math.Max(1, quantity),
-            TransactionDate = transactionDate == default ? DateTime.UtcNow : transactionDate!.Value.Date,
+            Quantity = Math.Max(0, quantity),
+            TransactionDate = DateTime.UtcNow,
             UserName = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim(),
             ReferenceNumber = Normalize(referenceNumber),
-            Purpose = Normalize(purpose),
-            IssuedTo = Normalize(issuedTo),
+            Purpose = string.Empty,
+            IssuedTo = string.Empty,
             Remarks = Normalize(remarks),
             BalanceAfter = balanceAfter
         });

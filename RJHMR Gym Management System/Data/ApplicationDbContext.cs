@@ -59,12 +59,12 @@ public class ApplicationDbContext : DbContext
 
         var inventoryTransaction = modelBuilder.Entity<InventoryTransaction>();
         inventoryTransaction.ToTable("InventoryTransactions", table => table.HasCheckConstraint(
-            "CK_InventoryTransactions_PositiveQuantity",
-            "[Quantity] > 0 AND [BalanceAfter] >= 0"));
+            "CK_InventoryTransactions_NonNegativeQuantity",
+            "[Quantity] >= 0 AND [BalanceAfter] >= 0"));
         inventoryTransaction.HasKey(item => item.Id);
         inventoryTransaction.Property(item => item.InventoryItemId).HasMaxLength(20).IsRequired();
         inventoryTransaction.Property(item => item.ItemName).HasMaxLength(120).IsRequired();
-        inventoryTransaction.Property(item => item.Type).HasMaxLength(20).IsRequired();
+        inventoryTransaction.Property(item => item.Type).HasMaxLength(40).IsRequired();
         inventoryTransaction.Property(item => item.UserName).HasMaxLength(100).IsRequired();
         inventoryTransaction.Property(item => item.ReferenceNumber).HasMaxLength(120).IsRequired();
         inventoryTransaction.Property(item => item.Purpose).HasMaxLength(120).IsRequired();

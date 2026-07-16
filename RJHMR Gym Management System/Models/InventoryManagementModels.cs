@@ -61,11 +61,11 @@ namespace RJHMR_Gym_Management_System.Models
         public string ItemName { get; set; } = string.Empty;
 
         [Required]
-        [StringLength(20)]
+        [StringLength(40)]
         public string Type { get; set; } = string.Empty;
 
         [Required]
-        [Range(1, int.MaxValue)]
+        [Range(0, int.MaxValue)]
         public int Quantity { get; set; }
 
         public DateTime TransactionDate { get; set; } = DateTime.Now;
@@ -95,7 +95,7 @@ namespace RJHMR_Gym_Management_System.Models
         public string EquipmentId { get; set; } = string.Empty;
 
         [Required]
-        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be greater than 0")]
+        [Range(0, int.MaxValue, ErrorMessage = "Quantity cannot be negative")]
         public int Quantity { get; set; }
 
         [Required]
@@ -127,14 +127,8 @@ namespace RJHMR_Gym_Management_System.Models
         [Range(1, int.MaxValue, ErrorMessage = "Quantity added must be at least 1")]
         public int QuantityAdded { get; set; }
 
-        [Required]
-        public DateTime Date { get; set; } = DateTime.Today;
-
         [StringLength(80)]
         public string ReferenceNumber { get; set; } = string.Empty;
-
-        [StringLength(500)]
-        public string Remarks { get; set; } = string.Empty;
     }
 
     public class InventoryStockOutForm
@@ -146,17 +140,6 @@ namespace RJHMR_Gym_Management_System.Models
         [Range(1, int.MaxValue, ErrorMessage = "Quantity removed must be at least 1")]
         public int QuantityRemoved { get; set; }
 
-        [Required]
-        public DateTime Date { get; set; } = DateTime.Today;
-
-        [StringLength(120)]
-        public string Purpose { get; set; } = string.Empty;
-
-        [StringLength(120)]
-        public string IssuedTo { get; set; } = string.Empty;
-
-        [StringLength(500)]
-        public string Remarks { get; set; } = string.Empty;
     }
 
     public class InventoryAdjustmentForm
@@ -164,14 +147,13 @@ namespace RJHMR_Gym_Management_System.Models
         [Required]
         public string ItemId { get; set; } = string.Empty;
 
-        [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Adjusted quantity cannot be negative")]
-        public int NewQuantity { get; set; }
+        [Required(ErrorMessage = "Select an adjustment type.")]
+        [RegularExpression("^(Increase|Decrease|SetExactQuantity)$", ErrorMessage = "Select a valid adjustment type.")]
+        public string AdjustmentType { get; set; } = "SetExactQuantity";
 
         [Required]
-        public DateTime Date { get; set; } = DateTime.Today;
+        [Range(0, int.MaxValue, ErrorMessage = "Adjustment quantity cannot be negative")]
+        public int AdjustmentQuantity { get; set; }
 
-        [StringLength(500)]
-        public string Remarks { get; set; } = string.Empty;
     }
 }

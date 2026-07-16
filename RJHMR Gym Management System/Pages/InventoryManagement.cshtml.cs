@@ -86,8 +86,7 @@ public class InventoryManagementModel : PageModel
             return InvalidSubmission("addItem", isAjax);
         }
 
-        if (isAjax)
-            return new JsonResult(new { success = true, item = ToItemDetails(result.Item), statistics = GetStatistics() });
+        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -97,21 +96,18 @@ public class InventoryManagementModel : PageModel
     {
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("SelectedItem");
+        var isAjax = IsAjaxRequest();
         if (!ModelState.IsValid)
-        {
-            ViewData["OpenModal"] = "editItem";
-            ResolvePageState();
-            return Page();
-        }
+            return InvalidSubmission("editItem", isAjax);
 
         var result = _inventoryService.Update(SelectedItem, User.Identity?.Name);
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
-            ViewData["OpenModal"] = "editItem";
-            ResolvePageState();
-            return Page();
+            return InvalidSubmission("editItem", isAjax);
         }
+
+        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -121,6 +117,21 @@ public class InventoryManagementModel : PageModel
     {
         if (!CanManageAccess()) return Forbid();
         var result = _inventoryService.Archive(id, User.Identity?.Name);
+        if (IsAjaxRequest())
+        {
+            if (!result.Success)
+                return new JsonResult(new { success = false, message = result.Message });
+
+            return new JsonResult(new
+            {
+                success = true,
+                message = result.Message,
+                itemId = id,
+                statistics = GetStatistics(),
+                activity = GetRecentActivityDetails()
+            });
+        }
+
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
     }
@@ -129,21 +140,18 @@ public class InventoryManagementModel : PageModel
     {
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("StockIn");
+        var isAjax = IsAjaxRequest();
         if (!ModelState.IsValid)
-        {
-            ViewData["OpenModal"] = "stockIn";
-            ResolvePageState();
-            return Page();
-        }
+            return InvalidSubmission("stockIn", isAjax);
 
         var result = _inventoryService.StockIn(StockIn, User.Identity?.Name);
         if (!result.Success)
         {
             ModelState.AddModelError("StockIn.QuantityAdded", result.Message);
-            ViewData["OpenModal"] = "stockIn";
-            ResolvePageState();
-            return Page();
+            return InvalidSubmission("stockIn", isAjax);
         }
+
+        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -153,21 +161,18 @@ public class InventoryManagementModel : PageModel
     {
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("StockOut");
+        var isAjax = IsAjaxRequest();
         if (!ModelState.IsValid)
-        {
-            ViewData["OpenModal"] = "stockOut";
-            ResolvePageState();
-            return Page();
-        }
+            return InvalidSubmission("stockOut", isAjax);
 
         var result = _inventoryService.StockOut(StockOut, User.Identity?.Name);
         if (!result.Success)
         {
             ModelState.AddModelError("StockOut.QuantityRemoved", result.Message);
-            ViewData["OpenModal"] = "stockOut";
-            ResolvePageState();
-            return Page();
+            return InvalidSubmission("stockOut", isAjax);
         }
+
+        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -177,34 +182,41 @@ public class InventoryManagementModel : PageModel
     {
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("Adjustment");
+        var isAjax = IsAjaxRequest();
         if (!ModelState.IsValid)
-        {
-            ViewData["OpenModal"] = "adjustStock";
-            ResolvePageState();
-            return Page();
-        }
+            return InvalidSubmission("adjustStock", isAjax);
 
         var result = _inventoryService.Adjust(Adjustment, User.Identity?.Name);
         if (!result.Success)
         {
-            ModelState.AddModelError("Adjustment.NewQuantity", result.Message);
-            ViewData["OpenModal"] = "adjustStock";
-            ResolvePageState();
-            return Page();
+            ModelState.AddModelError("Adjustment.AdjustmentQuantity", result.Message);
+            return InvalidSubmission("adjustStock", isAjax);
         }
+
+        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
     }
 
-    public JsonResult OnGetItemDetails(string id) => new(ToItemDetails(_inventoryService.GetById(id)));
+    public IActionResult OnGetItemDetails(string id)
+    {
+        var item = _inventoryService.GetById(id);
+        return item is null
+            ? NotFound(new { success = false, message = "The selected inventory item was not found." })
+            : new JsonResult(ToItemDetails(item));
+    }
 
     public IActionResult OnGetExportReport(string type)
     {
         if (!CanViewReportAccess()) return Forbid();
 
         var items = GetInventorySnapshot();
-        var csv = type switch
+        var normalizedType = type?.Trim().ToLowerInvariant();
+        if (normalizedType is not ("current" or "low-stock" or "out-of-stock" or "movements" or "summary"))
+            return BadRequest("The requested inventory report is not supported.");
+
+        var csv = normalizedType switch
         {
             "low-stock" => BuildInventoryCsv("Low Stock Report", items.Where(item => item.Status == "Low Stock")),
             "out-of-stock" => BuildInventoryCsv("Out of Stock Report", items.Where(item => item.Status == "Out of Stock")),
@@ -213,7 +225,7 @@ public class InventoryManagementModel : PageModel
             _ => BuildInventoryCsv("Current Inventory Report", items)
         };
 
-        return File(Encoding.UTF8.GetBytes("\uFEFF" + csv), "text/csv", $"inventory-{type}.csv");
+        return File(Encoding.UTF8.GetBytes("\uFEFF" + csv), "text/csv", $"inventory-{normalizedType}.csv");
     }
 
     private void ResolvePageState()
@@ -241,8 +253,12 @@ public class InventoryManagementModel : PageModel
         if (!string.IsNullOrWhiteSpace(SearchTerm))
         {
             var search = SearchTerm.Trim();
-            filtered = filtered.Where(item => item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                                              item.Id.Contains(search, StringComparison.OrdinalIgnoreCase));
+            filtered = filtered.Where(item =>
+                item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                item.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (item.Equipment?.Status?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.Equipment?.Condition?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
         if (!string.IsNullOrWhiteSpace(StatusFilter) && !StatusFilter.Equals("All", StringComparison.OrdinalIgnoreCase))
@@ -259,22 +275,48 @@ public class InventoryManagementModel : PageModel
     private object GetStatistics()
     {
         var items = GetInventorySnapshot();
+        var matchingItems = ApplyListingFilters(items).Count;
         return new
         {
             totalInventoryItems = items.Count,
             lowStockCount = items.Count(item => item.Status == "Low Stock"),
             outOfStockCount = items.Count(item => item.Status == "Out of Stock"),
-            trackedQuantity = items.Sum(item => item.Quantity)
+            trackedQuantity = items.Sum(item => item.Quantity),
+            totalMatchingItems = matchingItems
         };
     }
 
     private IActionResult InvalidSubmission(string modal, bool isAjax)
     {
-        if (isAjax) return new JsonResult(new { success = false, errors = GetValidationErrors() });
+        if (isAjax) return new JsonResult(new { success = false, errors = GetValidationErrors(), message = "Please correct the highlighted fields." });
         ViewData["OpenModal"] = modal;
         ResolvePageState();
         return Page();
     }
+
+    private JsonResult OperationResponse(InventoryOperationResult result) => new(new
+    {
+        success = true,
+        message = result.Message,
+        item = ToItemDetails(result.Item),
+        statistics = GetStatistics(),
+        activity = GetRecentActivityDetails()
+    });
+
+    private object[] GetRecentActivityDetails() => _inventoryService.GetTransactions()
+        .Take(8)
+        .Select(transaction => new
+        {
+            itemName = transaction.ItemName,
+            type = transaction.Type,
+            quantity = transaction.Quantity,
+            transactionDate = transaction.TransactionDate.ToString("MMM dd, yyyy HH:mm"),
+            userName = transaction.UserName,
+            remarks = transaction.Remarks,
+            balanceAfter = transaction.BalanceAfter
+        })
+        .Cast<object>()
+        .ToArray();
 
     private bool IsAjaxRequest() => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
@@ -305,6 +347,7 @@ public class InventoryManagementModel : PageModel
             stockLevel = item.MinimumStockLevel,
             status = item.Status,
             equipmentStatus = item.Equipment?.Status ?? "Unknown",
+            condition = item.Equipment?.Condition ?? "Good Condition",
             totalQuantity = item.Equipment?.TotalQuantity ?? item.Quantity,
             availableQuantity = item.Equipment?.AvailableQuantity ?? item.Quantity,
             underRepairQuantity = item.Equipment?.UnderRepairQuantity ?? 0,
@@ -317,21 +360,40 @@ public class InventoryManagementModel : PageModel
 
     private string BuildInventoryCsv(string title, IEnumerable<InventoryItemModel> items)
     {
+        var selectedItems = items.ToList();
         var builder = new StringBuilder();
         builder.AppendLine(title);
         builder.AppendLine("Inventory ID,Equipment Name,Quantity,Stock Level,Stock Status,Equipment Status,Total Quantity,Available,Under Repair,Damaged");
-        foreach (var item in items)
+        if (selectedItems.Count == 0)
+        {
+            builder.AppendLine("No matching inventory records.");
+            return builder.ToString();
+        }
+
+        foreach (var item in selectedItems)
             builder.AppendLine(string.Join(",", Csv(item.Id), Csv(item.ItemName), item.Quantity, item.MinimumStockLevel, Csv(item.Status), Csv(item.Equipment?.Status ?? "Unknown"), item.Equipment?.TotalQuantity ?? item.Quantity, item.Equipment?.AvailableQuantity ?? item.Quantity, item.Equipment?.UnderRepairQuantity ?? 0, item.Equipment?.DamagedQuantity ?? 0));
         return builder.ToString();
     }
 
     private string BuildTransactionCsv()
     {
+        var transactions = _inventoryService.GetTransactions();
+        var currentItems = GetInventorySnapshot().ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
         var builder = new StringBuilder();
         builder.AppendLine("Inventory Stock Movement Report");
-        builder.AppendLine("Date,Inventory ID,Equipment Name,Type,Quantity,User,Reference Number,Purpose,Issued To,Remarks,Balance After");
-        foreach (var transaction in _inventoryService.GetTransactions())
-            builder.AppendLine(string.Join(",", Csv(transaction.TransactionDate.ToString("yyyy-MM-dd HH:mm")), Csv(transaction.InventoryItemId), Csv(transaction.ItemName), Csv(transaction.Type), transaction.Quantity, Csv(transaction.UserName), Csv(transaction.ReferenceNumber), Csv(transaction.Purpose), Csv(transaction.IssuedTo), Csv(transaction.Remarks), transaction.BalanceAfter));
+        builder.AppendLine("Date,Inventory ID,Equipment Name,Type,Quantity,Stock Level,Stock Status,User,Reference Number,Purpose,Issued To,Remarks,Balance After");
+        if (transactions.Count == 0)
+        {
+            builder.AppendLine("No inventory movement records.");
+            return builder.ToString();
+        }
+
+        foreach (var transaction in transactions)
+        {
+            var currentItem = currentItems.GetValueOrDefault(transaction.InventoryItemId);
+            builder.AppendLine(string.Join(",", Csv(transaction.TransactionDate.ToString("yyyy-MM-dd HH:mm")), Csv(transaction.InventoryItemId), Csv(transaction.ItemName), Csv(transaction.Type), transaction.Quantity,
+                currentItem?.MinimumStockLevel.ToString() ?? string.Empty, Csv(currentItem?.Status ?? "Archived"), Csv(transaction.UserName), Csv(transaction.ReferenceNumber), Csv(transaction.Purpose), Csv(transaction.IssuedTo), Csv(transaction.Remarks), transaction.BalanceAfter));
+        }
         return builder.ToString();
     }
 
@@ -343,6 +405,7 @@ public class InventoryManagementModel : PageModel
         builder.AppendLine($"Total Items,{items.Count}");
         builder.AppendLine($"Low Stock Items,{items.Count(item => item.Status == "Low Stock")}");
         builder.AppendLine($"Out of Stock Items,{items.Count(item => item.Status == "Out of Stock")}");
+        builder.AppendLine("Stock Level,Configured per inventory item");
         builder.AppendLine($"Transactions,{_inventoryService.GetTransactions().Count}");
         return builder.ToString();
     }
