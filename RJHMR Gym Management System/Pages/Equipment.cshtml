@@ -5,339 +5,141 @@
 }
 
 <style>
-    .equipment-shell {
-        width: 100%;
-        padding: 2rem;
-        background:
-            radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%),
-            radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%),
-            linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
-    }
-
-    .equipment-hero {
-        background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%);
-        color: #fff;
-        border-radius: 24px;
-        padding: 1.75rem;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
-    }
-
-    .equipment-hero::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-        background-size: 42px 42px;
-        opacity: 0.14;
-        pointer-events: none;
-    }
-
-    .equipment-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.45rem 0.8rem;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.12);
-        backdrop-filter: blur(8px);
-        font-size: 0.82rem;
-        font-weight: 600;
-    }
-
-    .equipment-stat {
-        background: rgba(255, 255, 255, 0.92);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-radius: 18px;
-        padding: 1.1rem;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-    }
-
-    .equipment-stat .icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 14px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.2rem;
-    }
-
-    .stat-blue { background: #eff6ff; color: #2563eb; }
-    .stat-amber { background: #fffbeb; color: #d97706; }
-    .stat-red { background: #fef2f2; color: #dc2626; }
-    .stat-emerald { background: #ecfdf5; color: #059669; }
-
-    .panel-card {
-        background: rgba(255, 255, 255, 0.94);
-        border: 1px solid rgba(226, 232, 240, 0.85);
-        border-radius: 20px;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-    }
-
-    .search-input {
-        background: #fff;
-        border: 1px solid #dbe4f0;
-        border-radius: 14px;
-        padding-left: 2.75rem;
-        min-height: 46px;
-    }
-
-    .search-wrap {
-        position: relative;
-    }
-
-    .search-wrap .bi-search {
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #94a3b8;
-    }
-
-    .filter-select {
-        min-height: 46px;
-        border-radius: 14px;
-        border: 1px solid #dbe4f0;
-        min-width: 180px;
-    }
-
-    .table-shell {
-        overflow: hidden;
-    }
-
-    .equipment-table thead th {
-        font-size: 0.78rem;
-        letter-spacing: 0.08em;
+    .equipment-page { width: 100%; padding: 2rem clamp(1rem, 3vw, 2.5rem); }
+    .equipment-banner { background: linear-gradient(120deg, #2563eb, #1d4ed8); border-radius: 1rem; color: white; padding: 1.75rem 2rem; box-shadow: 0 12px 30px rgba(37, 99, 235, .18); }
+    .equipment-card, .equipment-panel { border: 0; border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(15, 23, 42, .06); }
+    .equipment-card { padding: 1.25rem 1.35rem; min-height: 116px; }
+    .equipment-icon { width: 46px; height: 46px; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; }
+    .icon-blue { color: #2563eb; background: #eff6ff; } .icon-green { color: #16a34a; background: #f0fdf4; }
+    .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; }
+    .equipment-table { table-layout: auto; }
+    .equipment-table th {
         color: #64748b;
+        font-size: .72rem;
+        letter-spacing: .05em;
         text-transform: uppercase;
-        border-bottom: 1px solid #e2e8f0;
-        padding-bottom: 1rem;
+        white-space: nowrap;
+        vertical-align: middle;
     }
-
-    .equipment-table tbody td {
+    .equipment-table td {
         padding-top: 1rem;
         padding-bottom: 1rem;
-        border-bottom: 1px solid #f1f5f9;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        border-color: #f1f5f9;
+        vertical-align: middle;
+        line-height: 1.2;
     }
-
-    .condition-badge {
-        padding: 0.38rem 0.75rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-    }
-
-    .condition-good { background: #dcfce7; color: #166534; }
-    .condition-repair { background: #fef3c7; color: #92400e; }
-    .condition-damaged { background: #fee2e2; color: #991b1b; }
-
-    .low-stock {
-        color: #dc2626;
-        font-weight: 700;
-    }
-
-    .action-btn {
-        background: transparent;
-        border: 0;
-        color: #64748b;
-        padding: 0.25rem;
-        font-size: 1.05rem;
-    }
-
-    .action-btn:hover {
-        color: #2563eb;
-    }
-
-    .action-delete:hover {
-        color: #dc2626;
-    }
-
-    .empty-state {
-        padding: 3rem 1rem;
-        text-align: center;
-        color: #64748b;
-    }
+    .equipment-table tbody tr { cursor: pointer; transition: background .15s ease; } .equipment-table tbody tr:hover { background: #f8fbff; }
+    .equipment-table tbody tr { border-bottom: 1px solid #f1f5f9; }
+    .action-btn { width: 34px; height: 34px; border: 0; border-radius: .6rem; color: #2563eb; background: #eff6ff; } .action-btn:hover { background: #dbeafe; }
+    .action-delete { color: #dc2626; background: #fef2f2; } .action-delete:hover { background: #fee2e2; }
+    .action-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: .5rem; flex-wrap: nowrap; white-space: nowrap; }
+    .empty-state { color: #94a3b8; text-align: center; padding: 3.5rem 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; }
+    .search-box { position: relative; } .search-box i { position: absolute; left: 1rem; top: .75rem; color: #94a3b8; } .search-box input { padding-left: 2.7rem; border-radius: .75rem; }
+    .condition-badge { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .4rem .7rem; font-size: .78rem; font-weight: 600; }
+    .condition-good { color: #166534; background: #dcfce7; } .condition-repair { color: #92400e; background: #fef3c7; } .condition-damaged { color: #991b1b; background: #fee2e2; }
 </style>
 
-<div class="equipment-shell">
-    <div class="equipment-hero mb-4">
-        <div class="position-relative" style="z-index: 1;">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                <div class="me-auto">
-                    <div class="equipment-chip mb-3">
-                        <i class="bi bi-box-seam"></i>
-                        Equipment control center
-                    </div>
-                    <h2 class="fw-bold mb-2">Equipment Management</h2>
-                    <p class="mb-0 text-white-50" style="max-width: 720px;">
-                        Track gym equipment details and maintenance condition from one workspace.
-                    </p>
-                </div>
-                <button class="btn btn-light fw-semibold px-4 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#addEquipmentModal">
-                    <i class="bi bi-plus-lg me-2"></i>Add Equipment
-                </button>
-            </div>
+<div class="equipment-page">
+    <div class="equipment-banner d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+        <div>
+            <div class="small text-white-50 fw-semibold text-uppercase mb-1">Equipment control center</div>
+            <h1 class="h3 fw-bold mb-1">Equipment Management</h1>
+            <p class="mb-0 text-white-50">Track availability and repair status across your gym.</p>
         </div>
+        <button class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#addEquipmentModal"><i class="bi bi-plus-lg me-2"></i>Add Equipment</button>
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="equipment-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Total Equipment</div>
-                    <h3 id="totalEquipmentStat" class="fw-bold m-0 mt-1">@Model.TotalEquipment</h3>
-                </div>
-                <div class="icon stat-blue"><i class="bi bi-box-seam"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="equipment-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Good Condition</div>
-                    <h3 id="goodConditionStat" class="fw-bold m-0 mt-1">@Model.GoodConditionCount</h3>
-                </div>
-                <div class="icon stat-amber"><i class="bi bi-exclamation-triangle"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="equipment-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Under Maintenance</div>
-                    <h3 id="underMaintenanceStat" class="fw-bold m-0 mt-1">@Model.UnderMaintenanceCount</h3>
-                </div>
-                <div class="icon stat-red"><i class="bi bi-wrench-adjustable-circle"></i></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="equipment-stat d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-medium">Damaged</div>
-                    <h3 id="damagedStat" class="fw-bold m-0 mt-1">@Model.DamagedCount</h3>
-                </div>
-                <div class="icon stat-emerald"><i class="bi bi-shield-check"></i></div>
-            </div>
-        </div>
+        <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Equipment</div><div id="totalEquipmentStat" class="fs-3 fw-bold mt-1">@Model.TotalEquipment</div><div class="small text-muted">Total units: <span id="totalQuantityStat">@Model.TotalQuantity</span></div></div><span class="equipment-icon icon-blue"><i class="bi bi-box-seam"></i></span></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Available Equipment</div><div id="availableQuantityStat" class="fs-3 fw-bold mt-1">@Model.AvailableQuantity</div></div><span class="equipment-icon icon-green"><i class="bi bi-check2-circle"></i></span></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Under Repair</div><div id="underRepairQuantityStat" class="fs-3 fw-bold mt-1">@Model.UnderRepairQuantity</div></div><span class="equipment-icon icon-orange"><i class="bi bi-wrench-adjustable-circle"></i></span></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Damaged</div><div id="damagedQuantityStat" class="fs-3 fw-bold mt-1">@Model.DamagedQuantity</div></div><span class="equipment-icon icon-red"><i class="bi bi-shield-x"></i></span></div></div>
     </div>
 
-    <div class="panel-card p-3 p-md-4 mb-4">
-        <form method="get" class="row g-3 align-items-center">
-            <div class="col-lg-8">
-                <div class="search-wrap">
-                    <i class="bi bi-search"></i>
-                    <input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search by name or equipment ID..." />
-                </div>
-            </div>
-            <div class="col-lg-4">
-                <select asp-for="ConditionFilter" class="form-select filter-select">
-                    <option value="All">All Conditions</option>
-                    <option value="Good">Good</option>
-                    <option value="Under Maintenance">Under Maintenance</option>
-                    <option value="Damaged">Damaged</option>
-                </select>
+    <div class="equipment-panel p-3 p-md-4">
+        <form method="get" id="equipmentSearchForm" class="mb-3">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input asp-for="SearchTerm" id="SearchTerm" class="form-control" placeholder="Search by equipment name or ID..." autocomplete="off" />
             </div>
         </form>
-    </div>
-
-    <div class="panel-card table-shell">
         <div class="table-responsive">
-            <table class="table equipment-table align-middle m-0">
+            <table class="table equipment-table align-middle mb-0">
                 <thead>
                     <tr>
-                        <th class="ps-4">ID</th>
-                        <th>Equipment</th>
-                        <th>Condition</th>
-                        <th class="text-end pe-4"></th>
+                        <th class="ps-2">Equipment ID</th>
+                        <th>Equipment Name</th>
+                        <th>Current Status</th>
+                        <th class="text-end pe-2">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="equipmentTableBody">
-                    @if (!Model.EquipmentList.Any())
+                @if (!Model.EquipmentList.Any())
+                {
+                    <tr>
+                        <td colspan="4">
+                            <div class="empty-state">
+                                <i class="bi bi-inbox fs-1"></i>
+                                <div>@(string.IsNullOrWhiteSpace(Model.SearchTerm) ? "No equipment has been added yet. Click 'Add Equipment' to create your first equipment record." : "No equipment matches your search.")</div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in Model.EquipmentList)
                     {
-                        <tr>
-                            <td colspan="4">
-                                <div class="empty-state">
-                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                                    No equipment matches your current filters.
+                        <tr data-detail-url="@Url.Page("/EquipmentDetails", new { equipmentId = item.EquipmentId })">
+                            <td class="ps-3 text-secondary fw-semibold text-start">@item.EquipmentId</td>
+                            <td class="fw-semibold text-start">@item.EquipmentName</td>
+                            <td>
+                                @if (item.UnderRepairQuantity > 0)
+                                {
+                                    <span class="condition-badge condition-repair"><i class="bi bi-wrench-adjustable"></i>Under Repair</span>
+                                }
+                                else if (item.DamagedQuantity > 0)
+                                {
+                                    <span class="condition-badge condition-damaged"><i class="bi bi-shield-x"></i>Damaged</span>
+                                }
+                                else
+                                {
+                                    <span class="condition-badge condition-good"><i class="bi bi-check2-circle"></i>Good Condition</span>
+                                }
+                            </td>
+                            <td class="text-end pe-2">
+                                <div class="action-group ms-auto">
+                                    <a class="action-btn d-inline-flex align-items-center justify-content-center" href="@Url.Page("/EquipmentDetails", new { equipmentId = item.EquipmentId })" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a>
+                                    <button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('@item.EquipmentId')"><i class="bi bi-pencil-square"></i></button>
+                                    <button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('@item.EquipmentId')"><i class="bi bi-trash"></i></button>
                                 </div>
                             </td>
                         </tr>
                     }
-                    else
-                    {
-                        foreach (var item in Model.EquipmentList)
-                        {
-                            <tr>
-                                <td class="ps-4 text-secondary">@item.Id</td>
-                                <td class="fw-semibold">@item.Name</td>
-                                <td>
-                                    @if (item.Condition == "Good")
-                                    {
-                                        <span class="condition-badge condition-good">@item.Condition</span>
-                                    }
-                                    else if (item.Condition == "Under Maintenance")
-                                    {
-                                        <span class="condition-badge condition-repair">@item.Condition</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="condition-badge condition-damaged">@item.Condition</span>
-                                    }
-                                </td>
-                                <td class="text-end pe-4">
-                                    <button type="button" class="action-btn me-2" title="Edit equipment" onclick="openEditModal('@item.Id')">
-                                        <i class="bi bi-pencil-square"></i>
-                                    </button>
-                                    <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Delete this equipment item?');">
-                                        <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-                                        <input type="hidden" name="ConditionFilter" value="@Model.ConditionFilter" />
-                                        <button type="submit" class="action-btn action-delete" title="Delete equipment">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        }
-                    }
+                }
                 </tbody>
             </table>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="addEquipmentModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+<div class="modal fade" id="addEquipmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Add Equipment</h5>
-                    <small class="text-muted">Create a new equipment record for the gym floor.</small>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
             <form method="post" asp-page-handler="AddEquipment" id="addEquipmentForm">
-                <div class="modal-body px-4 py-3">
-                    <input type="hidden" asp-for="SearchTerm" />
-                    <input type="hidden" asp-for="ConditionFilter" />
+                <div class="modal-header border-0 px-4 pt-4">
+                    <div><h5 class="modal-title fw-bold">Add Equipment</h5><small class="text-muted">Create a new equipment record.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
                     <div class="mb-3">
-                        <label asp-for="NewEquipment.Name" class="form-label fw-semibold">Equipment Name *</label>
-                        <input asp-for="NewEquipment.Name" class="form-control" placeholder="e.g. Battle ropes" required />
-                        <span asp-validation-for="NewEquipment.Name" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="NewEquipment.Condition" class="form-label fw-semibold">Condition *</label>
-                        <select asp-for="NewEquipment.Condition" class="form-select">
-                            <option value="">Select condition</option>
-                            <option value="Good">Good</option>
-                            <option value="Under Maintenance">Under Maintenance</option>
-                            <option value="Damaged">Damaged</option>
-                        </select>
-                        <span asp-validation-for="NewEquipment.Condition" class="text-danger small"></span>
+                        <label asp-for="NewEquipment.EquipmentName" class="form-label fw-semibold">Equipment Name *</label>
+                        <input asp-for="NewEquipment.EquipmentName" class="form-control" placeholder="Enter equipment name" />
+                        <span asp-validation-for="NewEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary px-4">Add Equipment</button>
                 </div>
@@ -346,35 +148,28 @@
     </div>
 </div>
 
-<div class="modal fade" id="editEquipmentModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+<div class="modal fade" id="editEquipmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow rounded-4">
-            <div class="modal-header border-0 pb-0 pt-3 px-4">
-                <div>
-                    <h5 class="modal-title fw-bold mb-1">Edit Equipment</h5>
-                    <small class="text-muted">Update the selected equipment details.</small>
+            <form method="post" asp-page-handler="UpdateEquipment" id="editEquipmentForm">
+                <div class="modal-header border-0 px-4 pt-4">
+                    <div><h5 class="modal-title fw-bold">Edit Equipment</h5><small class="text-muted">Updating total quantity preserves items under repair and damaged.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" asp-page-handler="UpdateEquipment">
-                <input type="hidden" asp-for="SelectedEquipment.Id" id="editEquipmentId" />
-                <input type="hidden" asp-for="SearchTerm" />
-                <input type="hidden" asp-for="ConditionFilter" />
-                <div class="modal-body px-4 py-3">
+                <div class="modal-body px-4">
+                    <input asp-for="SelectedEquipment.EquipmentId" id="editEquipmentId" type="hidden" />
                     <div class="mb-3">
-                        <label asp-for="SelectedEquipment.Name" class="form-label fw-semibold">Equipment Name *</label>
-                        <input asp-for="SelectedEquipment.Name" id="editEquipmentName" class="form-control" required />
+                        <label asp-for="SelectedEquipment.EquipmentName" class="form-label fw-semibold">Equipment Name *</label>
+                        <input asp-for="SelectedEquipment.EquipmentName" id="editEquipmentName" class="form-control" />
+                        <span asp-validation-for="SelectedEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
-                    <div class="mb-3">
-                        <label asp-for="SelectedEquipment.Condition" class="form-label fw-semibold">Condition *</label>
-                        <select asp-for="SelectedEquipment.Condition" id="editCondition" class="form-select">
-                            <option value="Good">Good</option>
-                            <option value="Under Maintenance">Under Maintenance</option>
-                            <option value="Damaged">Damaged</option>
-                        </select>
+                    <div class="mb-2">
+                        <label asp-for="SelectedEquipment.TotalQuantity" class="form-label fw-semibold">Total Quantity *</label>
+                        <input asp-for="SelectedEquipment.TotalQuantity" id="editTotalQuantity" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="SelectedEquipment.TotalQuantity" class="text-danger small"></span>
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary px-4">Save Changes</button>
                 </div>
@@ -383,265 +178,125 @@
     </div>
 </div>
 
-<div class="toast-container position-fixed bottom-0 end-0 p-4" style="z-index: 1080;">
-    <div id="equipmentToast" class="toast align-items-center bg-white border-0 shadow-lg rounded-3 p-2" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="3500">
-        <div class="d-flex align-items-center justify-content-between">
-            <div class="toast-body fw-medium text-dark" id="equipmentToastMessage"></div>
-            <button type="button" class="btn-close me-2" data-bs-dismiss="toast" aria-label="Close"></button>
+<div class="toast-container position-fixed bottom-0 end-0 p-4">
+    <div id="equipmentToast" class="toast border-0 shadow" role="alert">
+        <div class="d-flex">
+            <div id="equipmentToastMessage" class="toast-body"></div>
+            <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            var serverMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastMessage"]?.ToString() ?? ""));
-            if (serverMessage && serverMessage.trim() !== "") {
-                showToast(serverMessage);
-            }
+<partial name="_ValidationScriptsPartial" />
+<script>
+const initialEditEquipmentId = '@(Model.EditId ?? string.Empty)';
+const antiForgeryToken = () => document.querySelector('#addEquipmentForm input[name="__RequestVerificationToken"]')?.value || '';
+const showToast = message => { document.getElementById('equipmentToastMessage').textContent = message; bootstrap.Toast.getOrCreateInstance(document.getElementById('equipmentToast')).show(); };
+const escapeHtml = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
 
-            var addForm = document.getElementById('addEquipmentForm');
-            var addModalElement = document.getElementById('addEquipmentModal');
-            var searchForm = document.querySelector('.equipment-shell form[method="get"]');
-            var searchInput = document.getElementById('SearchTerm');
-            var conditionFilter = document.getElementById('ConditionFilter');
+async function refreshEquipment() {
+    const response = await fetch('?handler=EquipmentData&SearchTerm=' + encodeURIComponent(document.getElementById('SearchTerm').value));
+    const data = await response.json();
+    renderDashboard(data);
+}
 
-            if (addForm) {
-                addForm.addEventListener('submit', submitAddEquipment);
-            }
+function renderDashboard(data) {
+    const s = data.statistics || {};
+    document.getElementById('totalEquipmentStat').textContent = s.totalEquipment ?? 0;
+    document.getElementById('totalQuantityStat').textContent = s.totalQuantity ?? 0;
+    document.getElementById('availableQuantityStat').textContent = s.availableQuantity ?? 0;
+    document.getElementById('underRepairQuantityStat').textContent = s.underRepairQuantity ?? 0;
+    document.getElementById('damagedQuantityStat').textContent = s.damagedQuantity ?? 0;
 
-            if (addModalElement) {
-                addModalElement.addEventListener('hidden.bs.modal', function () {
-                    resetAddEquipmentForm();
-                });
-            }
+    const body = document.getElementById('equipmentTableBody');
+    const items = data.items || [];
+    if (!items.length) {
+        const searchTerm = document.getElementById('SearchTerm').value.trim();
+        const message = searchTerm
+            ? 'No equipment matches your search.'
+            : "No equipment has been added yet. Click 'Add Equipment' to create your first equipment record.";
+        body.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>' + message + '</div></div></td></tr>';
+        return;
+    }
 
-            if (searchForm) {
-                searchForm.addEventListener('submit', function (event) {
-                    event.preventDefault();
-                    loadEquipmentData();
-                });
-            }
+    body.innerHTML = items.map(item => {
+        const id = escapeHtml(item.equipmentId);
+        const detail = '@Url.Page("/EquipmentDetails")' + '?equipmentId=' + encodeURIComponent(item.equipmentId);
+        const status = item.underRepairQuantity > 0 ? '<span class="condition-badge condition-repair"><i class="bi bi-wrench-adjustable"></i>Under Repair</span>' : item.damagedQuantity > 0 ? '<span class="condition-badge condition-damaged"><i class="bi bi-shield-x"></i>Damaged</span>' : '<span class="condition-badge condition-good"><i class="bi bi-check2-circle"></i>Good Condition</span>';
+        return `<tr data-detail-url="${detail}"><td class="ps-3 text-secondary fw-semibold text-start">${id}</td><td class="fw-semibold text-start">${escapeHtml(item.equipmentName)}</td><td>${status}</td><td class="text-end pe-2"><div class="action-group ms-auto"><a class="action-btn d-inline-flex align-items-center justify-content-center" href="${detail}" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a><button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('${escapeHtml(item.equipmentId)}')"><i class="bi bi-pencil-square"></i></button><button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('${escapeHtml(item.equipmentId)}')"><i class="bi bi-trash"></i></button></div></td></tr>`;
+    }).join('');
+}
 
-            if (searchInput) {
-                var searchTimer;
-                searchInput.addEventListener('input', function () {
-                    clearTimeout(searchTimer);
-                    searchTimer = setTimeout(loadEquipmentData, 150);
-                });
-            }
+async function submitJsonForm(form) {
+    const response = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': antiForgeryToken() },
+        body: new FormData(form)
+    });
+    return response.json();
+}
 
-            if (conditionFilter) {
-                conditionFilter.addEventListener('change', loadEquipmentData);
-            }
-        });
+document.getElementById('addEquipmentForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = await submitJsonForm(form);
+    if (!data.success) {
+        showToast(Object.values(data.errors || {}).flat()[0] || 'Please correct the form.');
+        return;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('addEquipmentModal')).hide();
+    form.reset();
+    showToast(data.message);
+    await refreshEquipment();
+});
 
-        function showToast(message) {
-            var toastMessageElement = document.getElementById('equipmentToastMessage');
-            var toastElement = document.getElementById('equipmentToast');
-            if (toastMessageElement && toastElement) {
-                toastMessageElement.innerText = message;
-                bootstrap.Toast.getOrCreateInstance(toastElement).show();
-            }
-        }
+document.getElementById('editEquipmentForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = await submitJsonForm(event.currentTarget);
+    if (!data.success) {
+        showToast(Object.values(data.errors || {}).flat()[0] || 'Please correct the form.');
+        return;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('editEquipmentModal')).hide();
+    showToast(data.message);
+    await refreshEquipment();
+});
 
-        function resetAddEquipmentForm() {
-            var addForm = document.getElementById('addEquipmentForm');
-            if (!addForm) {
-                return;
-            }
+async function openEditModal(equipmentId) {
+    const response = await fetch('?handler=EquipmentDetails&equipmentId=' + encodeURIComponent(equipmentId));
+    const data = await response.json();
+    if (!data) return;
+    document.getElementById('editEquipmentId').value = data.equipmentId;
+    document.getElementById('editEquipmentName').value = data.equipmentName;
+    document.getElementById('editTotalQuantity').value = data.totalQuantity;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editEquipmentModal')).show();
+}
 
-            addForm.reset();
-            addForm.classList.remove('was-validated');
-            clearValidationMessages();
-        }
+async function deleteEquipment(id) {
+    if (!confirm('Delete this equipment item?')) return;
+    const form = new FormData();
+    form.append('id', id);
+    form.append('__RequestVerificationToken', antiForgeryToken());
+    const response = await fetch('?handler=Delete&id=' + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': antiForgeryToken() },
+        body: form
+    });
+    const data = await response.json();
+    if (!data.success) {
+        showToast(Object.values(data.errors || {}).flat()[0] || 'The equipment could not be deleted.');
+        return;
+    }
+    showToast(data.message);
+    await refreshEquipment();
+}
 
-        function clearValidationMessages() {
-            document.querySelectorAll('#addEquipmentForm [data-valmsg-for]').forEach(function (element) {
-                element.innerText = '';
-            });
-        }
-
-        function showValidationErrors(errors) {
-            clearValidationMessages();
-
-            var hasGeneralError = false;
-            Object.keys(errors || {}).forEach(function (key) {
-                var messages = errors[key] || [];
-                var message = messages[0] || 'The value is invalid.';
-                var target = document.querySelector('#addEquipmentForm [data-valmsg-for="' + key + '"]');
-                if (target) {
-                    target.innerText = message;
-                } else {
-                    hasGeneralError = true;
-                }
-            });
-
-            if (hasGeneralError) {
-                showToast('The equipment could not be saved. Please try again.');
-            }
-        }
-
-        async function submitAddEquipment(event) {
-            event.preventDefault();
-
-            var form = event.currentTarget;
-            var nameInput = form.querySelector('[name="NewEquipment.Name"]');
-            var conditionInput = form.querySelector('[name="NewEquipment.Condition"]');
-            var errors = {};
-
-            if (!nameInput.value.trim()) {
-                errors['NewEquipment.Name'] = ['Equipment Name is required.'];
-            }
-
-            if (!['Good', 'Under Maintenance', 'Damaged'].includes(conditionInput.value)) {
-                errors['NewEquipment.Condition'] = ['Select a valid equipment condition.'];
-            }
-
-            if (Object.keys(errors).length > 0) {
-                showValidationErrors(errors);
-                return;
-            }
-
-            var submitButton = form.querySelector('button[type="submit"]');
-            var currentSearchInput = document.querySelector('.equipment-shell form[method="get"] input[name="SearchTerm"]');
-            var currentConditionFilter = document.querySelector('.equipment-shell form[method="get"] select[name="ConditionFilter"]');
-            var formSearchInput = form.querySelector('input[name="SearchTerm"]');
-            var formConditionFilter = form.querySelector('input[name="ConditionFilter"]');
-            if (formSearchInput && currentSearchInput) {
-                formSearchInput.value = currentSearchInput.value;
-            }
-            if (formConditionFilter && currentConditionFilter) {
-                formConditionFilter.value = currentConditionFilter.value;
-            }
-            submitButton.disabled = true;
-
-            try {
-                var response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                });
-                var result = await response.json();
-
-                if (!result.success) {
-                    showValidationErrors(result.errors);
-                    return;
-                }
-
-                renderEquipmentData(result.items, result.statistics);
-                showToast(result.message || 'Equipment added successfully.');
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('addEquipmentModal')).hide();
-            } catch (error) {
-                showToast('The equipment could not be saved. Please try again.');
-            } finally {
-                submitButton.disabled = false;
-            }
-        }
-
-        async function loadEquipmentData() {
-            var searchInput = document.getElementById('SearchTerm');
-            var conditionFilter = document.getElementById('ConditionFilter');
-            var params = new URLSearchParams({
-                handler: 'EquipmentData',
-                SearchTerm: searchInput ? searchInput.value : '',
-                ConditionFilter: conditionFilter ? conditionFilter.value : 'All'
-            });
-
-            try {
-                var response = await fetch(window.location.pathname + '?' + params.toString());
-                var result = await response.json();
-                renderEquipmentData(result.items, result.statistics);
-            } catch (error) {
-                showToast('Equipment could not be refreshed. Please try again.');
-            }
-        }
-
-        function renderEquipmentData(items, statistics) {
-            updateStatistics(statistics);
-            renderEquipmentTable(items || []);
-        }
-
-        function updateStatistics(statistics) {
-            if (!statistics) {
-                return;
-            }
-
-            document.getElementById('totalEquipmentStat').innerText = statistics.totalEquipment;
-            document.getElementById('goodConditionStat').innerText = statistics.goodConditionCount;
-            document.getElementById('underMaintenanceStat').innerText = statistics.underMaintenanceCount;
-            document.getElementById('damagedStat').innerText = statistics.damagedCount;
-        }
-
-        function escapeHtml(value) {
-            return String(value)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function renderEquipmentTable(items) {
-            var tableBody = document.getElementById('equipmentTableBody');
-            var addForm = document.getElementById('addEquipmentForm');
-            if (!tableBody || !addForm) {
-                return;
-            }
-
-            if (!items.length) {
-                tableBody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No equipment matches your current filters.</div></td></tr>';
-                return;
-            }
-
-            var tokenInput = addForm.querySelector('[name="__RequestVerificationToken"]');
-            var token = tokenInput ? tokenInput.value : '';
-            tableBody.innerHTML = items.map(function (item) {
-                var conditionClass = item.condition === 'Good' ? 'condition-good' : item.condition === 'Under Maintenance' ? 'condition-repair' : 'condition-damaged';
-                var id = escapeHtml(item.id);
-                var name = escapeHtml(item.name);
-                var condition = escapeHtml(item.condition);
-                var encodedId = encodeURIComponent(item.id);
-                var searchTerm = escapeHtml(document.getElementById('SearchTerm')?.value || '');
-                var conditionFilter = escapeHtml(document.getElementById('ConditionFilter')?.value || 'All');
-
-                return '<tr>' +
-                    '<td class="ps-4 text-secondary">' + id + '</td>' +
-                    '<td class="fw-semibold">' + name + '</td>' +
-                    '<td><span class="condition-badge ' + conditionClass + '">' + condition + '</span></td>' +
-                    '<td class="text-end pe-4">' +
-                        '<button type="button" class="action-btn me-2" title="Edit equipment" data-edit-equipment-id="' + id + '"><i class="bi bi-pencil-square"></i></button>' +
-                        '<form method="post" action="?handler=Delete&id=' + encodedId + '" class="d-inline" onsubmit="return confirm(\'Delete this equipment item?\');">' +
-                            '<input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '">' +
-                            '<input type="hidden" name="SearchTerm" value="' + searchTerm + '">' +
-                            '<input type="hidden" name="ConditionFilter" value="' + conditionFilter + '">' +
-                            '<button type="submit" class="action-btn action-delete" title="Delete equipment"><i class="bi bi-trash"></i></button>' +
-                        '</form>' +
-                    '</td>' +
-                '</tr>';
-            }).join('');
-
-            tableBody.querySelectorAll('[data-edit-equipment-id]').forEach(function (button) {
-                button.addEventListener('click', function () {
-                    openEditModal(button.getAttribute('data-edit-equipment-id'));
-                });
-            });
-        }
-
-        function openEditModal(id) {
-            fetch(`?handler=EquipmentDetails&id=${id}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (!data) {
-                        return;
-                    }
-
-                    document.getElementById('editEquipmentId').value = data.id;
-                    document.getElementById('editEquipmentName').value = data.name;
-                    document.getElementById('editCondition').value = data.condition;
-
-                    new bootstrap.Modal(document.getElementById('editEquipmentModal')).show();
-                });
-        }
-    </script>
+document.getElementById('equipmentSearchForm').addEventListener('submit', event => { event.preventDefault(); refreshEquipment(); });
+let searchTimer;
+document.getElementById('SearchTerm').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(refreshEquipment, 180); });
+document.getElementById('equipmentTableBody').addEventListener('click', event => { const row = event.target.closest('tr[data-detail-url]'); if (row && !event.target.closest('a,button')) window.location.href = row.dataset.detailUrl; });
+window.addEventListener('storage', event => { if (event.key === 'equipment-condition-updated') refreshEquipment().catch(() => showToast('Equipment data could not be refreshed.')); });
+if (initialEditEquipmentId) { setTimeout(() => openEditModal(initialEditEquipmentId), 100); }
+</script>
 }

@@ -1,0 +1,332 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using RJHMR_Gym_Management_System.Data;
+using RJHMR_Gym_Management_System.Models;
+
+namespace RJHMR_Gym_Management_System.Services;
+
+public sealed class InventoryService : IInventoryService
+{
+    private readonly ApplicationDbContext _db;
+
+    public InventoryService(ApplicationDbContext db) => _db = db;
+
+    public IReadOnlyList<InventoryItem> GetActiveItems() => _db.InventoryItems
+        .AsNoTracking()
+        .Include(item => item.Equipment)
+        .Where(item => !item.IsDeleted)
+        .OrderBy(item => item.Equipment!.EquipmentName)
+        .ToList();
+
+    public IReadOnlyList<InventoryTransaction> GetTransactions() => _db.InventoryTransactions
+        .AsNoTracking()
+        .OrderByDescending(item => item.TransactionDate)
+        .ThenByDescending(item => item.Id)
+        .ToList();
+
+    public IReadOnlyList<Equipment> GetEquipmentOptions() => _db.Equipment
+        .AsNoTracking()
+        .OrderBy(item => item.EquipmentName)
+        .ToList();
+
+    public InventoryItem? GetById(string id)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        return string.IsNullOrWhiteSpace(normalizedId)
+            ? null
+            : _db.InventoryItems.AsNoTracking()
+                .Include(item => item.Equipment)
+                .SingleOrDefault(item => item.Id == normalizedId && !item.IsDeleted);
+    }
+
+    public bool HasActiveRecordForEquipment(string equipmentId)
+    {
+        var normalizedId = equipmentId?.Trim() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(normalizedId) &&
+            _db.InventoryItems.Any(item => item.EquipmentId == normalizedId && !item.IsDeleted);
+    }
+
+    public InventoryOperationResult Add(InventoryItemForm form, string? userName)
+    {
+        var equipmentId = form.EquipmentId?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(equipmentId)) return Failure("Select an existing equipment item.");
+        if (form.Quantity < 1) return Failure("Quantity must be greater than zero.");
+        if (form.MinimumStockLevel < 0) return Failure("Stock level cannot be negative.");
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            if (HasActiveRecordForEquipment(equipmentId))
+                return Failure("This equipment already has an active inventory record.");
+
+            var equipment = _db.Equipment.SingleOrDefault(item => item.EquipmentId == equipmentId);
+            if (equipment is null) return Failure("Select an existing equipment item.");
+
+            equipment.SetTotalQuantityFromInventory(form.Quantity);
+            var item = new InventoryItem
+            {
+                Id = GenerateNextId(),
+                EquipmentId = equipment.EquipmentId,
+                Equipment = equipment,
+                Quantity = form.Quantity,
+                MinimumStockLevel = form.MinimumStockLevel,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _db.InventoryItems.Add(item);
+            AddTransaction(item, "Initial Stock", form.Quantity, form.Quantity,
+                $"Initial stock entry for {equipment.EquipmentName}", userName);
+            SaveAndCommit(transaction);
+            return Success("Inventory item added successfully.", LoadForResponse(item.Id));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("The equipment or inventory was changed by another user. Reload and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory item could not be saved. Please try again.");
+        }
+    }
+
+    public InventoryOperationResult Update(InventoryEditForm form, string? userName)
+    {
+        if (string.IsNullOrWhiteSpace(form.Id)) return Failure("The selected inventory item was not found.");
+        if (form.Quantity < 0) return Failure("Quantity cannot be negative.");
+        if (form.MinimumStockLevel < 0) return Failure("Stock level cannot be negative.");
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var item = FindForUpdate(form.Id);
+            if (item is null) return Failure("The selected inventory item was not found.");
+            var previousQuantity = item.Quantity;
+            SetInventoryQuantity(item, form.Quantity);
+            item.Quantity = form.Quantity;
+            item.MinimumStockLevel = form.MinimumStockLevel;
+            item.UpdatedAt = DateTime.UtcNow;
+
+            if (previousQuantity != form.Quantity)
+                AddTransaction(item, "Adjustment", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory adjustment", userName);
+
+            SaveAndCommit(transaction);
+            return Success("Inventory item updated successfully.", LoadForResponse(item.Id));
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This inventory item was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory item could not be updated. Please try again.");
+        }
+    }
+
+    public InventoryOperationResult Archive(string id, string? userName)
+    {
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var item = FindForUpdate(id);
+            if (item is null) return Failure("The selected inventory item was not found.");
+            if (item.Equipment!.UnderRepairQuantity > 0 || item.Equipment.DamagedQuantity > 0)
+                return Failure("Inventory cannot be archived while equipment is under repair or damaged.");
+
+            var previousQuantity = item.Quantity;
+            item.Equipment.SetTotalQuantityFromInventory(0);
+            item.IsDeleted = true;
+            item.DeletedAt = DateTime.UtcNow;
+            item.UpdatedAt = DateTime.UtcNow;
+            AddTransaction(item, "Inventory Archived", Math.Max(1, previousQuantity), 0, "Inventory record archived", userName);
+            SaveAndCommit(transaction);
+            return Success("Inventory item archived successfully.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This inventory item was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory item could not be archived. Please try again.");
+        }
+    }
+
+    public InventoryOperationResult StockIn(InventoryStockInForm form, string? userName)
+    {
+        if (form.QuantityAdded < 1) return Failure("Quantity added must be at least 1.");
+        return ChangeQuantity(form.ItemId, form.QuantityAdded, "Stock In", form.Remarks, userName, form.ReferenceNumber, null, null, form.Date);
+    }
+
+    public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
+    {
+        if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", form.Remarks, userName, null, form.Purpose, form.IssuedTo, form.Date);
+    }
+
+    public InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName)
+    {
+        if (form.NewQuantity < 0) return Failure("Adjusted quantity cannot be negative.");
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var item = FindForUpdate(form.ItemId);
+            if (item is null) return Failure("The selected inventory item was not found.");
+            var previousQuantity = item.Quantity;
+            SetInventoryQuantity(item, form.NewQuantity);
+            item.Quantity = form.NewQuantity;
+            item.UpdatedAt = DateTime.UtcNow;
+            if (previousQuantity != form.NewQuantity)
+                AddTransaction(item, "Adjustment", Math.Abs(form.NewQuantity - previousQuantity), form.NewQuantity, form.Remarks, userName, transactionDate: form.Date);
+            SaveAndCommit(transaction);
+            return Success("Inventory adjusted successfully.", LoadForResponse(item.Id));
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This inventory item was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory adjustment could not be saved. Please try again.");
+        }
+    }
+
+    private InventoryOperationResult ChangeQuantity(
+        string itemId,
+        int delta,
+        string type,
+        string? remarks,
+        string? userName,
+        string? referenceNumber,
+        string? purpose,
+        string? issuedTo,
+        DateTime date)
+    {
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var item = FindForUpdate(itemId);
+            if (item is null) return Failure("The selected inventory item was not found.");
+            if (delta < 0 && -delta > item.Equipment!.AvailableQuantity)
+                return Failure("Stock out cannot exceed the available quantity.");
+
+            var newQuantity = checked(item.Quantity + delta);
+            if (newQuantity < 0) return Failure("Quantity cannot be negative.");
+            SetInventoryQuantity(item, newQuantity);
+            item.Quantity = newQuantity;
+            item.UpdatedAt = DateTime.UtcNow;
+            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, referenceNumber, purpose, issuedTo, date);
+            SaveAndCommit(transaction);
+            return Success($"{type} recorded successfully.", LoadForResponse(item.Id));
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (OverflowException)
+        {
+            transaction.Rollback();
+            return Failure("The resulting quantity is too large.");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This inventory item was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory movement could not be saved. Please try again.");
+        }
+    }
+
+    private InventoryItem? FindForUpdate(string id)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        return _db.InventoryItems
+            .Include(item => item.Equipment)
+            .SingleOrDefault(item => item.Id == normalizedId && !item.IsDeleted);
+    }
+
+    private void SetInventoryQuantity(InventoryItem item, int quantity)
+    {
+        if (quantity < 0) throw new InvalidOperationException("Quantity cannot be negative.");
+        item.Equipment!.SetTotalQuantityFromInventory(quantity);
+    }
+
+    private void AddTransaction(
+        InventoryItem item,
+        string type,
+        int quantity,
+        int balanceAfter,
+        string? remarks,
+        string? userName,
+        string? referenceNumber = null,
+        string? purpose = null,
+        string? issuedTo = null,
+        DateTime? transactionDate = null)
+    {
+        _db.InventoryTransactions.Add(new InventoryTransaction
+        {
+            InventoryItemId = item.Id,
+            ItemName = item.Equipment?.EquipmentName ?? item.ItemName,
+            Type = type,
+            Quantity = Math.Max(1, quantity),
+            TransactionDate = transactionDate == default ? DateTime.UtcNow : transactionDate!.Value.Date,
+            UserName = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim(),
+            ReferenceNumber = Normalize(referenceNumber),
+            Purpose = Normalize(purpose),
+            IssuedTo = Normalize(issuedTo),
+            Remarks = Normalize(remarks),
+            BalanceAfter = balanceAfter
+        });
+    }
+
+    private InventoryItem? LoadForResponse(string id) => GetById(id);
+
+    private void SaveAndCommit(IDbContextTransaction transaction)
+    {
+        _db.SaveChanges();
+        transaction.Commit();
+    }
+
+    private string GenerateNextId()
+    {
+        var next = _db.InventoryItems.AsNoTracking().Select(item => item.Id).AsEnumerable()
+            .Select(item => item.StartsWith("INV-", StringComparison.OrdinalIgnoreCase) && int.TryParse(item[4..], out var number) ? number : 0)
+            .DefaultIfEmpty(0).Max() + 1;
+        var candidate = $"INV-{next:D3}";
+        while (_db.InventoryItems.Any(item => item.Id == candidate)) candidate = $"INV-{++next:D3}";
+        return candidate;
+    }
+
+    private static InventoryOperationResult Success(string message, InventoryItem? item = null) => new(true, message, item);
+    private static InventoryOperationResult Failure(string message) => new(false, message);
+    private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+}

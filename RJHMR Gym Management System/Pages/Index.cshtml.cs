@@ -1,11 +1,15 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using System;
+using RJHMR_Gym_Management_System.Services;
 using System.Collections.Generic;
 
 namespace RJHMR_Gym_Management_System.Pages
 {
     public class DashboardModel : PageModel
     {
+        private readonly IEquipmentService _equipmentService;
+
+        public DashboardModel(IEquipmentService equipmentService) => _equipmentService = equipmentService;
+
         // KPI Metrics
         public int TotalMembers { get; set; } = 6;
         public int ActiveMembers { get; set; } = 2;
@@ -13,8 +17,8 @@ namespace RJHMR_Gym_Management_System.Pages
         public int TodayAttendance { get; set; } = 2;
         public decimal TodayIncome { get; set; } = 0.00m;
         public decimal MonthlySales { get; set; } = 1600.00m;
-        public int TotalEquipment { get; set; } = 6;
-        public int LowStockAlertCount { get; set; } = 2;
+        public int TotalEquipment { get; set; } = 0;
+        public int LowStockAlertCount { get; set; } = 0;
 
         // Data Lists
         public List<PaymentItem> RecentPayments { get; set; } = new();
@@ -25,7 +29,10 @@ namespace RJHMR_Gym_Management_System.Pages
 
         public void OnGet()
         {
-            // Populate Functional Mock Data exactly matching the screenshot
+            var equipment = _equipmentService.GetDashboard();
+            TotalEquipment = equipment.TotalEquipment;
+            LowStockAlertCount = equipment.Items.Count(item => item.TotalQuantity > 0 && item.AvailableQuantity == 0);
+
             RecentPayments = new List<PaymentItem>
             {
                 new() { MemberName = "Rinner Quillopas", Date = "Jun 14, 2026", Method = "Cash", Amount = 1500.00m, Status = "Verified" },
@@ -37,11 +44,8 @@ namespace RJHMR_Gym_Management_System.Pages
 
             SystemAlerts = new List<AlertItem>
             {
-                new() { Type = "Warning", Message = "Rinner Quillopas — membership expires Jul 14, 2026" },
-                new() { Type = "Warning", Message = "Romnick Reyes — membership expires Jul 7, 2026" },
-                new() { Type = "Info", Message = "GCash payment from Danah Fernandez pending verification" },
-                new() { Type = "Danger", Message = "Yoga Mat — low stock (1 remaining)" },
-                new() { Type = "Danger", Message = "Resistance Bands — low stock (2 remaining)" }
+                new() { Type = "Warning", Message = "Review memberships nearing expiration." },
+                new() { Type = "Info", Message = "Pending payments should be verified by staff." }
             };
         }
     }

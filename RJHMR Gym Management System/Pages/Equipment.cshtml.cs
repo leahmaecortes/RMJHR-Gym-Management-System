@@ -1,220 +1,150 @@
-using RJHMR_Gym_Management_System.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using RJHMR_Gym_Management_System.Models;
+using RJHMR_Gym_Management_System.Services;
 
-namespace RJHMR_Gym_Management_System.Pages
+namespace RJHMR_Gym_Management_System.Pages;
+
+public class EquipmentModel : PageModel
 {
-    public class EquipmentModel : PageModel
+    private readonly IEquipmentService _equipmentService;
+
+    public EquipmentModel(IEquipmentService equipmentService) => _equipmentService = equipmentService;
+
+    [BindProperty(SupportsGet = true)]
+    public string SearchTerm { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public string? EditId { get; set; }
+
+    [BindProperty]
+    public EquipmentCreateForm NewEquipment { get; set; } = new();
+
+    [BindProperty]
+    public EquipmentEditForm SelectedEquipment { get; set; } = new();
+
+    public IReadOnlyList<Equipment> EquipmentList { get; private set; } = Array.Empty<Equipment>();
+    public int TotalEquipment { get; private set; }
+    public int TotalQuantity { get; private set; }
+    public int AvailableQuantity { get; private set; }
+    public int UnderRepairQuantity { get; private set; }
+    public int DamagedQuantity { get; private set; }
+
+    public void OnGet() => ResolvePageState();
+
+    public IActionResult OnPostAddEquipment()
     {
-        [BindProperty(SupportsGet = true)]
-        public string? SearchTerm { get; set; } = string.Empty;
+        RemoveUnrelatedModelStateErrors("NewEquipment");
+        var name = NewEquipment.EquipmentName?.Trim() ?? string.Empty;
 
-        [BindProperty(SupportsGet = true)]
-        public string ConditionFilter { get; set; } = "All";
+        if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "Equipment Name is required.");
+        else if (_equipmentService.NameExists(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "An equipment item with this name already exists.");
 
-        [BindProperty]
-        public Equipment NewEquipment { get; set; } = new() { Condition = string.Empty };
+        if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        [BindProperty]
-        public Equipment SelectedEquipment { get; set; } = new();
-
-        public List<Equipment> EquipmentList { get; set; } = new();
-
-        public int TotalEquipment { get; private set; }
-        public int GoodConditionCount { get; private set; }
-        public int UnderMaintenanceCount { get; private set; }
-        public int DamagedCount { get; private set; }
-
-        public void OnGet()
-        {
-            var allEquipment = EquipmentCatalog.GetSnapshot();
-            EquipmentList = ApplyFilters(allEquipment);
-            UpdateStatistics(EquipmentList);
-        }
-
-        public IActionResult OnPostAddEquipment()
-        {
-            ModelState.Clear();
-
-            var name = NewEquipment.Name?.Trim() ?? string.Empty;
-            var condition = NewEquipment.Condition?.Trim() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                ModelState.AddModelError("NewEquipment.Name", "Equipment Name is required.");
-            }
-
-            if (condition is not ("Good" or "Under Maintenance" or "Damaged"))
-            {
-                ModelState.AddModelError("NewEquipment.Condition", "Select a valid equipment condition.");
-            }
-
-            if (!string.IsNullOrWhiteSpace(name) && EquipmentCatalog.NameExists(name))
-            {
-                ModelState.AddModelError("NewEquipment.Name", "An equipment item with this name already exists.");
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return new JsonResult(new
-                {
-                    success = false,
-                    errors = GetValidationErrors()
-                });
-            }
-
-            try
-            {
-                NewEquipment.Id = EquipmentCatalog.GenerateNextId();
-                NewEquipment.Name = name;
-                NewEquipment.Condition = condition;
-                if (!EquipmentCatalog.Add(NewEquipment))
-                {
-                    ModelState.AddModelError("NewEquipment.Name", "An equipment item with this name already exists.");
-                    return new JsonResult(new
-                    {
-                        success = false,
-                        errors = GetValidationErrors()
-                    });
-                }
-
-                var allEquipment = EquipmentCatalog.GetSnapshot();
-                var filteredEquipment = ApplyFilters(allEquipment);
-                return new JsonResult(new
-                {
-                    success = true,
-                    message = "Equipment added successfully.",
-                    items = filteredEquipment,
-                    statistics = CreateStatistics(filteredEquipment)
-                });
-            }
-            catch
-            {
-                return new JsonResult(new
-                {
-                    success = false,
-                    errors = new Dictionary<string, string[]>
-                    {
-                        [string.Empty] = new[] { "The equipment could not be saved. Please try again." }
-                    }
-                });
-            }
-        }
-
-        public JsonResult OnGetEquipmentData()
-        {
-            var allEquipment = EquipmentCatalog.GetSnapshot();
-            var filteredEquipment = ApplyFilters(allEquipment);
-            return new JsonResult(new
-            {
-                items = filteredEquipment,
-                statistics = CreateStatistics(filteredEquipment)
-            });
-        }
-
-        public IActionResult OnPostUpdateEquipment()
-        {
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(SelectedEquipment.Id) || string.IsNullOrWhiteSpace(SelectedEquipment.Name))
-            {
-                TempData["ToastMessage"] = "Unable to update equipment.";
-                return RedirectToPage(new { SearchTerm, ConditionFilter });
-            }
-
-            SelectedEquipment.Name = SelectedEquipment.Name.Trim();
-            SelectedEquipment.Condition = SelectedEquipment.Condition.Trim();
-            EquipmentCatalog.Update(SelectedEquipment);
-
-            TempData["ToastMessage"] = "Equipment updated";
-            return RedirectToPage(new { SearchTerm, ConditionFilter });
-        }
-
-        public IActionResult OnPostDelete(string id)
-        {
-            if (InventoryManagementModel.IsEquipmentReferenced(id))
-            {
-                TempData["ToastMessage"] = "Equipment cannot be deleted while it has an inventory record.";
-                return RedirectToPage(new { SearchTerm, ConditionFilter });
-            }
-
-            if (EquipmentCatalog.Delete(id))
-            {
-                TempData["ToastMessage"] = "Equipment deleted";
-            }
-
-            return RedirectToPage(new { SearchTerm, ConditionFilter });
-        }
-
-        public JsonResult OnGetEquipmentDetails(string id)
-        {
-            return new JsonResult(EquipmentCatalog.Find(id));
-        }
-
-        private void UpdateStatistics(List<Equipment> allEquipment)
-        {
-            var statistics = CreateStatistics(allEquipment);
-            TotalEquipment = statistics.TotalEquipment;
-            GoodConditionCount = statistics.GoodConditionCount;
-            UnderMaintenanceCount = statistics.UnderMaintenanceCount;
-            DamagedCount = statistics.DamagedCount;
-        }
-
-        private static EquipmentStatistics CreateStatistics(List<Equipment> allEquipment)
-        {
-            return new EquipmentStatistics
-            {
-                TotalEquipment = allEquipment.Count,
-                GoodConditionCount = allEquipment.Count(item => item.Condition == "Good"),
-                UnderMaintenanceCount = allEquipment.Count(item => item.Condition == "Under Maintenance"),
-                DamagedCount = allEquipment.Count(item => item.Condition == "Damaged")
-            };
-        }
-
-        private Dictionary<string, string[]> GetValidationErrors()
-        {
-            return ModelState
-                .Where(entry => entry.Value?.Errors.Count > 0)
-                .ToDictionary(
-                    entry => entry.Key,
-                    entry => entry.Value!.Errors
-                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "The value is invalid." : error.ErrorMessage)
-                        .ToArray());
-        }
-
-        private List<Equipment> ApplyFilters(List<Equipment> items)
-        {
-            var filtered = items.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(SearchTerm))
-            {
-                filtered = filtered.Where(item =>
-                    item.Name.Contains(SearchTerm!, StringComparison.OrdinalIgnoreCase) ||
-                    item.Id.Contains(SearchTerm!, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (!string.IsNullOrWhiteSpace(ConditionFilter) && ConditionFilter != "All")
-            {
-                filtered = filtered.Where(item => item.Condition.Equals(ConditionFilter, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return filtered
-                .OrderByDescending(item => GetEquipmentNumber(item.Id))
-                .ToList();
-        }
-
-        private static int GetEquipmentNumber(string id)
-        {
-            var prefixLength = id.StartsWith("EQ-", StringComparison.OrdinalIgnoreCase) ? 3 :
-                id.StartsWith("EQP-", StringComparison.OrdinalIgnoreCase) ? 4 : 0;
-
-            return prefixLength > 0 && int.TryParse(id[prefixLength..], out var number) ? number : 0;
-        }
-
-        private sealed class EquipmentStatistics
-        {
-            public int TotalEquipment { get; set; }
-            public int GoodConditionCount { get; set; }
-            public int UnderMaintenanceCount { get; set; }
-            public int DamagedCount { get; set; }
-        }
+        var result = _equipmentService.Add(name);
+        return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
+
+    public JsonResult OnGetEquipmentData() => DataResponse();
+
+    public IActionResult OnPostUpdateEquipment()
+    {
+        RemoveUnrelatedModelStateErrors("SelectedEquipment");
+        var id = SelectedEquipment.EquipmentId?.Trim() ?? string.Empty;
+        var name = SelectedEquipment.EquipmentName?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(id)) ModelState.AddModelError("SelectedEquipment.EquipmentId", "Equipment ID is required.");
+        if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "Equipment Name is required.");
+        if (SelectedEquipment.TotalQuantity < 0) ModelState.AddModelError("SelectedEquipment.TotalQuantity", "Total Quantity cannot be negative.");
+        if (ModelState.IsValid && _equipmentService.NameExists(name, id)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "An equipment item with this name already exists.");
+        if (!ModelState.IsValid) return Failure(GetValidationErrors());
+
+        var result = _equipmentService.Update(id, name, SelectedEquipment.TotalQuantity);
+        return result.Success ? DataResponse(true, result.Message, id) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
+    }
+
+    public IActionResult OnPostDelete(string id)
+    {
+        if (_equipmentService.HasInventoryReference(id))
+            return Failure(new Dictionary<string, string[]> { [string.Empty] = ["Equipment cannot be deleted while an inventory record or its movement history still references it."] });
+
+        var result = _equipmentService.Delete(id);
+        return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
+    }
+
+    public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
+    public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
+    public JsonResult OnGetEquipmentDetails(string equipmentId) => new(ToEquipment(_equipmentService.GetById(equipmentId)));
+
+    private IActionResult RepairResponse(EquipmentOperationResult result) => result.Success
+        ? DataResponse(true, result.Message, result.Equipment?.EquipmentId)
+        : new JsonResult(new
+        {
+            success = false,
+            message = result.Message,
+            errors = new Dictionary<string, string[]> { ["Quantity"] = [result.Message] }
+        });
+
+    private void ResolvePageState()
+    {
+        var dashboard = _equipmentService.GetDashboard(SearchTerm);
+        EquipmentList = dashboard.Items;
+        TotalEquipment = dashboard.TotalEquipment;
+        TotalQuantity = dashboard.TotalQuantity;
+        AvailableQuantity = dashboard.AvailableQuantity;
+        UnderRepairQuantity = dashboard.UnderRepairQuantity;
+        DamagedQuantity = dashboard.DamagedQuantity;
+    }
+
+    private JsonResult DataResponse(bool success = true, string? message = null, string? selectedId = null)
+    {
+        var dashboard = _equipmentService.GetDashboard(SearchTerm);
+        return new JsonResult(new
+        {
+            success,
+            message,
+            equipment = selectedId is null ? null : ToEquipment(_equipmentService.GetById(selectedId)),
+            items = dashboard.Items.Select(ToEquipment),
+            statistics = new
+            {
+                totalEquipment = dashboard.TotalEquipment,
+                totalQuantity = dashboard.TotalQuantity,
+                availableQuantity = dashboard.AvailableQuantity,
+                underRepairQuantity = dashboard.UnderRepairQuantity,
+                damagedQuantity = dashboard.DamagedQuantity
+            }
+        });
+    }
+
+    private JsonResult Failure(Dictionary<string, string[]> errors) => new(new { success = false, errors });
+
+    private Dictionary<string, string[]> GetValidationErrors() => ModelState
+        .Where(item => item.Value?.Errors.Count > 0)
+        .ToDictionary(item => item.Key, item => item.Value!.Errors
+            .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "The value is invalid." : error.ErrorMessage)
+            .ToArray());
+
+    private void RemoveUnrelatedModelStateErrors(string propertyPrefix)
+    {
+        foreach (var key in ModelState.Keys
+                     .Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) &&
+                                   !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase))
+                     .ToList())
+            ModelState.Remove(key);
+    }
+
+    private static object? ToEquipment(Equipment? item) => item is null ? null : new
+    {
+        equipmentId = item.EquipmentId,
+        equipmentName = item.EquipmentName,
+        totalQuantity = item.TotalQuantity,
+        availableQuantity = item.AvailableQuantity,
+        underRepairQuantity = item.UnderRepairQuantity,
+        damagedQuantity = item.DamagedQuantity
+    };
 }

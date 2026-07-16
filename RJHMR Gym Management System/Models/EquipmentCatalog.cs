@@ -1,120 +1,56 @@
-namespace RJHMR_Gym_Management_System.Models
+using RJHMR_Gym_Management_System.Services;
+
+namespace RJHMR_Gym_Management_System.Models;
+
+// Compatibility facade retained for callers outside Razor Page dependency injection.
+public static class EquipmentCatalog
 {
-    public static class EquipmentCatalog
+    private static IEquipmentService? _service;
+
+    public static void Configure(IEquipmentService service) => _service = service;
+
+    private static IEquipmentService Service => _service
+        ?? throw new InvalidOperationException("The equipment service has not been configured.");
+
+    public static List<Equipment> GetSnapshot() => Service.GetDashboard().Items.ToList();
+    public static Equipment? Find(string id) => Service.GetById(id);
+    public static bool NameExists(string name, string? excludingId = null) => Service.NameExists(name, excludingId);
+
+    public static bool Add(string name) => Service.Add(name).Success;
+
+    public static bool Update(Equipment updatedItem) =>
+        Service.Update(updatedItem.EquipmentId, updatedItem.EquipmentName, updatedItem.TotalQuantity).Success;
+
+    public static bool UpdateNameAndTotal(string id, string name, int totalQuantity, out string errorMessage)
     {
-        private static readonly object StoreLock = new();
-
-        private static readonly List<Equipment> Items = new();
-
-        public static List<Equipment> GetSnapshot()
-        {
-            lock (StoreLock)
-            {
-                return Items.Select(Clone).ToList();
-            }
-        }
-
-        public static Equipment? Find(string id)
-        {
-            lock (StoreLock)
-            {
-                var item = Items.FirstOrDefault(entry => entry.Id == id);
-                return item == null ? null : Clone(item);
-            }
-        }
-
-        public static string GenerateNextId()
-        {
-            lock (StoreLock)
-            {
-                var maxNumber = Items
-                    .Select(item => item.Id.StartsWith("EQ-", StringComparison.OrdinalIgnoreCase)
-                        ? item.Id[3..]
-                        : item.Id.StartsWith("EQP-", StringComparison.OrdinalIgnoreCase)
-                            ? item.Id[4..]
-                            : string.Empty)
-                    .Where(value => int.TryParse(value, out _))
-                    .Select(int.Parse)
-                    .DefaultIfEmpty(0)
-                    .Max();
-
-                return $"EQ-{maxNumber + 1:D3}";
-            }
-        }
-
-        public static bool NameExists(string name, string? excludingId = null)
-        {
-            lock (StoreLock)
-            {
-                return Items.Any(item =>
-                    !string.Equals(item.Id, excludingId, StringComparison.OrdinalIgnoreCase) &&
-                    item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            }
-        }
-
-        public static bool Add(Equipment item)
-        {
-            lock (StoreLock)
-            {
-                if (Items.Any(existingItem => existingItem.Name.Equals(item.Name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return false;
-                }
-
-                Items.Add(Clone(item));
-                return true;
-            }
-        }
-
-        public static bool Update(Equipment updatedItem)
-        {
-            lock (StoreLock)
-            {
-                var item = Items.FirstOrDefault(entry => entry.Id == updatedItem.Id);
-                if (item == null)
-                {
-                    return false;
-                }
-
-                item.Name = updatedItem.Name;
-                item.Condition = updatedItem.Condition;
-                item.Brand = updatedItem.Brand;
-                item.Model = updatedItem.Model;
-                item.Description = updatedItem.Description;
-                item.Status = updatedItem.Status;
-                item.PurchaseDate = updatedItem.PurchaseDate;
-                item.Location = updatedItem.Location;
-                item.Notes = updatedItem.Notes;
-                item.Image = updatedItem.Image;
-                return true;
-            }
-        }
-
-        public static bool Delete(string id)
-        {
-            lock (StoreLock)
-            {
-                var item = Items.FirstOrDefault(entry => entry.Id == id);
-                return item != null && Items.Remove(item);
-            }
-        }
-
-        private static Equipment Clone(Equipment item)
-        {
-            return new Equipment
-            {
-                Id = item.Id,
-                Name = item.Name,
-                Condition = item.Condition,
-                Brand = item.Brand,
-                Model = item.Model,
-                Description = item.Description,
-                Status = item.Status,
-                PurchaseDate = item.PurchaseDate,
-                Location = item.Location,
-                Notes = item.Notes,
-                Image = item.Image
-            };
-        }
+        var result = Service.Update(id, name, totalQuantity);
+        errorMessage = result.Success ? string.Empty : result.Message;
+        return result.Success;
     }
+
+    public static bool TrySendToRepair(string id, int quantity, out string errorMessage)
+    {
+        var result = Service.SendToRepair(id, quantity);
+        errorMessage = result.Message;
+        return result.Success;
+    }
+
+    public static bool TryMarkAsRepaired(string id, int quantity, out string errorMessage)
+    {
+        var result = Service.MarkAsRepaired(id, quantity);
+        errorMessage = result.Message;
+        return result.Success;
+    }
+
+    public static bool TryMarkAsDamaged(string id, int quantity, out string errorMessage)
+    {
+        var result = Service.MarkAsDamaged(id, quantity);
+        errorMessage = result.Message;
+        return result.Success;
+    }
+
+    public static bool SetInventoryTotal(string id, int totalQuantity) =>
+        Service.SetTotalFromInventory(id, totalQuantity).Success;
+
+    public static bool Delete(string id) => Service.Delete(id).Success;
 }

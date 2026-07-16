@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using RJHMR_Gym_Management_System.Models;
+using RJHMR_Gym_Management_System.Services;
+
+namespace RJHMR_Gym_Management_System.Pages;
+
+public class EquipmentDetailsModel : PageModel
+{
+    private readonly IEquipmentService _equipmentService;
+
+    public EquipmentDetailsModel(IEquipmentService equipmentService) => _equipmentService = equipmentService;
+
+    [BindProperty(SupportsGet = true)]
+    public string EquipmentId { get; set; } = string.Empty;
+
+    public Equipment? Equipment { get; private set; }
+    public IReadOnlyList<EquipmentRepairHistory> History { get; private set; } = Array.Empty<EquipmentRepairHistory>();
+
+    public IActionResult OnGet()
+    {
+        Equipment = _equipmentService.GetById(EquipmentId, includeHistory: true);
+        if (Equipment is null) return NotFound();
+        History = Equipment.RepairHistory.OrderByDescending(entry => entry.CreatedDate).ToList();
+        return Page();
+    }
+
+    public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
+    public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
+    public IActionResult OnPostMarkAsDamaged(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
+    public IActionResult OnPostDelete(string equipmentId)
+    {
+        if (_equipmentService.HasInventoryReference(equipmentId))
+            return new JsonResult(new { success = false, message = "Equipment cannot be deleted while an inventory record or its movement history still references it." });
+
+        var result = _equipmentService.Delete(equipmentId);
+        return new JsonResult(new { success = result.Success, message = result.Message });
+    }
+
+    private JsonResult RepairResponse(EquipmentOperationResult result)
+    {
+        var equipment = result.Equipment;
+        var history = equipment is null
+            ? Array.Empty<EquipmentRepairHistory>()
+            : _equipmentService.GetRepairHistory(equipment.EquipmentId).ToArray();
+
+        return new JsonResult(new
+        {
+            success = result.Success,
+            message = result.Message,
+            errors = result.Success ? null : new Dictionary<string, string[]> { ["Quantity"] = [result.Message] },
+            equipment = equipment is null ? null : ToEquipment(equipment),
+            history = history.Select(ToHistory)
+        });
+    }
+
+    private static object ToEquipment(Equipment equipment) => new
+    {
+        equipmentId = equipment.EquipmentId,
+        equipmentName = equipment.EquipmentName,
+        condition = equipment.Condition,
+        totalQuantity = equipment.TotalQuantity,
+        availableQuantity = equipment.AvailableQuantity,
+        underRepairQuantity = equipment.UnderRepairQuantity,
+        damagedQuantity = equipment.DamagedQuantity,
+        status = equipment.Status
+    };
+
+    private static object ToHistory(EquipmentRepairHistory entry) => new
+    {
+        actionType = entry.ActionType,
+        quantity = entry.Quantity,
+        remarks = entry.Remarks,
+        createdBy = entry.CreatedBy,
+        createdDate = entry.CreatedDate
+    };
+}

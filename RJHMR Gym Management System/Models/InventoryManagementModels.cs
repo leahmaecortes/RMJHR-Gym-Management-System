@@ -21,9 +21,11 @@ namespace RJHMR_Gym_Management_System.Models
         public int Quantity { get; set; }
 
         [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Minimum stock level cannot be negative")]
+        [Range(0, int.MaxValue, ErrorMessage = "Stock level cannot be negative")]
         public int MinimumStockLevel { get; set; }
 
+        // Retained for existing database data and internal compatibility; these
+        // fields are intentionally not part of the inventory UI or request forms.
         [StringLength(120)]
         public string StorageLocation { get; set; } = string.Empty;
 
@@ -35,7 +37,10 @@ namespace RJHMR_Gym_Management_System.Models
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
         public DateTime? DeletedAt { get; set; }
 
-        public string ItemName => Equipment?.Name ?? string.Empty;
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
+        public string ItemName => Equipment?.EquipmentName ?? string.Empty;
         public string Status => Quantity <= 0 ? "Out of Stock" : Quantity <= MinimumStockLevel ? "Low Stock" : "In Stock";
         public bool IsLowStock => Status == "Low Stock";
     }
@@ -94,14 +99,8 @@ namespace RJHMR_Gym_Management_System.Models
         public int Quantity { get; set; }
 
         [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Minimum stock level cannot be negative")]
+        [Range(0, int.MaxValue, ErrorMessage = "Stock level cannot be negative")]
         public int MinimumStockLevel { get; set; }
-
-        [StringLength(120)]
-        public string? StorageLocation { get; set; } = string.Empty;
-
-        [StringLength(500)]
-        public string? Notes { get; set; } = string.Empty;
 
         public string Id { get; set; } = string.Empty;
     }
@@ -115,14 +114,8 @@ namespace RJHMR_Gym_Management_System.Models
         public int Quantity { get; set; }
 
         [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Minimum stock level cannot be negative")]
+        [Range(0, int.MaxValue, ErrorMessage = "Stock level cannot be negative")]
         public int MinimumStockLevel { get; set; }
-
-        [StringLength(120)]
-        public string StorageLocation { get; set; } = string.Empty;
-
-        [StringLength(500)]
-        public string Notes { get; set; } = string.Empty;
     }
 
     public class InventoryStockInForm

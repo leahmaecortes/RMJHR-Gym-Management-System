@@ -70,30 +70,6 @@
         padding: 1rem;
     }
 
-    .badge-condition {
-        padding: 0.35rem 0.75rem;
-        border-radius: 20px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        display: inline-block;
-    }
-
-    .badge-good {
-        background-color: #dcfce7;
-        color: #15803d;
-    }
-
-    .badge-repair {
-        background-color: #fef3c7;
-        color: #b45309;
-    }
-
-    /* Added style class rule for Damaged badge functionality */
-    .badge-damaged {
-        background-color: #fee2e2;
-        color: #b91c1c;
-    }
-
     .text-low-stock {
         color: #dc2626;
         font-weight: 600;
@@ -135,14 +111,6 @@
                 <i class="bi bi-search"></i>
                 <input type="text" asp-for="SearchTerm" class="form-control inventory-search-input py-2" placeholder="Search equipment..." onchange="this.form.submit();">
             </div>
-            <div>
-                <select asp-for="ConditionFilter" class="form-select filter-dropdown" onchange="this.form.submit();">
-                    <option value="All Conditions">All Conditions</option>
-                    <option value="Good">Good</option>
-                    <option value="Needs Repair">Needs Repair</option>
-                    <option value="Damaged">Damaged</option>
-                </select>
-            </div>
         </div>
     </form>
 
@@ -154,7 +122,6 @@
                         <th class="pb-3 fw-medium text-uppercase ps-3" style="width: 15%">ID</th>
                         <th class="pb-3 fw-medium text-uppercase" style="width: 45%">Equipment Name</th>
                         <th class="pb-3 fw-medium text-uppercase" style="width: 15%">Qty</th>
-                        <th class="pb-3 fw-medium text-uppercase" style="width: 15%">Condition</th>
                         <th class="pb-3 fw-medium text-uppercase text-end pe-3" style="width: 10%"></th>
                     </tr>
                 </thead>
@@ -162,7 +129,7 @@
                     @if (!Model.InventoryList.Any())
                     {
                         <tr>
-                            <td colspan="5" class="text-center py-5 text-muted">No equipment items found matching your search.</td>
+                        <td colspan="4" class="text-center py-5 text-muted">No equipment items found matching your search.</td>
                         </tr>
                     }
                     @foreach (var item in Model.InventoryList)
@@ -177,20 +144,6 @@
                                 @if (item.IsLowStock)
                                 {
                                     <span class="badge rounded-pill bg-danger-subtle text-danger ms-1" style="font-size: 0.75rem; font-weight: 500;">Low Stock</span>
-                                }
-                            </td>
-                            <td class="py-3">
-                                @if (item.Condition == "Good")
-                                {
-                                    <span class="badge-condition badge-good">@item.Condition</span>
-                                }
-                                else if (item.Condition == "Needs Repair")
-                                {
-                                    <span class="badge-condition badge-repair">@item.Condition</span>
-                                }
-                                else
-                                {
-                                    <span class="badge-condition badge-damaged">@item.Condition</span>
                                 }
                             </td>
                             <td class="py-3 text-end pe-3">
@@ -219,7 +172,7 @@
                 <div class="modal-body py-3 px-3">
                     <div class="mb-3">
                         <label asp-for="NewEquipment.Name" class="form-label text-dark fw-bold mb-1" style="font-size: 0.85rem;">Equipment Name *</label>
-                        <input asp-for="NewEquipment.Name" type="text" class="form-control py-2 rounded-3" required style="border-color: #3b82f6 !important;" placeholder="e.g. Cable Machine" />
+                        <input asp-for="NewEquipment.Name" type="text" class="form-control py-2 rounded-3" required style="border-color: #3b82f6 !important;" placeholder="Enter equipment name" />
                     </div>
 
                     <div class="row g-3 mb-3">
@@ -233,14 +186,6 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="NewEquipment.Condition" class="form-label text-dark fw-bold mb-1" style="font-size: 0.85rem;">Condition *</label>
-                        <select asp-for="NewEquipment.Condition" class="form-select py-2 rounded-3">
-                            <option value="Good" selected>Good</option>
-                            <option value="Needs Repair">Needs Repair</option>
-                            <option value="Damaged">Damaged</option>
-                        </select>
-                    </div>
                 </div>
 
                 <div class="modal-footer border-0 pt-0 pb-3 pe-3 d-flex justify-content-end gap-2">
@@ -279,14 +224,6 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="SelectedEquipment.Condition" class="form-label text-dark fw-bold mb-1" style="font-size: 0.85rem;">Condition *</label>
-                        <select asp-for="SelectedEquipment.Condition" id="editCondition" class="form-select py-2 rounded-3">
-                            <option value="Good">Good</option>
-                            <option value="Needs Repair">Needs Repair</option>
-                            <option value="Damaged">Damaged</option>
-                        </select>
-                    </div>
                 </div>
 
                 <div class="modal-footer border-0 pt-0 pb-3 pe-3 d-flex justify-content-end gap-2">
@@ -332,7 +269,6 @@
                         document.getElementById('editEquipmentName').value = data.name;
                         document.getElementById('editQuantity').value = data.quantity;
                         document.getElementById('editThreshold').value = data.lowStockThreshold;
-                        document.getElementById('editCondition').value = data.condition;
 
                         var editModal = new bootstrap.Modal(document.getElementById('editEquipmentModal'));
                         editModal.show();

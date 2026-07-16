@@ -1,0 +1,385 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using RJHMR_Gym_Management_System.Data;
+using RJHMR_Gym_Management_System.Models;
+
+namespace RJHMR_Gym_Management_System.Services;
+
+public sealed class EquipmentService : IEquipmentService
+{
+    private readonly ApplicationDbContext _db;
+
+    public EquipmentService(ApplicationDbContext db) => _db = db;
+
+    public EquipmentDashboard GetDashboard(string? searchTerm = null)
+    {
+        var all = _db.Equipment
+            .AsNoTracking()
+            .ToList();
+
+        var normalizedSearch = searchTerm?.Trim();
+        var items = string.IsNullOrWhiteSpace(normalizedSearch)
+            ? all
+            : all.Where(item => item.EquipmentId.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase) ||
+                               item.EquipmentName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        return new EquipmentDashboard(
+            items.OrderByDescending(item => EquipmentNumber(item.EquipmentId)).ThenBy(item => item.EquipmentName).Select(item => CloneEquipment(item)).ToList(),
+            all.Count,
+            all.Sum(item => item.TotalQuantity),
+            all.Sum(item => item.AvailableQuantity),
+            all.Sum(item => item.UnderRepairQuantity),
+            all.Sum(item => item.DamagedQuantity));
+    }
+
+    public Equipment? GetById(string id, bool includeHistory = false)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        var query = _db.Equipment.AsNoTracking();
+        if (includeHistory)
+        {
+            query = query.Include(item => item.RepairHistory);
+        }
+
+        var equipment = query.SingleOrDefault(item => item.EquipmentId == normalizedId);
+        if (equipment is null) return null;
+
+        var history = includeHistory
+            ? equipment.RepairHistory.OrderByDescending(item => item.CreatedDate).Select(CloneHistory).ToList()
+            : null;
+
+        return CloneEquipment(equipment, history);
+    }
+
+    public IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId)
+    {
+        var normalizedId = equipmentId?.Trim() ?? string.Empty;
+        return _db.EquipmentRepairHistory
+            .AsNoTracking()
+            .Where(history => history.EquipmentId == normalizedId)
+            .OrderByDescending(history => history.CreatedDate)
+            .ToList()
+            .Select(CloneHistory)
+            .ToList();
+    }
+
+    public bool NameExists(string name, string? excludingId = null)
+    {
+        var normalizedName = name?.Trim() ?? string.Empty;
+        var normalizedId = excludingId?.Trim();
+        return _db.Equipment.Any(item => item.EquipmentName == normalizedName &&
+            (normalizedId == null || item.EquipmentId != normalizedId));
+    }
+
+    public bool HasInventoryReference(string equipmentId)
+    {
+        var normalizedId = equipmentId?.Trim() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(normalizedId) &&
+            _db.InventoryItems.Any(item => item.EquipmentId == normalizedId);
+    }
+
+    public EquipmentOperationResult Add(string name)
+    {
+        var normalizedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            if (NameExists(normalizedName)) return Failure("An equipment item with this name already exists.");
+
+            var equipment = new Equipment
+            {
+                EquipmentId = GenerateNextId(),
+                EquipmentName = normalizedName
+            };
+            equipment.InitializeInventory(0);
+
+            _db.Equipment.Add(equipment);
+            _db.SaveChanges();
+            transaction.Commit();
+            return Success("Equipment added successfully.", CloneEquipment(equipment));
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The equipment could not be added. Please try again.");
+        }
+    }
+
+    public EquipmentOperationResult Update(string id, string name, int totalQuantity)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        var normalizedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var equipment = FindForUpdate(normalizedId);
+            if (equipment is null) return Failure("The selected equipment was not found.");
+            if (_db.Equipment.Any(item => item.EquipmentId != normalizedId && item.EquipmentName == normalizedName))
+                return Failure("An equipment item with this name already exists.");
+
+            equipment.EquipmentName = normalizedName;
+            equipment.SetTotalQuantityFromInventory(totalQuantity);
+            SaveAndCommit(transaction);
+            return Success("Equipment updated successfully.", CloneEquipment(equipment));
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This equipment was changed by another user. Reload the page and try again.");
+        }
+    }
+
+    public EquipmentOperationResult Delete(string id)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var equipment = FindForUpdate(normalizedId);
+            if (equipment is null) return Failure("The selected equipment was not found.");
+            if (HasInventoryReference(normalizedId))
+                return Failure("Equipment cannot be deleted while an inventory record or its movement history still references it.");
+
+            _db.Equipment.Remove(equipment);
+            SaveAndCommit(transaction);
+            return Success("Equipment deleted successfully.");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This equipment was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("Equipment could not be deleted because it is still referenced by another record.");
+        }
+    }
+
+    public EquipmentOperationResult SetTotalFromInventory(string id, int totalQuantity)
+    {
+        var normalizedId = id?.Trim() ?? string.Empty;
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var equipment = FindForUpdate(normalizedId);
+            if (equipment is null) return Failure("The selected equipment was not found.");
+
+            equipment.SetTotalQuantityFromInventory(totalQuantity);
+            SaveAndCommit(transaction);
+            return Success("Inventory total updated.", CloneEquipment(equipment));
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            transaction.Rollback();
+            return Failure(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This equipment was changed by another user. Reload the page and try again.");
+        }
+    }
+
+    public EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+        ExecuteConditionOperation(
+            id,
+            quantity,
+            EquipmentRepairActionTypes.SentToRepair,
+            remarks,
+            createdBy,
+            equipment => equipment.AvailableQuantity >= quantity
+                ? null
+                : "Quantity cannot exceed the Available Quantity.",
+            equipment =>
+            {
+                equipment.AvailableQuantity -= quantity;
+                equipment.UnderRepairQuantity += quantity;
+            },
+            "Equipment sent to repair.");
+
+    public EquipmentOperationResult MarkAsRepaired(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+        ExecuteConditionOperation(
+            id,
+            quantity,
+            EquipmentRepairActionTypes.Repaired,
+            remarks,
+            createdBy,
+            equipment => equipment.UnderRepairQuantity >= quantity
+                ? null
+                : "Quantity cannot exceed the Under Repair Quantity.",
+            equipment =>
+            {
+                equipment.UnderRepairQuantity -= quantity;
+                equipment.AvailableQuantity += quantity;
+            },
+            "Equipment marked as repaired.");
+
+    public EquipmentOperationResult MarkAsDamaged(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+        ExecuteConditionOperation(
+            id,
+            quantity,
+            EquipmentRepairActionTypes.Damaged,
+            remarks,
+            createdBy,
+            equipment => equipment.UnderRepairQuantity >= quantity
+                ? null
+                : "Quantity cannot exceed the Under Repair Quantity.",
+            equipment =>
+            {
+                equipment.UnderRepairQuantity -= quantity;
+                equipment.DamagedQuantity += quantity;
+            },
+            "Equipment marked as damaged.");
+
+    private EquipmentOperationResult ExecuteConditionOperation(
+        string id,
+        int quantity,
+        string actionType,
+        string? remarks,
+        string? createdBy,
+        Func<Equipment, string?> validate,
+        Action<Equipment> update,
+        string successMessage)
+    {
+        if (quantity <= 0) return Failure("Quantity must be greater than zero.");
+
+        var normalizedId = id?.Trim() ?? string.Empty;
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var equipment = FindForUpdate(normalizedId);
+            if (equipment is null) return Failure("The selected equipment was not found.");
+
+            var validationError = validate(equipment);
+            if (validationError is not null) return Failure(validationError);
+
+            update(equipment);
+            equipment.UpdateStatusFromInventory();
+            if (!equipment.HasValidInventoryTotals) return Failure("The quantity balance would become inconsistent.");
+
+            _db.EquipmentRepairHistory.Add(new EquipmentRepairHistory
+            {
+                EquipmentId = equipment.EquipmentId,
+                ActionType = actionType,
+                Quantity = quantity,
+                Remarks = remarks?.Trim() ?? string.Empty,
+                CreatedBy = string.IsNullOrWhiteSpace(createdBy) ? "System" : createdBy.Trim(),
+                CreatedDate = DateTime.UtcNow
+            });
+
+            SaveAndCommit(transaction);
+            return Success(successMessage, CloneEquipment(equipment));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return Failure("This equipment was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return Failure("The equipment status could not be saved. Please try again.");
+        }
+    }
+
+    private Equipment? FindForUpdate(string id) => _db.Equipment.SingleOrDefault(item => item.EquipmentId == id);
+
+    private void SaveAndCommit(IDbContextTransaction transaction)
+    {
+        _db.SaveChanges();
+        transaction.Commit();
+    }
+
+    private string GenerateNextId()
+    {
+        var nextNumber = _db.Equipment
+            .AsNoTracking()
+            .Select(item => item.EquipmentId)
+            .AsEnumerable()
+            .Select(EquipmentNumber)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        var candidate = BuildEquipmentId(nextNumber);
+        while (_db.Equipment.Any(item => item.EquipmentId == candidate))
+        {
+            candidate = BuildEquipmentId(++nextNumber);
+        }
+
+        return candidate;
+    }
+
+    private static int EquipmentNumber(string id)
+    {
+        var prefixLength = id.StartsWith("EQ-", StringComparison.OrdinalIgnoreCase) ? 3 :
+            id.StartsWith("EQP-", StringComparison.OrdinalIgnoreCase) ? 4 : 0;
+        return prefixLength > 0 && int.TryParse(id[prefixLength..], out var number) ? number : 0;
+    }
+
+    private static string BuildEquipmentId(int number) => $"EQP-{number:D3}";
+
+    private static EquipmentOperationResult Success(string message, Equipment? equipment = null) => new(true, message, equipment);
+    private static EquipmentOperationResult Failure(string message) => new(false, message);
+
+    private static Equipment CloneEquipment(Equipment item, IReadOnlyList<EquipmentRepairHistory>? history = null) =>
+        new()
+        {
+            EquipmentId = item.EquipmentId,
+            EquipmentName = item.EquipmentName,
+            Category = item.Category,
+            SerialNumber = item.SerialNumber,
+            AssetNumber = item.AssetNumber,
+            TotalQuantity = item.TotalQuantity,
+            AvailableQuantity = item.AvailableQuantity,
+            UnderRepairQuantity = item.UnderRepairQuantity,
+            DamagedQuantity = item.DamagedQuantity,
+            RowVersion = item.RowVersion.ToArray(),
+            Brand = item.Brand,
+            Model = item.Model,
+            Description = item.Description,
+            Status = item.UnderRepairQuantity > 0
+                ? "Under Repair"
+                : item.DamagedQuantity > 0
+                    ? "Damaged"
+                    : "Active",
+            PurchaseDate = item.PurchaseDate,
+            Location = item.Location,
+            Notes = item.Notes,
+            Image = item.Image,
+            RepairHistory = history is null ? new List<EquipmentRepairHistory>() : history.Select(CloneHistory).ToList()
+        };
+
+
+    private static EquipmentRepairHistory CloneHistory(EquipmentRepairHistory item) =>
+        new()
+        {
+            RepairHistoryId = item.RepairHistoryId,
+            EquipmentId = item.EquipmentId,
+            ActionType = item.ActionType,
+            Quantity = item.Quantity,
+            Remarks = item.Remarks,
+            CreatedDate = item.CreatedDate,
+            CreatedBy = item.CreatedBy
+        };
+}

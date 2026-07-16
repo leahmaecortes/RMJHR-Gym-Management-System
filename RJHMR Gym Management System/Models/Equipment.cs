@@ -5,13 +5,36 @@ namespace RJHMR_Gym_Management_System.Models
     public class Equipment
     {
         [Key]
-        public string Id { get; set; } = $"EQP-{Guid.NewGuid().ToString().Substring(0, 8).ToUpper()}";
+        [StringLength(20)]
+        public string EquipmentId { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Equipment Name is required")]
-        public string Name { get; set; } = string.Empty;
+        [StringLength(120)]
+        public string EquipmentName { get; set; } = string.Empty;
 
-        [Required]
-        public string Condition { get; set; } = "Good";
+        [StringLength(80)]
+        public string Category { get; set; } = "General";
+
+        [StringLength(80)]
+        public string SerialNumber { get; set; } = string.Empty;
+
+        [StringLength(80)]
+        public string AssetNumber { get; set; } = string.Empty;
+
+        [Range(0, int.MaxValue)]
+        public int TotalQuantity { get; set; }
+
+        [Range(0, int.MaxValue)]
+        public int AvailableQuantity { get; set; }
+
+        [Range(0, int.MaxValue)]
+        public int UnderRepairQuantity { get; set; }
+
+        [Range(0, int.MaxValue)]
+        public int DamagedQuantity { get; set; }
+
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public string Brand { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
@@ -21,5 +44,63 @@ namespace RJHMR_Gym_Management_System.Models
         public string Location { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
         public string Image { get; set; } = string.Empty;
+
+        // Condition is derived from the quantity buckets. Keeping it computed
+        // prevents the status and quantity totals from drifting apart.
+        public string Condition => UnderRepairQuantity > 0
+            ? "Under Repair"
+            : DamagedQuantity > 0
+                ? "Damaged"
+                : "Good Condition";
+
+        public ICollection<EquipmentRepairHistory> RepairHistory { get; set; } = new List<EquipmentRepairHistory>();
+
+        public void InitializeInventory(int totalQuantity)
+        {
+            if (totalQuantity < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(totalQuantity), "Total quantity cannot be negative.");
+            }
+
+            TotalQuantity = totalQuantity;
+            AvailableQuantity = totalQuantity;
+            UnderRepairQuantity = 0;
+            DamagedQuantity = 0;
+            UpdateStatusFromInventory();
+        }
+
+        public void SetTotalQuantityFromInventory(int totalQuantity)
+        {
+            if (totalQuantity < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(totalQuantity), "Total quantity cannot be negative.");
+            }
+
+            var unavailableQuantity = (long)UnderRepairQuantity + DamagedQuantity;
+            if ((long)totalQuantity < unavailableQuantity)
+            {
+                throw new InvalidOperationException("Total quantity cannot be less than equipment already under repair or damaged.");
+            }
+
+            AvailableQuantity = (int)(totalQuantity - unavailableQuantity);
+            TotalQuantity = totalQuantity;
+            UpdateStatusFromInventory();
+        }
+
+        public void UpdateStatusFromInventory()
+        {
+            Status = UnderRepairQuantity > 0
+                ? "Under Repair"
+                : DamagedQuantity > 0
+                    ? "Damaged"
+                    : "Active";
+        }
+
+        public bool HasValidInventoryTotals =>
+            TotalQuantity >= 0 &&
+            AvailableQuantity >= 0 &&
+            UnderRepairQuantity >= 0 &&
+            DamagedQuantity >= 0 &&
+            (long)TotalQuantity == (long)AvailableQuantity + UnderRepairQuantity + DamagedQuantity;
     }
 }

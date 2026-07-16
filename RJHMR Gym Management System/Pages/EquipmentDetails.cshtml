@@ -1,0 +1,327 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.EquipmentDetailsModel
+@using RJHMR_Gym_Management_System.Models
+@{
+    ViewData["Title"] = "Equipment Details";
+    var equipment = Model.Equipment!;
+    var statusText = equipment.Status == "Active" ? "Good Condition" : equipment.Status;
+    var statusClass = equipment.Status == "Under Repair" ? "status-repair" : equipment.Status == "Damaged" ? "status-damaged" : "status-good";
+}
+
+<style>
+    .details-page { width: 100%; padding: 2rem clamp(1rem, 3vw, 2.5rem); }
+    .details-banner { background: linear-gradient(120deg, #2563eb, #1d4ed8); border-radius: 1rem; color: white; padding: 1.75rem 2rem; }
+    .details-card, .history-card { border: 0; border-radius: 1rem; background: white; box-shadow: 0 5px 18px rgba(15,23,42,.06); }
+    .quantity-tile { border-radius: .85rem; background: #f8fafc; padding: 1.25rem; height: 100%; }
+    .quantity-tile .value { font-size: 2rem; font-weight: 700; }
+    .history-card th { color: #64748b; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+    .history-card td { border-color: #f1f5f9; padding: 1rem .75rem; }
+    .status-pill { border-radius: 999px; padding: .45rem .8rem; font-size: .8rem; font-weight: 700; }
+    .status-good { color: #166534; background: #dcfce7; } .status-repair { color: #92400e; background: #fef3c7; } .status-damaged { color: #991b1b; background: #fee2e2; }
+    .balance-note { border: 1px solid #dbeafe; background: #eff6ff; color: #1e40af; border-radius: .75rem; }
+</style>
+
+<div class="details-page">
+    <div class="details-banner d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+        <div>
+            <a asp-page="/Equipment" class="text-white-50 text-decoration-none small"><i class="bi bi-arrow-left me-1"></i>Back to Equipment</a>
+            <h1 class="h3 fw-bold mt-2 mb-1">@equipment.EquipmentName</h1>
+            <div class="text-white-50">Equipment ID: @equipment.EquipmentId</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
+            <button id="repairedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#repairedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-check2-circle me-2"></i>Mark as Repaired</button>
+            <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
+            <a asp-page="/Equipment" asp-route-editId="@equipment.EquipmentId" class="btn btn-outline-light fw-semibold" title="Edit Equipment"><i class="bi bi-pencil-square me-2"></i>Edit Equipment</a>
+            <button class="btn btn-outline-light" onclick="deleteEquipment('@equipment.EquipmentId')" title="Delete Equipment"><i class="bi bi-trash"></i></button>
+        </div>
+    </div>
+
+    <div class="details-card p-3 p-md-4 mb-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div><h2 class="h5 fw-bold mb-1">Current Status</h2><span id="equipmentStatus" class="status-pill @statusClass">@statusText</span></div>
+            <span class="badge rounded-pill text-bg-light">Equipment ID: @equipment.EquipmentId</span>
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6 col-lg-3"><div class="quantity-tile"><div class="text-muted small">Total Quantity</div><div id="totalQuantity" class="value">@equipment.TotalQuantity</div><div class="small text-muted">All tracked units</div></div></div>
+            <div class="col-sm-6 col-lg-3"><div class="quantity-tile"><div class="text-success small">Available</div><div id="availableQuantity" class="value text-success">@equipment.AvailableQuantity</div><div class="small text-muted">Ready to use</div></div></div>
+            <div class="col-sm-6 col-lg-3"><div class="quantity-tile"><div class="text-warning small">Under Repair</div><div id="underRepairQuantity" class="value text-warning">@equipment.UnderRepairQuantity</div></div></div>
+            <div class="col-sm-6 col-lg-3"><div class="quantity-tile"><div class="text-danger small">Damaged</div><div id="damagedQuantity" class="value text-danger">@equipment.DamagedQuantity</div></div></div>
+        </div>
+        <div id="quantityBalance" class="balance-note small mt-3 p-3"><i class="bi bi-shield-check me-2"></i>Total Quantity = Available + Under Repair + Damaged</div>
+    </div>
+
+    <div class="history-card p-3 p-md-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h5 fw-bold mb-0">Repair History</h2>
+            <span class="text-muted small">Every status change is recorded</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Action</th>
+                        <th>Quantity</th>
+                        <th>Remarks</th>
+                        <th>Created By</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody">
+                @if (!Model.History.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-5">No repair transactions yet.</td></tr>
+                }
+                else
+                {
+                    foreach (var entry in Model.History)
+                    {
+                        <tr>
+                            <td>@entry.CreatedDate.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                            <td>
+                                @if (entry.ActionType == EquipmentRepairActionTypes.SentToRepair)
+                                {
+                                    <span class="badge text-bg-warning">Sent to Repair</span>
+                                }
+                                else if (entry.ActionType == EquipmentRepairActionTypes.Repaired)
+                                {
+                                    <span class="badge text-bg-success">Repaired</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-danger">Marked as Damaged</span>
+                                }
+                            </td>
+                            <td class="fw-semibold">@entry.Quantity</td>
+                            <td>@(string.IsNullOrWhiteSpace(entry.Remarks) ? "-" : entry.Remarks)</td>
+                            <td>@(string.IsNullOrWhiteSpace(entry.CreatedBy) ? "System" : entry.CreatedBy)</td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="sendRepairModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" asp-page-handler="SendToRepair" class="repair-form" data-operation="sendToRepair">
+                <div class="modal-header border-0 px-4 pt-4">
+                    <div><h5 class="modal-title fw-bold">Send to Repair</h5><small class="text-muted">Move ready-to-use units into repair.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
+                    <input type="hidden" name="equipmentId" value="@equipment.EquipmentId" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Equipment</label>
+                        <input class="form-control" value="@equipment.EquipmentName" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="repairQuantity">Quantity to Repair *</label>
+                        <input id="repairQuantity" name="quantity" type="number" min="1" max="@equipment.AvailableQuantity" class="form-control" required />
+                        <div id="repairAvailability" class="form-text">Available: @equipment.AvailableQuantity</div>
+                        <div class="invalid-feedback d-block" style="display:none"></div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold" for="repairRemarks">Remarks <span class="text-muted fw-normal">(Optional)</span></label>
+                        <textarea id="repairRemarks" name="remarks" class="form-control" rows="3" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button id="sendRepairSubmit" type="submit" class="btn btn-primary" @(equipment.AvailableQuantity == 0 ? "disabled" : "")>Save Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="repairedModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" asp-page-handler="MarkAsRepaired" class="repair-form" data-operation="markAsRepaired">
+                <div class="modal-header border-0 px-4 pt-4">
+                    <div><h5 class="modal-title fw-bold">Mark as Repaired</h5><small class="text-muted">Return repaired units to available stock.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
+                    <input type="hidden" name="equipmentId" value="@equipment.EquipmentId" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Equipment</label>
+                        <input class="form-control" value="@equipment.EquipmentName" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="repairedQuantity">Quantity Repaired *</label>
+                        <input id="repairedQuantity" name="quantity" type="number" min="1" max="@equipment.UnderRepairQuantity" class="form-control" required />
+                        <div id="repairedAvailability" class="form-text">Under repair: @equipment.UnderRepairQuantity</div>
+                        <div class="invalid-feedback d-block" style="display:none"></div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold" for="repairedRemarks">Remarks <span class="text-muted fw-normal">(Optional)</span></label>
+                        <textarea id="repairedRemarks" name="remarks" class="form-control" rows="3" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button id="repairedSubmit" type="submit" class="btn btn-primary" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")>Save Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="damagedModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <form method="post" asp-page-handler="MarkAsDamaged" class="repair-form" data-operation="markAsDamaged">
+                <div class="modal-header border-0 px-4 pt-4">
+                    <div><h5 class="modal-title fw-bold">Mark as Damaged</h5><small class="text-muted">Remove permanently damaged units from the repair queue.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
+                    <input type="hidden" name="equipmentId" value="@equipment.EquipmentId" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Equipment</label>
+                        <input class="form-control" value="@equipment.EquipmentName" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="damagedQuantityInput">Quantity Damaged *</label>
+                        <input id="damagedQuantityInput" name="quantity" type="number" min="1" max="@equipment.UnderRepairQuantity" class="form-control" required />
+                        <div id="damagedAvailability" class="form-text">Under repair: @equipment.UnderRepairQuantity</div>
+                        <div class="invalid-feedback d-block" style="display:none"></div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold" for="damagedRemarks">Remarks <span class="text-muted fw-normal">(Optional)</span></label>
+                        <textarea id="damagedRemarks" name="remarks" class="form-control" rows="3" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button id="damagedSubmit" type="submit" class="btn btn-danger" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")>Save Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-4">
+    <div id="detailsToast" class="toast border-0 shadow">
+        <div class="d-flex">
+            <div id="detailsToastMessage" class="toast-body"></div>
+            <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = () => document.querySelector('.repair-form input[name="__RequestVerificationToken"]')?.value || '';
+const escapeHtml = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+const toast = message => { document.getElementById('detailsToastMessage').textContent = message; bootstrap.Toast.getOrCreateInstance(document.getElementById('detailsToast')).show(); };
+
+function statusText(status) { return status === 'Active' ? 'Good Condition' : status; }
+function statusClass(status) { return status === 'Under Repair' ? 'status-repair' : status === 'Damaged' ? 'status-damaged' : 'status-good'; }
+function actionLabel(actionType) {
+    return actionType === 'SentToRepair' ? '<span class="badge text-bg-warning">Sent to Repair</span>' :
+        actionType === 'Repaired' ? '<span class="badge text-bg-success">Repaired</span>' :
+        '<span class="badge text-bg-danger">Marked as Damaged</span>';
+}
+
+function renderHistory(history) {
+    const body = document.getElementById('historyBody');
+    if (!body) return;
+    if (!history || !history.length) {
+        body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-5">No repair transactions yet.</td></tr>';
+        return;
+    }
+    body.innerHTML = history.map(entry => {
+        const date = new Date(entry.createdDate).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+        return `<tr><td>${escapeHtml(date)}</td><td>${actionLabel(entry.actionType)}</td><td class="fw-semibold">${entry.quantity}</td><td>${escapeHtml(entry.remarks || '-')}</td><td>${escapeHtml(entry.createdBy || 'System')}</td></tr>`;
+    }).join('');
+}
+
+function applyEquipment(equipment, history) {
+    if (!equipment) return;
+    document.getElementById('totalQuantity').textContent = equipment.totalQuantity;
+    document.getElementById('availableQuantity').textContent = equipment.availableQuantity;
+    document.getElementById('underRepairQuantity').textContent = equipment.underRepairQuantity;
+    document.getElementById('damagedQuantity').textContent = equipment.damagedQuantity;
+
+    const status = document.getElementById('equipmentStatus');
+    status.textContent = statusText(equipment.status);
+    status.className = 'status-pill ' + statusClass(equipment.status);
+
+    document.getElementById('repairQuantity').max = equipment.availableQuantity;
+    document.getElementById('repairedQuantity').max = equipment.underRepairQuantity;
+    document.getElementById('damagedQuantityInput').max = equipment.underRepairQuantity;
+    document.getElementById('repairAvailability').textContent = 'Available: ' + equipment.availableQuantity;
+    document.getElementById('repairedAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
+    document.getElementById('damagedAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
+
+    const canSendToRepair = equipment.availableQuantity > 0;
+    const canProcessRepair = equipment.underRepairQuantity > 0;
+    ['sendRepairAction', 'sendRepairSubmit'].forEach(id => document.getElementById(id).disabled = !canSendToRepair);
+    ['repairedAction', 'repairedSubmit', 'damagedAction', 'damagedSubmit'].forEach(id => document.getElementById(id).disabled = !canProcessRepair);
+    document.getElementById('quantityBalance').classList.toggle('border-danger', equipment.totalQuantity !== equipment.availableQuantity + equipment.underRepairQuantity + equipment.damagedQuantity);
+    renderHistory(history);
+}
+
+document.querySelectorAll('.repair-form').forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!confirm('Save this condition update?')) return;
+
+    const error = form.querySelector('.invalid-feedback');
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (error) { error.textContent = ''; error.style.display = 'none'; }
+    submitButton.disabled = true;
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': token() },
+            body: new FormData(form)
+        });
+        const data = await response.json();
+        if (!data.success) {
+            const message = data.message || data.errors?.Quantity?.[0] || 'Please enter a valid quantity.';
+            if (error) { error.textContent = message; error.style.display = 'block'; } else toast(message);
+            return;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(form.closest('.modal')).hide();
+        form.reset();
+        applyEquipment(data.equipment, data.history);
+        window.localStorage.setItem('equipment-condition-updated', JSON.stringify({ equipmentId: data.equipment.equipmentId, at: Date.now() }));
+        toast(data.message || 'Equipment condition updated.');
+    } catch {
+        toast('The update could not be saved. Please try again.');
+    } finally {
+        const current = {
+            availableQuantity: Number(document.getElementById('availableQuantity').textContent),
+            underRepairQuantity: Number(document.getElementById('underRepairQuantity').textContent)
+        };
+        if (form.dataset.operation === 'sendToRepair') submitButton.disabled = current.availableQuantity === 0;
+        else submitButton.disabled = current.underRepairQuantity === 0;
+    }
+}));
+
+async function deleteEquipment(id) {
+    if (!confirm('Delete this equipment item?')) return;
+    try {
+        const form = new FormData();
+        form.append('equipmentId', id);
+        form.append('__RequestVerificationToken', token());
+        const response = await fetch('?handler=Delete', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': token() },
+            body: form
+        });
+        const data = await response.json();
+        if (!data.success) { toast(data.message || 'The equipment could not be deleted.'); return; }
+        window.location.href = '@Url.Page("/Equipment")';
+    } catch { toast('The equipment could not be deleted. Please try again.'); }
+}
+</script>
+}
