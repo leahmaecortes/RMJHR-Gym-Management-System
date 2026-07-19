@@ -36,9 +36,6 @@ public class EquipmentDetailsModel : PageModel
 
     public IActionResult OnPostDelete(string equipmentId)
     {
-        if (_equipmentService.HasInventoryReference(equipmentId))
-            return new JsonResult(new { success = false, message = "Equipment cannot be deleted while an inventory record or its movement history still references it." });
-
         var result = _equipmentService.Delete(equipmentId);
         return new JsonResult(new { success = result.Success, message = result.Message });
     }
@@ -64,6 +61,8 @@ public class EquipmentDetailsModel : PageModel
     {
         equipmentId = equipment.EquipmentId,
         equipmentName = equipment.EquipmentName,
+        categoryId = equipment.CategoryId,
+        categoryName = equipment.Category.CategoryName,
         condition = equipment.Condition,
         totalQuantity = equipment.TotalQuantity,
         availableQuantity = equipment.AvailableQuantity,

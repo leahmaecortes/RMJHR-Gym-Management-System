@@ -43,12 +43,8 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)")
-                        .HasDefaultValue("General");
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<int>("DamagedQuantity")
                         .ValueGeneratedOnAdd()
@@ -111,6 +107,8 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
 
                     b.HasKey("EquipmentId");
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("EquipmentName")
                         .IsUnique();
 
@@ -118,6 +116,45 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Equipment_QuantityBalance", "[TotalQuantity] >= 0 AND [AvailableQuantity] >= 0 AND [UnderRepairQuantity] >= 0 AND [DamagedQuantity] >= 0 AND [TotalQuantity] = [AvailableQuantity] + [UnderRepairQuantity] + [DamagedQuantity]");
                         });
+                });
+
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.EquipmentCategory", b =>
+                {
+                    b.Property<int>("CategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoryId"));
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.HasKey("CategoryId");
+                    b.HasIndex("CategoryName").IsUnique();
+                    b.ToTable("EquipmentCategories");
+
+                    b.HasData(
+                        new { CategoryId = 1, CategoryName = "Cardio Equipment", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 2, CategoryName = "Strength Equipment", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 3, CategoryName = "Free Weights", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 4, CategoryName = "Benches", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 5, CategoryName = "Functional Training Equipment", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 6, CategoryName = "Resistance Equipment", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 7, CategoryName = "Gym Accessories", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 8, CategoryName = "Recovery Equipment", IsActive = true, IsDeleted = false },
+                        new { CategoryId = 9, CategoryName = "Storage Equipment", IsActive = true, IsDeleted = false });
                 });
 
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.EquipmentRepairHistory", b =>
@@ -159,6 +196,17 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                     b.HasIndex("EquipmentId", "CreatedDate");
 
                     b.ToTable("EquipmentRepairHistory", (string)null);
+                });
+
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.Equipment", b =>
+                {
+                    b.HasOne("RJHMR_Gym_Management_System.Models.EquipmentCategory", "Category")
+                        .WithMany("Equipment")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.InventoryItem", b =>
@@ -320,7 +368,13 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
 
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.Equipment", b =>
                 {
+                    b.Navigation("Category");
                     b.Navigation("RepairHistory");
+                });
+
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.EquipmentCategory", b =>
+                {
+                    b.Navigation("Equipment");
                 });
 #pragma warning restore 612, 618
         }

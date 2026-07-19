@@ -24,6 +24,7 @@ public class EquipmentModel : PageModel
     public EquipmentEditForm SelectedEquipment { get; set; } = new();
 
     public IReadOnlyList<Equipment> EquipmentList { get; private set; } = Array.Empty<Equipment>();
+    public IReadOnlyList<EquipmentCategory> Categories { get; private set; } = Array.Empty<EquipmentCategory>();
     public int TotalEquipment { get; private set; }
     public int TotalQuantity { get; private set; }
     public int AvailableQuantity { get; private set; }
@@ -36,13 +37,16 @@ public class EquipmentModel : PageModel
     {
         RemoveUnrelatedModelStateErrors("NewEquipment");
         var name = NewEquipment.EquipmentName?.Trim() ?? string.Empty;
+        var categoryId = NewEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "Equipment Name is required.");
         else if (_equipmentService.NameExists(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "An equipment item with this name already exists.");
+        if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
+            ModelState.AddModelError("NewEquipment.CategoryId", "Please select an active equipment category.");
 
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Add(name);
+        var result = _equipmentService.Add(name, categoryId);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
@@ -53,22 +57,23 @@ public class EquipmentModel : PageModel
         RemoveUnrelatedModelStateErrors("SelectedEquipment");
         var id = SelectedEquipment.EquipmentId?.Trim() ?? string.Empty;
         var name = SelectedEquipment.EquipmentName?.Trim() ?? string.Empty;
+        var categoryId = SelectedEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(id)) ModelState.AddModelError("SelectedEquipment.EquipmentId", "Equipment ID is required.");
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "Equipment Name is required.");
-        if (SelectedEquipment.TotalQuantity < 0) ModelState.AddModelError("SelectedEquipment.TotalQuantity", "Total Quantity cannot be negative.");
+        if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
+            ModelState.AddModelError("SelectedEquipment.CategoryId", "Please select an active equipment category.");
         if (ModelState.IsValid && _equipmentService.NameExists(name, id)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "An equipment item with this name already exists.");
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Update(id, name, SelectedEquipment.TotalQuantity);
+        var existing = _equipmentService.GetById(id);
+        if (existing is null) return Failure(new Dictionary<string, string[]> { [string.Empty] = ["The selected equipment was not found."] });
+        var result = _equipmentService.Update(id, name, categoryId, existing.TotalQuantity);
         return result.Success ? DataResponse(true, result.Message, id) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
     public IActionResult OnPostDelete(string id)
     {
-        if (_equipmentService.HasInventoryReference(id))
-            return Failure(new Dictionary<string, string[]> { [string.Empty] = ["Equipment cannot be deleted while an inventory record or its movement history still references it."] });
-
         var result = _equipmentService.Delete(id);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
@@ -93,6 +98,7 @@ public class EquipmentModel : PageModel
     private void ResolvePageState()
     {
         var dashboard = _equipmentService.GetDashboard(SearchTerm);
+        Categories = _equipmentService.GetActiveCategories();
         EquipmentList = dashboard.Items;
         TotalEquipment = dashboard.TotalEquipment;
         TotalQuantity = dashboard.TotalQuantity;
@@ -142,6 +148,8 @@ public class EquipmentModel : PageModel
     {
         equipmentId = item.EquipmentId,
         equipmentName = item.EquipmentName,
+        categoryId = item.CategoryId,
+        categoryName = item.Category.CategoryName,
         totalQuantity = item.TotalQuantity,
         availableQuantity = item.AvailableQuantity,
         underRepairQuantity = item.UnderRepairQuantity,

@@ -15,12 +15,12 @@ public sealed record EquipmentOperationResult(bool Success, string Message, Equi
 public interface IEquipmentService
 {
     EquipmentDashboard GetDashboard(string? searchTerm = null);
+    IReadOnlyList<EquipmentCategory> GetActiveCategories();
     Equipment? GetById(string id, bool includeHistory = false);
     IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId);
     bool NameExists(string name, string? excludingId = null);
-    bool HasInventoryReference(string equipmentId);
-    EquipmentOperationResult Add(string name);
-    EquipmentOperationResult Update(string id, string name, int totalQuantity);
+    EquipmentOperationResult Add(string name, int categoryId);
+    EquipmentOperationResult Update(string id, string name, int categoryId, int totalQuantity);
     EquipmentOperationResult Delete(string id);
     EquipmentOperationResult SetTotalFromInventory(string id, int totalQuantity);
     EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null);

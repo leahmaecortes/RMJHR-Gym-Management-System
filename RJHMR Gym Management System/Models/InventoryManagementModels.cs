@@ -41,8 +41,8 @@ namespace RJHMR_Gym_Management_System.Models
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public string ItemName => Equipment?.EquipmentName ?? string.Empty;
-        public string Status => Quantity <= 0 ? "Out of Stock" : Quantity <= MinimumStockLevel ? "Low Stock" : "In Stock";
-        public bool IsLowStock => Status == "Low Stock";
+        public string Status => InventoryStockStatus.Calculate(Quantity, MinimumStockLevel);
+        public bool IsLowStock => InventoryStockStatus.IsLowStock(Quantity, MinimumStockLevel);
     }
 
     public class InventoryTransaction

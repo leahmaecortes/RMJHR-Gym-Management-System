@@ -8,6 +8,7 @@ public class ApplicationDbContext : DbContext
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
 
     public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<EquipmentCategory> EquipmentCategories => Set<EquipmentCategory>();
     public DbSet<EquipmentRepairHistory> EquipmentRepairHistory => Set<EquipmentRepairHistory>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
@@ -20,7 +21,8 @@ public class ApplicationDbContext : DbContext
         equipment.HasKey(item => item.EquipmentId);
         equipment.Property(item => item.EquipmentId).HasMaxLength(20).HasColumnName("EquipmentId").ValueGeneratedNever();
         equipment.Property(item => item.EquipmentName).HasMaxLength(120).IsRequired().HasColumnName("EquipmentName");
-        equipment.Property(item => item.Category).HasMaxLength(80).HasDefaultValue("General");
+        equipment.HasOne(item => item.Category).WithMany(category => category.Equipment)
+            .HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
         equipment.Property(item => item.SerialNumber).HasMaxLength(80);
         equipment.Property(item => item.AssetNumber).HasMaxLength(80);
         equipment.Property(item => item.TotalQuantity).HasDefaultValue(0);
@@ -29,6 +31,24 @@ public class ApplicationDbContext : DbContext
         equipment.Property(item => item.DamagedQuantity).HasDefaultValue(0);
         equipment.Property(item => item.RowVersion).IsRowVersion();
         equipment.HasIndex(item => item.EquipmentName).IsUnique();
+
+        var category = modelBuilder.Entity<EquipmentCategory>();
+        category.ToTable("EquipmentCategories");
+        category.HasKey(item => item.CategoryId);
+        category.Property(item => item.CategoryName).HasMaxLength(100).IsRequired();
+        category.Property(item => item.IsActive).HasDefaultValue(true);
+        category.Property(item => item.IsDeleted).HasDefaultValue(false);
+        category.HasIndex(item => item.CategoryName).IsUnique();
+        category.HasData(
+            new EquipmentCategory { CategoryId = 1, CategoryName = "Cardio Equipment", IsActive = true },
+            new EquipmentCategory { CategoryId = 2, CategoryName = "Strength Equipment", IsActive = true },
+            new EquipmentCategory { CategoryId = 3, CategoryName = "Free Weights", IsActive = true },
+            new EquipmentCategory { CategoryId = 4, CategoryName = "Benches", IsActive = true },
+            new EquipmentCategory { CategoryId = 5, CategoryName = "Functional Training Equipment", IsActive = true },
+            new EquipmentCategory { CategoryId = 6, CategoryName = "Resistance Equipment", IsActive = true },
+            new EquipmentCategory { CategoryId = 7, CategoryName = "Gym Accessories", IsActive = true },
+            new EquipmentCategory { CategoryId = 8, CategoryName = "Recovery Equipment", IsActive = true },
+            new EquipmentCategory { CategoryId = 9, CategoryName = "Storage Equipment", IsActive = true });
 
         var history = modelBuilder.Entity<EquipmentRepairHistory>();
         history.ToTable("EquipmentRepairHistory");

@@ -7,6 +7,9 @@ namespace RJHMR_Gym_Management_System.Models
         [Required(ErrorMessage = "Equipment Name is required.")]
         [StringLength(120, ErrorMessage = "Equipment Name cannot exceed 120 characters.")]
         public string EquipmentName { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Please select an equipment category.")]
+        public int CategoryId { get; set; }
     }
 
     public class EquipmentEditForm
@@ -17,6 +20,9 @@ namespace RJHMR_Gym_Management_System.Models
         [Required(ErrorMessage = "Equipment Name is required.")]
         [StringLength(120, ErrorMessage = "Equipment Name cannot exceed 120 characters.")]
         public string EquipmentName { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Please select an equipment category.")]
+        public int CategoryId { get; set; }
 
         [Range(0, int.MaxValue, ErrorMessage = "Total Quantity cannot be negative.")]
         public int TotalQuantity { get; set; }

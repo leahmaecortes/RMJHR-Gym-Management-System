@@ -12,8 +12,10 @@ namespace RJHMR_Gym_Management_System.Models
         [StringLength(120)]
         public string EquipmentName { get; set; } = string.Empty;
 
-        [StringLength(80)]
-        public string Category { get; set; } = "General";
+        [Required(ErrorMessage = "Category is required.")]
+        public int CategoryId { get; set; }
+
+        public EquipmentCategory Category { get; set; } = null!;
 
         [StringLength(80)]
         public string SerialNumber { get; set; } = string.Empty;

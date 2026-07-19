@@ -48,7 +48,7 @@
             <h1 class="h3 fw-bold mb-1">Equipment Management</h1>
             <p class="mb-0 text-white-50">Track availability and repair status across your gym.</p>
         </div>
-        <button class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#addEquipmentModal"><i class="bi bi-plus-lg me-2"></i>Add Equipment</button>
+        <button type="button" class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#addEquipmentModal"><i class="bi bi-plus-lg me-2"></i>Add Equipment</button>
     </div>
 
     <div class="row g-3 mb-4">
@@ -62,7 +62,7 @@
         <form method="get" id="equipmentSearchForm" class="mb-3">
             <div class="search-box">
                 <i class="bi bi-search"></i>
-                <input asp-for="SearchTerm" id="SearchTerm" class="form-control" placeholder="Search by equipment name or ID..." autocomplete="off" />
+                <input asp-for="SearchTerm" id="SearchTerm" class="form-control" placeholder="Search by equipment ID, name, or category..." autocomplete="off" />
             </div>
         </form>
         <div class="table-responsive">
@@ -71,7 +71,7 @@
                     <tr>
                         <th class="ps-2">Equipment ID</th>
                         <th>Equipment Name</th>
-                        <th>Current Status</th>
+                        <th>Category Name</th>
                         <th class="text-end pe-2">Actions</th>
                     </tr>
                 </thead>
@@ -82,7 +82,7 @@
                         <td colspan="4">
                             <div class="empty-state">
                                 <i class="bi bi-inbox fs-1"></i>
-                                <div>@(string.IsNullOrWhiteSpace(Model.SearchTerm) ? "No equipment has been added yet. Click 'Add Equipment' to create your first equipment record." : "No equipment matches your search.")</div>
+                                <div>@(string.IsNullOrWhiteSpace(Model.SearchTerm) ? "No equipment has been added yet. Click 'Add Equipment' to add your first equipment." : "No equipment matches your search.")</div>
                             </div>
                         </td>
                     </tr>
@@ -94,20 +94,7 @@
                         <tr data-detail-url="@Url.Page("/EquipmentDetails", new { equipmentId = item.EquipmentId })">
                             <td class="ps-3 text-secondary fw-semibold text-start">@item.EquipmentId</td>
                             <td class="fw-semibold text-start">@item.EquipmentName</td>
-                            <td>
-                                @if (item.UnderRepairQuantity > 0)
-                                {
-                                    <span class="condition-badge condition-repair"><i class="bi bi-wrench-adjustable"></i>Under Repair</span>
-                                }
-                                else if (item.DamagedQuantity > 0)
-                                {
-                                    <span class="condition-badge condition-damaged"><i class="bi bi-shield-x"></i>Damaged</span>
-                                }
-                                else
-                                {
-                                    <span class="condition-badge condition-good"><i class="bi bi-check2-circle"></i>Good Condition</span>
-                                }
-                            </td>
+                            <td>@item.Category.CategoryName</td>
                             <td class="text-end pe-2">
                                 <div class="action-group ms-auto">
                                     <a class="action-btn d-inline-flex align-items-center justify-content-center" href="@Url.Page("/EquipmentDetails", new { equipmentId = item.EquipmentId })" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a>
@@ -124,13 +111,13 @@
     </div>
 </div>
 
-<div class="modal fade" id="addEquipmentModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="addEquipmentModal" tabindex="-1" aria-labelledby="addEquipmentModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow rounded-4">
             <form method="post" asp-page-handler="AddEquipment" id="addEquipmentForm">
                 <div class="modal-header border-0 px-4 pt-4">
-                    <div><h5 class="modal-title fw-bold">Add Equipment</h5><small class="text-muted">Create a new equipment record.</small></div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div><h5 class="modal-title fw-bold" id="addEquipmentModalLabel">Add Equipment</h5><small class="text-muted">Create a new equipment record.</small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-4">
                     <div class="mb-3">
@@ -138,6 +125,18 @@
                         <input asp-for="NewEquipment.EquipmentName" class="form-control" placeholder="Enter equipment name" />
                         <span asp-validation-for="NewEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
+                    <div class="mb-3">
+                        <label asp-for="NewEquipment.CategoryId" class="form-label fw-semibold">Category *</label>
+                        <select asp-for="NewEquipment.CategoryId" class="form-select">
+                            <option value="0">Select equipment category</option>
+                            @foreach (var category in Model.Categories)
+                            {
+                                <option value="@category.CategoryId">@category.CategoryName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="NewEquipment.CategoryId" class="text-danger small"></span>
+                    </div>
+                    <div class="text-danger small form-error" role="alert"></div>
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
@@ -164,16 +163,41 @@
                         <span asp-validation-for="SelectedEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
                     <div class="mb-2">
-                        <label asp-for="SelectedEquipment.TotalQuantity" class="form-label fw-semibold">Total Quantity *</label>
-                        <input asp-for="SelectedEquipment.TotalQuantity" id="editTotalQuantity" type="number" min="0" class="form-control" />
-                        <span asp-validation-for="SelectedEquipment.TotalQuantity" class="text-danger small"></span>
+                        <label asp-for="SelectedEquipment.CategoryId" class="form-label fw-semibold">Category *</label>
+                        <select asp-for="SelectedEquipment.CategoryId" id="editCategoryId" class="form-select">
+                            <option value="0">Select equipment category</option>
+                            @foreach (var category in Model.Categories)
+                            {
+                                <option value="@category.CategoryId">@category.CategoryName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="SelectedEquipment.CategoryId" class="text-danger small"></span>
                     </div>
+                    <div class="text-danger small form-error" role="alert"></div>
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary px-4">Save Changes</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteEquipmentModal" tabindex="-1" aria-labelledby="deleteEquipmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 px-4 pt-4">
+                <h5 class="modal-title fw-bold" id="deleteEquipmentModalLabel">Delete Equipment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4">
+                <p class="mb-0">Are you sure you want to delete this equipment?</p>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4">
+                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger px-4" id="confirmDeleteEquipmentButton">Delete</button>
+            </div>
         </div>
     </div>
 </div>
@@ -194,11 +218,23 @@ const initialEditEquipmentId = '@(Model.EditId ?? string.Empty)';
 const antiForgeryToken = () => document.querySelector('#addEquipmentForm input[name="__RequestVerificationToken"]')?.value || '';
 const showToast = message => { document.getElementById('equipmentToastMessage').textContent = message; bootstrap.Toast.getOrCreateInstance(document.getElementById('equipmentToast')).show(); };
 const escapeHtml = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+let equipmentIdPendingDelete = null;
+
+document.getElementById('addEquipmentModal').addEventListener('hidden.bs.modal', () => {
+    const form = document.getElementById('addEquipmentForm');
+    form.reset();
+    showFormErrors(form, {});
+    form.querySelectorAll('.input-validation-error').forEach(element => element.classList.remove('input-validation-error'));
+});
 
 async function refreshEquipment() {
-    const response = await fetch('?handler=EquipmentData&SearchTerm=' + encodeURIComponent(document.getElementById('SearchTerm').value));
-    const data = await response.json();
-    renderDashboard(data);
+    try {
+        const response = await fetch('?handler=EquipmentData&SearchTerm=' + encodeURIComponent(document.getElementById('SearchTerm').value));
+        if (!response.ok) throw new Error('Equipment refresh failed.');
+        renderDashboard(await response.json());
+    } catch {
+        showToast('Equipment data could not be refreshed. Please try again.');
+    }
 }
 
 function renderDashboard(data) {
@@ -215,7 +251,7 @@ function renderDashboard(data) {
         const searchTerm = document.getElementById('SearchTerm').value.trim();
         const message = searchTerm
             ? 'No equipment matches your search.'
-            : "No equipment has been added yet. Click 'Add Equipment' to create your first equipment record.";
+            : "No equipment has been added yet. Click 'Add Equipment' to add your first equipment.";
         body.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>' + message + '</div></div></td></tr>';
         return;
     }
@@ -223,8 +259,7 @@ function renderDashboard(data) {
     body.innerHTML = items.map(item => {
         const id = escapeHtml(item.equipmentId);
         const detail = '@Url.Page("/EquipmentDetails")' + '?equipmentId=' + encodeURIComponent(item.equipmentId);
-        const status = item.underRepairQuantity > 0 ? '<span class="condition-badge condition-repair"><i class="bi bi-wrench-adjustable"></i>Under Repair</span>' : item.damagedQuantity > 0 ? '<span class="condition-badge condition-damaged"><i class="bi bi-shield-x"></i>Damaged</span>' : '<span class="condition-badge condition-good"><i class="bi bi-check2-circle"></i>Good Condition</span>';
-        return `<tr data-detail-url="${detail}"><td class="ps-3 text-secondary fw-semibold text-start">${id}</td><td class="fw-semibold text-start">${escapeHtml(item.equipmentName)}</td><td>${status}</td><td class="text-end pe-2"><div class="action-group ms-auto"><a class="action-btn d-inline-flex align-items-center justify-content-center" href="${detail}" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a><button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('${escapeHtml(item.equipmentId)}')"><i class="bi bi-pencil-square"></i></button><button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('${escapeHtml(item.equipmentId)}')"><i class="bi bi-trash"></i></button></div></td></tr>`;
+        return `<tr data-detail-url="${detail}"><td class="ps-3 text-secondary fw-semibold text-start">${id}</td><td class="fw-semibold text-start">${escapeHtml(item.equipmentName)}</td><td>${escapeHtml(item.categoryName)}</td><td class="text-end pe-2"><div class="action-group ms-auto"><a class="action-btn d-inline-flex align-items-center justify-content-center" href="${detail}" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a><button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('${escapeHtml(item.equipmentId)}')"><i class="bi bi-pencil-square"></i></button><button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('${escapeHtml(item.equipmentId)}')"><i class="bi bi-trash"></i></button></div></td></tr>`;
     }).join('');
 }
 
@@ -234,63 +269,119 @@ async function submitJsonForm(form) {
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': antiForgeryToken() },
         body: new FormData(form)
     });
+    if (!response.ok) throw new Error('The server could not process the request.');
     return response.json();
+}
+
+function showFormErrors(form, errors) {
+    form.querySelectorAll('[data-valmsg-for]').forEach(element => element.textContent = '');
+    form.querySelector('.form-error').textContent = '';
+    Object.entries(errors || {}).forEach(([key, messages]) => {
+        const target = form.querySelector(`[data-valmsg-for="${CSS.escape(key)}"]`);
+        if (target) target.textContent = messages[0] || '';
+        else form.querySelector('.form-error').textContent = messages[0] || '';
+    });
 }
 
 document.getElementById('addEquipmentForm').addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = await submitJsonForm(form);
-    if (!data.success) {
-        showToast(Object.values(data.errors || {}).flat()[0] || 'Please correct the form.');
-        return;
+    const submitButton = form.querySelector('button[type="submit"]');
+    showFormErrors(form, {});
+    submitButton.disabled = true;
+    try {
+        const data = await submitJsonForm(form);
+        if (!data.success) {
+            showFormErrors(form, data.errors);
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('addEquipmentModal')).hide();
+        form.reset();
+        showToast(data.message);
+        await refreshEquipment();
+    } catch {
+        showFormErrors(form, { '': ['Equipment could not be added. Please try again.'] });
+    } finally {
+        submitButton.disabled = false;
     }
-    bootstrap.Modal.getInstance(document.getElementById('addEquipmentModal')).hide();
-    form.reset();
-    showToast(data.message);
-    await refreshEquipment();
 });
 
 document.getElementById('editEquipmentForm').addEventListener('submit', async event => {
     event.preventDefault();
-    const data = await submitJsonForm(event.currentTarget);
-    if (!data.success) {
-        showToast(Object.values(data.errors || {}).flat()[0] || 'Please correct the form.');
-        return;
+    const form = event.currentTarget;
+    const submitButton = form.querySelector('button[type="submit"]');
+    showFormErrors(form, {});
+    submitButton.disabled = true;
+    try {
+        const data = await submitJsonForm(form);
+        if (!data.success) {
+            showFormErrors(form, data.errors);
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editEquipmentModal')).hide();
+        showToast(data.message);
+        await refreshEquipment();
+    } catch {
+        showFormErrors(form, { '': ['Equipment changes could not be saved. Please try again.'] });
+    } finally {
+        submitButton.disabled = false;
     }
-    bootstrap.Modal.getInstance(document.getElementById('editEquipmentModal')).hide();
-    showToast(data.message);
-    await refreshEquipment();
 });
 
 async function openEditModal(equipmentId) {
-    const response = await fetch('?handler=EquipmentDetails&equipmentId=' + encodeURIComponent(equipmentId));
-    const data = await response.json();
-    if (!data) return;
-    document.getElementById('editEquipmentId').value = data.equipmentId;
-    document.getElementById('editEquipmentName').value = data.equipmentName;
-    document.getElementById('editTotalQuantity').value = data.totalQuantity;
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('editEquipmentModal')).show();
+    try {
+        const response = await fetch('?handler=EquipmentDetails&equipmentId=' + encodeURIComponent(equipmentId));
+        if (!response.ok) throw new Error('Equipment lookup failed.');
+        const data = await response.json();
+        if (!data) throw new Error('Equipment was not found.');
+        document.getElementById('editEquipmentId').value = data.equipmentId;
+        document.getElementById('editEquipmentName').value = data.equipmentName;
+        document.getElementById('editCategoryId').value = data.categoryId;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editEquipmentModal')).show();
+    } catch {
+        showToast('Equipment details could not be loaded. Please try again.');
+    }
 }
 
 async function deleteEquipment(id) {
-    if (!confirm('Delete this equipment item?')) return;
-    const form = new FormData();
-    form.append('id', id);
-    form.append('__RequestVerificationToken', antiForgeryToken());
-    const response = await fetch('?handler=Delete&id=' + encodeURIComponent(id), {
-        method: 'POST',
-        headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': antiForgeryToken() },
-        body: form
-    });
-    const data = await response.json();
-    if (!data.success) {
-        showToast(Object.values(data.errors || {}).flat()[0] || 'The equipment could not be deleted.');
-        return;
-    }
-    showToast(data.message);
-    await refreshEquipment();
+    equipmentIdPendingDelete = id;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteEquipmentModal')).show();
 }
+
+document.getElementById('deleteEquipmentModal').addEventListener('hidden.bs.modal', () => {
+    equipmentIdPendingDelete = null;
+    document.getElementById('confirmDeleteEquipmentButton').disabled = false;
+});
+
+document.getElementById('confirmDeleteEquipmentButton').addEventListener('click', async event => {
+    const id = equipmentIdPendingDelete;
+    if (!id) return;
+    const deleteButton = event.currentTarget;
+    deleteButton.disabled = true;
+    try {
+        const form = new FormData();
+        form.append('id', id);
+        form.append('__RequestVerificationToken', antiForgeryToken());
+        const response = await fetch('?handler=Delete&id=' + encodeURIComponent(id), {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': antiForgeryToken() },
+            body: form
+        });
+        if (!response.ok) throw new Error('Equipment deletion failed.');
+        const data = await response.json();
+        if (!data.success) {
+            showToast(Object.values(data.errors || {}).flat()[0] || 'The equipment could not be deleted.');
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteEquipmentModal')).hide();
+        showToast(data.message);
+        await refreshEquipment();
+    } catch {
+        showToast('The equipment could not be deleted. Please try again.');
+    } finally {
+        deleteButton.disabled = false;
+    }
+});
 
 document.getElementById('equipmentSearchForm').addEventListener('submit', event => { event.preventDefault(); refreshEquipment(); });
 let searchTimer;

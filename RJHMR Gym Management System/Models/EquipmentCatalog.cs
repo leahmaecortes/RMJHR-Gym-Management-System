@@ -16,14 +16,21 @@ public static class EquipmentCatalog
     public static Equipment? Find(string id) => Service.GetById(id);
     public static bool NameExists(string name, string? excludingId = null) => Service.NameExists(name, excludingId);
 
-    public static bool Add(string name) => Service.Add(name).Success;
+    public static bool Add(string name)
+    {
+        var category = Service.GetActiveCategories().FirstOrDefault();
+        return category is not null && Service.Add(name, category.CategoryId).Success;
+    }
 
     public static bool Update(Equipment updatedItem) =>
-        Service.Update(updatedItem.EquipmentId, updatedItem.EquipmentName, updatedItem.TotalQuantity).Success;
+        Service.Update(updatedItem.EquipmentId, updatedItem.EquipmentName, updatedItem.CategoryId, updatedItem.TotalQuantity).Success;
 
     public static bool UpdateNameAndTotal(string id, string name, int totalQuantity, out string errorMessage)
     {
-        var result = Service.Update(id, name, totalQuantity);
+        var existing = Service.GetById(id);
+        var result = existing is null
+            ? new EquipmentOperationResult(false, "The selected equipment was not found.")
+            : Service.Update(id, name, existing.CategoryId, totalQuantity);
         errorMessage = result.Success ? string.Empty : result.Message;
         return result.Success;
     }

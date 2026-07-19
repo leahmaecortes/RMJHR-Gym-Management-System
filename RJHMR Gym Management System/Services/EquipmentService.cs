@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RJHMR_Gym_Management_System.Data;
@@ -15,6 +16,7 @@ public sealed class EquipmentService : IEquipmentService
     public EquipmentDashboard GetDashboard(string? searchTerm = null)
     {
         var all = _db.Equipment
+            .Include(item => item.Category)
             .AsNoTracking()
             .ToList();
 
@@ -22,7 +24,8 @@ public sealed class EquipmentService : IEquipmentService
         var items = string.IsNullOrWhiteSpace(normalizedSearch)
             ? all
             : all.Where(item => item.EquipmentId.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase) ||
-                               item.EquipmentName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+                               item.EquipmentName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase) ||
+                               item.Category.CategoryName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)).ToList();
 
         return new EquipmentDashboard(
             items.OrderByDescending(item => EquipmentNumber(item.EquipmentId)).ThenBy(item => item.EquipmentName).Select(item => CloneEquipment(item)).ToList(),
@@ -33,10 +36,16 @@ public sealed class EquipmentService : IEquipmentService
             all.Sum(item => item.DamagedQuantity));
     }
 
+    public IReadOnlyList<EquipmentCategory> GetActiveCategories() => _db.EquipmentCategories
+        .AsNoTracking()
+        .Where(category => category.IsActive && !category.IsDeleted)
+        .OrderBy(category => category.CategoryName)
+        .ToList();
+
     public Equipment? GetById(string id, bool includeHistory = false)
     {
         var normalizedId = id?.Trim() ?? string.Empty;
-        var query = _db.Equipment.AsNoTracking();
+        var query = _db.Equipment.Include(item => item.Category).AsNoTracking();
         if (includeHistory)
         {
             query = query.Include(item => item.RepairHistory);
@@ -72,27 +81,38 @@ public sealed class EquipmentService : IEquipmentService
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public bool HasInventoryReference(string equipmentId)
-    {
-        var normalizedId = equipmentId?.Trim() ?? string.Empty;
-        return !string.IsNullOrWhiteSpace(normalizedId) &&
-            _db.InventoryItems.Any(item => item.EquipmentId == normalizedId);
-    }
-
-    public EquipmentOperationResult Add(string name)
+    public EquipmentOperationResult Add(string name, int categoryId)
     {
         var normalizedName = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+        if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
+            // ID values are derived from the current maximum for the required
+            // EQP-### display format. Serialize that short critical section so
+            // concurrent web requests cannot select the same next number or
+            // deadlock while holding range locks.
+            _db.Database.ExecuteSqlRaw(@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = N'RJHMR.EquipmentIdGeneration',
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
+
+            var category = FindAvailableCategory(categoryId);
+            if (category is null) return Failure("Please select an active equipment category.");
             if (NameExists(normalizedName)) return Failure("An equipment item with this name already exists.");
 
             var equipment = new Equipment
             {
                 EquipmentId = GenerateNextId(),
-                EquipmentName = normalizedName
+                EquipmentName = normalizedName,
+                CategoryId = categoryId,
+                Category = category
             };
             equipment.InitializeInventory(0);
 
@@ -106,23 +126,33 @@ public sealed class EquipmentService : IEquipmentService
             transaction.Rollback();
             return Failure("The equipment could not be added. Please try again.");
         }
+        catch (SqlException)
+        {
+            transaction.Rollback();
+            return Failure("The equipment could not be added because ID generation is busy. Please try again.");
+        }
     }
 
-    public EquipmentOperationResult Update(string id, string name, int totalQuantity)
+    public EquipmentOperationResult Update(string id, string name, int categoryId, int totalQuantity)
     {
         var normalizedId = id?.Trim() ?? string.Empty;
         var normalizedName = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+        if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
+            var category = FindAvailableCategory(categoryId);
+            if (category is null) return Failure("Please select an active equipment category.");
             var equipment = FindForUpdate(normalizedId);
             if (equipment is null) return Failure("The selected equipment was not found.");
             if (_db.Equipment.Any(item => item.EquipmentId != normalizedId && item.EquipmentName == normalizedName))
                 return Failure("An equipment item with this name already exists.");
 
             equipment.EquipmentName = normalizedName;
+            equipment.CategoryId = categoryId;
+            equipment.Category = category;
             equipment.SetTotalQuantityFromInventory(totalQuantity);
             SaveAndCommit(transaction);
             return Success("Equipment updated successfully.", CloneEquipment(equipment));
@@ -152,9 +182,21 @@ public sealed class EquipmentService : IEquipmentService
         {
             var equipment = FindForUpdate(normalizedId);
             if (equipment is null) return Failure("The selected equipment was not found.");
-            if (HasInventoryReference(normalizedId))
-                return Failure("Equipment cannot be deleted while an inventory record or its movement history still references it.");
 
+            var inventoryItems = _db.InventoryItems
+                .Where(item => item.EquipmentId == normalizedId)
+                .ToList();
+            var inventoryIds = inventoryItems.Select(item => item.Id).ToList();
+            var movementHistory = _db.InventoryTransactions
+                .Where(entry => inventoryIds.Contains(entry.InventoryItemId))
+                .ToList();
+            var repairHistory = _db.EquipmentRepairHistory
+                .Where(entry => entry.EquipmentId == normalizedId)
+                .ToList();
+
+            _db.InventoryTransactions.RemoveRange(movementHistory);
+            _db.InventoryItems.RemoveRange(inventoryItems);
+            _db.EquipmentRepairHistory.RemoveRange(repairHistory);
             _db.Equipment.Remove(equipment);
             SaveAndCommit(transaction);
             return Success("Equipment deleted successfully.");
@@ -167,7 +209,7 @@ public sealed class EquipmentService : IEquipmentService
         catch (DbUpdateException)
         {
             transaction.Rollback();
-            return Failure("Equipment could not be deleted because it is still referenced by another record.");
+            return Failure("The equipment and its related records could not be deleted. Please try again.");
         }
     }
 
@@ -303,7 +345,9 @@ public sealed class EquipmentService : IEquipmentService
         }
     }
 
-    private Equipment? FindForUpdate(string id) => _db.Equipment.SingleOrDefault(item => item.EquipmentId == id);
+    private Equipment? FindForUpdate(string id) => _db.Equipment.Include(item => item.Category).SingleOrDefault(item => item.EquipmentId == id);
+    private EquipmentCategory? FindAvailableCategory(int categoryId) => _db.EquipmentCategories
+        .SingleOrDefault(category => category.CategoryId == categoryId && category.IsActive && !category.IsDeleted);
 
     private void SaveAndCommit(IDbContextTransaction transaction)
     {
@@ -347,7 +391,14 @@ public sealed class EquipmentService : IEquipmentService
         {
             EquipmentId = item.EquipmentId,
             EquipmentName = item.EquipmentName,
-            Category = item.Category,
+            CategoryId = item.CategoryId,
+            Category = item.Category is null ? null! : new EquipmentCategory
+            {
+                CategoryId = item.Category.CategoryId,
+                CategoryName = item.Category.CategoryName,
+                IsActive = item.Category.IsActive,
+                IsDeleted = item.Category.IsDeleted
+            },
             SerialNumber = item.SerialNumber,
             AssetNumber = item.AssetNumber,
             TotalQuantity = item.TotalQuantity,

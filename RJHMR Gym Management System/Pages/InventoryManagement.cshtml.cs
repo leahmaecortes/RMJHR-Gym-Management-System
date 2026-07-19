@@ -218,8 +218,8 @@ public class InventoryManagementModel : PageModel
 
         var csv = normalizedType switch
         {
-            "low-stock" => BuildInventoryCsv("Low Stock Report", items.Where(item => item.Status == "Low Stock")),
-            "out-of-stock" => BuildInventoryCsv("Out of Stock Report", items.Where(item => item.Status == "Out of Stock")),
+            "low-stock" => BuildInventoryCsv("Low Stock Report", items.Where(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel))),
+            "out-of-stock" => BuildInventoryCsv("Out of Stock Report", items.Where(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel))),
             "movements" => BuildTransactionCsv(),
             "summary" => BuildSummaryCsv(items),
             _ => BuildInventoryCsv("Current Inventory Report", items)
@@ -234,8 +234,8 @@ public class InventoryManagementModel : PageModel
         var allItems = GetInventorySnapshot();
         InventoryOptions = allItems;
         TotalInventoryItems = allItems.Count;
-        LowStockCount = allItems.Count(item => item.Status == "Low Stock");
-        OutOfStockCount = allItems.Count(item => item.Status == "Out of Stock");
+        LowStockCount = allItems.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel));
+        OutOfStockCount = allItems.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel));
 
         var filtered = ApplyListingFilters(allItems);
         TotalMatchingItems = filtered.Count;
@@ -262,7 +262,7 @@ public class InventoryManagementModel : PageModel
         }
 
         if (!string.IsNullOrWhiteSpace(StatusFilter) && !StatusFilter.Equals("All", StringComparison.OrdinalIgnoreCase))
-            filtered = filtered.Where(item => item.Status.Equals(StatusFilter, StringComparison.OrdinalIgnoreCase));
+            filtered = filtered.Where(item => InventoryStockStatus.Matches(item.Quantity, item.MinimumStockLevel, StatusFilter));
 
         return SortField.ToLowerInvariant() switch
         {
@@ -279,8 +279,8 @@ public class InventoryManagementModel : PageModel
         return new
         {
             totalInventoryItems = items.Count,
-            lowStockCount = items.Count(item => item.Status == "Low Stock"),
-            outOfStockCount = items.Count(item => item.Status == "Out of Stock"),
+            lowStockCount = items.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel)),
+            outOfStockCount = items.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel)),
             trackedQuantity = items.Sum(item => item.Quantity),
             totalMatchingItems = matchingItems
         };
@@ -403,8 +403,8 @@ public class InventoryManagementModel : PageModel
         builder.AppendLine("Inventory Summary");
         builder.AppendLine("Metric,Value");
         builder.AppendLine($"Total Items,{items.Count}");
-        builder.AppendLine($"Low Stock Items,{items.Count(item => item.Status == "Low Stock")}");
-        builder.AppendLine($"Out of Stock Items,{items.Count(item => item.Status == "Out of Stock")}");
+        builder.AppendLine($"Low Stock Items,{items.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel))}");
+        builder.AppendLine($"Out of Stock Items,{items.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel))}");
         builder.AppendLine("Stock Level,Configured per inventory item");
         builder.AppendLine($"Transactions,{_inventoryService.GetTransactions().Count}");
         return builder.ToString();

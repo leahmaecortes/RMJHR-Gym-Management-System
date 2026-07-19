@@ -26,7 +26,7 @@
         <div>
             <a asp-page="/Equipment" class="text-white-50 text-decoration-none small"><i class="bi bi-arrow-left me-1"></i>Back to Equipment</a>
             <h1 class="h3 fw-bold mt-2 mb-1">@equipment.EquipmentName</h1>
-            <div class="text-white-50">Equipment ID: @equipment.EquipmentId</div>
+            <div class="text-white-50">Equipment ID: @equipment.EquipmentId &middot; @equipment.Category.CategoryName</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
@@ -40,7 +40,7 @@
     <div class="details-card p-3 p-md-4 mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <div><h2 class="h5 fw-bold mb-1">Current Status</h2><span id="equipmentStatus" class="status-pill @statusClass">@statusText</span></div>
-            <span class="badge rounded-pill text-bg-light">Equipment ID: @equipment.EquipmentId</span>
+            <div class="text-end"><span class="badge rounded-pill text-bg-light">Equipment ID: @equipment.EquipmentId</span><div class="small text-muted mt-2">Category: @equipment.Category.CategoryName</div></div>
         </div>
         <div class="row g-3">
             <div class="col-sm-6 col-lg-3"><div class="quantity-tile"><div class="text-muted small">Total Quantity</div><div id="totalQuantity" class="value">@equipment.TotalQuantity</div><div class="small text-muted">All tracked units</div></div></div>
