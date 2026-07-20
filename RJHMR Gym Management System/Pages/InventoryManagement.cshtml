@@ -88,7 +88,7 @@
                                 <td class="ps-4 text-secondary">@item.Id</td><td class="fw-semibold text-dark">@item.ItemName</td><td class="fw-semibold">@item.Quantity</td><td>@item.MinimumStockLevel</td>
                                 <td>@if (item.Status == InventoryStockStatus.InStock) { <span class="badge-status status-in-stock">@item.Status</span> } else if (item.Status == InventoryStockStatus.LowStock) { <span class="badge-status status-low-stock">@item.Status</span> } else { <span class="badge-status status-out-stock">@item.Status</span> }</td>
                                 <td>@if (item.Equipment?.Status == "Under Repair") { <span class="badge-status condition-repair">Under Repair</span> } else if (item.Equipment?.Status == "Damaged") { <span class="badge-status condition-damaged">Damaged</span> } else { <span class="badge-status condition-good">Good Condition</span> }</td>
-                                <td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" data-inventory-archive="true" data-inventory-id="@item.Id" class="d-inline"><button type="submit" class="action-btn action-delete" title="Archive inventory"><i class="bi bi-archive"></i></button></form> }</td>
+                                <td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" data-inventory-delete="true" data-inventory-id="@item.Id" class="d-inline"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form> }</td>
                             </tr>
                         }
                     }
@@ -120,6 +120,24 @@
 <div class="modal fade" id="stockOutModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock Out</h5><small class="text-muted">Decrease inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockOut" id="stockOutForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockOut.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockOut.ItemId" id="stockOutItemId" class="form-select" onchange="updateStockOutPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@item.ItemName (@(item.Equipment?.AvailableQuantity ?? item.Quantity) available)</option> }</select><span asp-validation-for="StockOut.ItemId" class="text-danger small"></span><div class="form-text">Available quantity: <span id="stockOutAvailableQuantity">-</span></div></div><div class="col-12"><label asp-for="StockOut.QuantityRemoved" class="form-label fw-semibold">Quantity to Remove *</label><input asp-for="StockOut.QuantityRemoved" id="stockOutQuantityRemoved" type="number" min="1" step="1" class="form-control" oninput="updateStockOutPreview()" /><span asp-validation-for="StockOut.QuantityRemoved" class="text-danger small"></span><div id="stockOutPreviewMessage" class="text-danger small"></div></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Stock Out</button></div></form></div></div></div>
 
 <div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Adjust Stock</h5><small class="text-muted">Increase, decrease, or set the exact quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AdjustStock" id="adjustStockForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="Adjustment.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="Adjustment.ItemId" id="adjustItemId" class="form-select" onchange="updateAdjustmentPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-quantity="@item.Quantity">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="Adjustment.ItemId" class="text-danger small"></span><div class="form-text">Current quantity: <span id="adjustCurrentQuantity">-</span></div></div><div class="col-md-6"><label asp-for="Adjustment.AdjustmentType" class="form-label fw-semibold">Adjustment Type *</label><select asp-for="Adjustment.AdjustmentType" id="adjustmentType" class="form-select" onchange="updateAdjustmentPreview()"><option value="Increase">Increase</option><option value="Decrease">Decrease</option><option value="SetExactQuantity">Set Exact Quantity</option></select><span asp-validation-for="Adjustment.AdjustmentType" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.AdjustmentQuantity" class="form-label fw-semibold">Adjustment Quantity *</label><input asp-for="Adjustment.AdjustmentQuantity" id="adjustmentQuantity" type="number" min="0" step="1" class="form-control" oninput="updateAdjustmentPreview()" /><span asp-validation-for="Adjustment.AdjustmentQuantity" class="text-danger small"></span></div><div class="col-12"><div class="form-text">Calculated new quantity: <span id="adjustCalculatedQuantity">-</span></div><div id="adjustmentPreviewMessage" class="text-danger small"></div></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Adjustment</button></div></form></div></div></div>
+<div class="modal fade" id="deleteInventoryModal" data-bs-backdrop="static" tabindex="-1" aria-labelledby="deleteInventoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0 pt-3 px-4">
+                <h5 class="modal-title fw-bold mb-1" id="deleteInventoryModalLabel">Delete Inventory</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                Are you sure you want to delete this inventory record? This action cannot be undone.
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger px-4" id="confirmInventoryDeleteButton">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
@@ -150,9 +168,12 @@
                 }
             });
 
-            document.querySelectorAll('form[data-inventory-archive="true"]').forEach(function (form) {
-                form.addEventListener('submit', submitInventoryArchive);
+            document.querySelectorAll('form[data-inventory-delete="true"]').forEach(function (form) {
+                form.addEventListener('submit', submitInventoryDelete);
             });
+
+            var confirmDeleteButton = document.getElementById('confirmInventoryDeleteButton');
+            if (confirmDeleteButton) confirmDeleteButton.addEventListener('click', confirmInventoryDelete);
 
             updateOperationPreviews();
             updateStockActionAvailability();
@@ -202,23 +223,21 @@
             }
         }
 
-        async function submitInventoryArchive(event) {
-            if (!window.confirm('Archive this inventory item?')) {
-                event.preventDefault();
-                return;
-            }
+        var pendingInventoryDeleteForm = null;
 
+        function submitInventoryDelete(event) {
             event.preventDefault();
-            var form = event.currentTarget;
-            if (form.dataset.submitting === 'true') return;
+            pendingInventoryDeleteForm = event.currentTarget;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteInventoryModal')).show();
+        }
+
+        async function confirmInventoryDelete() {
+            var form = pendingInventoryDeleteForm;
+            if (!form || form.dataset.submitting === 'true') return;
             form.dataset.submitting = 'true';
 
-            var submitButton = form.querySelector('button[type="submit"]');
-            if (submitButton) {
-                submitButton.dataset.defaultText = submitButton.innerText;
-                submitButton.disabled = true;
-                submitButton.innerText = 'Saving...';
-            }
+            var confirmButton = document.getElementById('confirmInventoryDeleteButton');
+            if (confirmButton) confirmButton.disabled = true;
 
             try {
                 var response = await fetch(form.action, {
@@ -229,7 +248,8 @@
                 var result = await readJsonResponse(response);
 
                 if (!response.ok || !result.success) {
-                    showInventoryToast(result.message || 'The inventory item could not be archived.');
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteInventoryModal')).hide();
+                    showInventoryToast(result.message || 'The inventory record could not be deleted. Please try again.');
                     return;
                 }
 
@@ -237,15 +257,15 @@
                 removeInventoryOperationOptions(result.itemId || form.dataset.inventoryId);
                 updateInventoryStatistics(result.statistics);
                 renderRecentActivity(result.activity);
-                showInventoryToast(result.message || 'Inventory item archived.');
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteInventoryModal')).hide();
+                showInventoryToast(result.message || 'Inventory record deleted successfully.');
             } catch (error) {
-                showInventoryToast('The inventory item could not be archived. Please try again.');
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteInventoryModal')).hide();
+                showInventoryToast('The inventory record could not be deleted. Please try again.');
             } finally {
                 delete form.dataset.submitting;
-                if (submitButton) {
-                    submitButton.disabled = false;
-                    submitButton.innerText = submitButton.dataset.defaultText || submitButton.innerText;
-                }
+                if (confirmButton) confirmButton.disabled = false;
+                pendingInventoryDeleteForm = null;
             }
         }
 
@@ -507,8 +527,8 @@
                 '<td>' + item.stockLevel + '</td>' +
                 '<td><span class="badge-status ' + statusClass + '">' + escapeHtml(item.status) + '</span></td>' +
                 '<td>' + condition + '</td>' +
-                '<td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + jsId + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + jsId + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" data-inventory-archive="true" data-inventory-id="' + id + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Archive inventory"><i class="bi bi-archive"></i></button></form></td>';
-            row.querySelector('form[data-inventory-archive="true"]').addEventListener('submit', submitInventoryArchive);
+                '<td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + jsId + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + jsId + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" data-inventory-delete="true" data-inventory-id="' + id + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form></td>';
+            row.querySelector('form[data-inventory-delete="true"]').addEventListener('submit', submitInventoryDelete);
             return row;
         }
 

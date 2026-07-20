@@ -116,7 +116,7 @@ public class InventoryManagementModel : PageModel
     public IActionResult OnPostDeleteItem(string id)
     {
         if (!CanManageAccess()) return Forbid();
-        var result = _inventoryService.Archive(id, User.Identity?.Name);
+        var result = _inventoryService.Delete(id);
         if (IsAjaxRequest())
         {
             if (!result.Success)

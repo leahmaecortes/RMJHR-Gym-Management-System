@@ -121,11 +121,6 @@
                 </div>
                 <div class="modal-body px-4">
                     <div class="mb-3">
-                        <label asp-for="NewEquipment.EquipmentName" class="form-label fw-semibold">Equipment Name *</label>
-                        <input asp-for="NewEquipment.EquipmentName" class="form-control" placeholder="Enter equipment name" />
-                        <span asp-validation-for="NewEquipment.EquipmentName" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
                         <label asp-for="NewEquipment.CategoryId" class="form-label fw-semibold">Category *</label>
                         <select asp-for="NewEquipment.CategoryId" class="form-select">
                             <option value="0">Select equipment category</option>
@@ -135,6 +130,11 @@
                             }
                         </select>
                         <span asp-validation-for="NewEquipment.CategoryId" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewEquipment.EquipmentName" class="form-label fw-semibold">Equipment Name *</label>
+                        <input asp-for="NewEquipment.EquipmentName" class="form-control" placeholder="Enter equipment name" />
+                        <span asp-validation-for="NewEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
                     <div class="text-danger small form-error" role="alert"></div>
                 </div>

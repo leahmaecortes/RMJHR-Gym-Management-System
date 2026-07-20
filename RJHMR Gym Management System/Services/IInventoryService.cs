@@ -13,7 +13,7 @@ public interface IInventoryService
     bool HasActiveRecordForEquipment(string equipmentId);
     InventoryOperationResult Add(InventoryItemForm form, string? userName);
     InventoryOperationResult Update(InventoryEditForm form, string? userName);
-    InventoryOperationResult Archive(string id, string? userName);
+    InventoryOperationResult Delete(string id);
     InventoryOperationResult StockIn(InventoryStockInForm form, string? userName);
     InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName);
     InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName);

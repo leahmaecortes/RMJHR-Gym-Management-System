@@ -142,24 +142,22 @@ public sealed class InventoryService : IInventoryService
         }
     }
 
-    public InventoryOperationResult Archive(string id, string? userName)
+    public InventoryOperationResult Delete(string id)
     {
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
             var item = FindForUpdate(id);
             if (item is null) return Failure("The selected inventory item was not found.");
-            if (item.Equipment!.UnderRepairQuantity > 0 || item.Equipment.DamagedQuantity > 0)
-                return Failure("Inventory cannot be archived while equipment is under repair or damaged.");
 
-            var previousQuantity = item.Quantity;
-            item.Equipment.SetTotalQuantityFromInventory(0);
-            item.IsDeleted = true;
-            item.DeletedAt = DateTime.UtcNow;
-            item.UpdatedAt = DateTime.UtcNow;
-            AddTransaction(item, "Inventory Archived", previousQuantity, 0, "Inventory record archived", userName);
+            item.Equipment!.SetTotalQuantityFromInventory(0);
+            var transactions = _db.InventoryTransactions
+                .Where(entry => entry.InventoryItemId == item.Id)
+                .ToList();
+            _db.InventoryTransactions.RemoveRange(transactions);
+            _db.InventoryItems.Remove(item);
             SaveAndCommit(transaction);
-            return Success("Inventory item archived successfully.");
+            return Success("Inventory record deleted successfully.");
         }
         catch (InvalidOperationException ex)
         {
@@ -174,7 +172,7 @@ public sealed class InventoryService : IInventoryService
         catch (DbUpdateException)
         {
             transaction.Rollback();
-            return Failure("The inventory item could not be archived. Please try again.");
+            return Failure("The inventory record could not be deleted. Please try again.");
         }
     }
 
