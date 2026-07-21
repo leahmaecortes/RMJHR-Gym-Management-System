@@ -42,6 +42,91 @@ public sealed class EquipmentService : IEquipmentService
         .OrderBy(category => category.CategoryName)
         .ToList();
 
+    public IReadOnlyList<EquipmentCategorySummary> GetCategories() => _db.EquipmentCategories
+        .AsNoTracking()
+        .Where(category => category.IsActive && !category.IsDeleted)
+        .OrderBy(category => category.CategoryName)
+        .Select(category => new EquipmentCategorySummary(
+            category.CategoryId,
+            category.CategoryName,
+            category.Equipment.Count))
+        .ToList();
+
+    public EquipmentCategoryOperationResult AddCategory(string name)
+    {
+        var normalizedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedName)) return CategoryFailure("Category name is required.");
+
+        try
+        {
+            if (_db.EquipmentCategories.Any(category => category.CategoryName == normalizedName))
+                return CategoryFailure("A category with this name already exists.");
+
+            var category = new EquipmentCategory
+            {
+                CategoryName = normalizedName,
+                IsActive = true
+            };
+
+            _db.EquipmentCategories.Add(category);
+            _db.SaveChanges();
+            return CategorySuccess("Category added successfully.", CloneCategory(category));
+        }
+        catch (DbUpdateException)
+        {
+            return CategoryFailure("The category could not be added. Please try again.");
+        }
+    }
+
+    public EquipmentCategoryOperationResult UpdateCategory(int id, string name)
+    {
+        var normalizedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedName)) return CategoryFailure("Category name is required.");
+
+        try
+        {
+            var category = _db.EquipmentCategories.SingleOrDefault(item => item.CategoryId == id && item.IsActive && !item.IsDeleted);
+            if (category is null) return CategoryFailure("The selected category was not found.");
+            if (_db.EquipmentCategories.Any(item => item.CategoryId != id && item.CategoryName == normalizedName))
+                return CategoryFailure("A category with this name already exists.");
+
+            category.CategoryName = normalizedName;
+            _db.SaveChanges();
+            return CategorySuccess("Category updated successfully.", CloneCategory(category));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CategoryFailure("This category was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            return CategoryFailure("The category could not be updated. Please try again.");
+        }
+    }
+
+    public EquipmentCategoryOperationResult DeleteCategory(int id)
+    {
+        try
+        {
+            var category = _db.EquipmentCategories.SingleOrDefault(item => item.CategoryId == id && item.IsActive && !item.IsDeleted);
+            if (category is null) return CategoryFailure("The selected category was not found.");
+            if (_db.Equipment.Any(item => item.CategoryId == id))
+                return CategoryFailure("This category is currently assigned to equipment and cannot be deleted.");
+
+            _db.EquipmentCategories.Remove(category);
+            _db.SaveChanges();
+            return CategorySuccess("Category deleted successfully.", CloneCategory(category));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CategoryFailure("This category was changed by another user. Reload the page and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            return CategoryFailure("The category could not be deleted. Please try again.");
+        }
+    }
+
     public Equipment? GetById(string id, bool includeHistory = false)
     {
         var normalizedId = id?.Trim() ?? string.Empty;
@@ -385,6 +470,17 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
 
     private static EquipmentOperationResult Success(string message, Equipment? equipment = null) => new(true, message, equipment);
     private static EquipmentOperationResult Failure(string message) => new(false, message);
+    private static EquipmentCategoryOperationResult CategorySuccess(string message, EquipmentCategory category) => new(true, message, category);
+    private static EquipmentCategoryOperationResult CategoryFailure(string message) => new(false, message);
+
+    private static EquipmentCategory CloneCategory(EquipmentCategory category) =>
+        new()
+        {
+            CategoryId = category.CategoryId,
+            CategoryName = category.CategoryName,
+            IsActive = category.IsActive,
+            IsDeleted = category.IsDeleted
+        };
 
     private static Equipment CloneEquipment(Equipment item, IReadOnlyList<EquipmentRepairHistory>? history = null) =>
         new()

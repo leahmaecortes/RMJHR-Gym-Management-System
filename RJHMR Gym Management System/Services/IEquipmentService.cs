@@ -11,11 +11,17 @@ public sealed record EquipmentDashboard(
     int DamagedQuantity);
 
 public sealed record EquipmentOperationResult(bool Success, string Message, Equipment? Equipment = null);
+public sealed record EquipmentCategoryOperationResult(bool Success, string Message, EquipmentCategory? Category = null);
+public sealed record EquipmentCategorySummary(int CategoryId, string CategoryName, int EquipmentCount);
 
 public interface IEquipmentService
 {
     EquipmentDashboard GetDashboard(string? searchTerm = null);
     IReadOnlyList<EquipmentCategory> GetActiveCategories();
+    IReadOnlyList<EquipmentCategorySummary> GetCategories();
+    EquipmentCategoryOperationResult AddCategory(string name);
+    EquipmentCategoryOperationResult UpdateCategory(int id, string name);
+    EquipmentCategoryOperationResult DeleteCategory(int id);
     Equipment? GetById(string id, bool includeHistory = false);
     IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId);
     bool NameExists(string name, string? excludingId = null);

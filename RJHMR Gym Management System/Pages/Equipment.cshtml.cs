@@ -25,6 +25,7 @@ public class EquipmentModel : PageModel
 
     public IReadOnlyList<Equipment> EquipmentList { get; private set; } = Array.Empty<Equipment>();
     public IReadOnlyList<EquipmentCategory> Categories { get; private set; } = Array.Empty<EquipmentCategory>();
+    public IReadOnlyList<EquipmentCategorySummary> CategoryList { get; private set; } = Array.Empty<EquipmentCategorySummary>();
     public int TotalEquipment { get; private set; }
     public int TotalQuantity { get; private set; }
     public int AvailableQuantity { get; private set; }
@@ -48,6 +49,30 @@ public class EquipmentModel : PageModel
 
         var result = _equipmentService.Add(name, categoryId);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
+    }
+
+    public IActionResult OnPostAddCategory(string categoryName)
+    {
+        var result = _equipmentService.AddCategory(categoryName);
+        return result.Success
+            ? CategoryResponse(true, result.Message, result.Category)
+            : Failure(new Dictionary<string, string[]> { ["CategoryName"] = [result.Message] });
+    }
+
+    public IActionResult OnPostUpdateCategory(int categoryId, string categoryName)
+    {
+        var result = _equipmentService.UpdateCategory(categoryId, categoryName);
+        return result.Success
+            ? CategoryResponse(true, result.Message, result.Category)
+            : Failure(new Dictionary<string, string[]> { ["CategoryName"] = [result.Message] });
+    }
+
+    public IActionResult OnPostDeleteCategory(int categoryId)
+    {
+        var result = _equipmentService.DeleteCategory(categoryId);
+        return result.Success
+            ? CategoryResponse(true, result.Message, result.Category)
+            : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
     public JsonResult OnGetEquipmentData() => DataResponse();
@@ -99,6 +124,7 @@ public class EquipmentModel : PageModel
     {
         var dashboard = _equipmentService.GetDashboard(SearchTerm);
         Categories = _equipmentService.GetActiveCategories();
+        CategoryList = _equipmentService.GetCategories();
         EquipmentList = dashboard.Items;
         TotalEquipment = dashboard.TotalEquipment;
         TotalQuantity = dashboard.TotalQuantity;
@@ -129,6 +155,14 @@ public class EquipmentModel : PageModel
 
     private JsonResult Failure(Dictionary<string, string[]> errors) => new(new { success = false, errors });
 
+    private JsonResult CategoryResponse(bool success, string message, EquipmentCategory? category) => new(new
+    {
+        success,
+        message,
+        category = ToCategory(category),
+        categories = _equipmentService.GetCategories().Select(ToCategory)
+    });
+
     private Dictionary<string, string[]> GetValidationErrors() => ModelState
         .Where(item => item.Value?.Errors.Count > 0)
         .ToDictionary(item => item.Key, item => item.Value!.Errors
@@ -154,5 +188,19 @@ public class EquipmentModel : PageModel
         availableQuantity = item.AvailableQuantity,
         underRepairQuantity = item.UnderRepairQuantity,
         damagedQuantity = item.DamagedQuantity
+    };
+
+    private static object? ToCategory(EquipmentCategory? category) => category is null ? null : new
+    {
+        categoryId = category.CategoryId,
+        categoryName = category.CategoryName,
+        equipmentCount = 0
+    };
+
+    private static object ToCategory(EquipmentCategorySummary category) => new
+    {
+        categoryId = category.CategoryId,
+        categoryName = category.CategoryName,
+        equipmentCount = category.EquipmentCount
     };
 }
