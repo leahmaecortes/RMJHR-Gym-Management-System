@@ -70,8 +70,8 @@ public class ApplicationDbContext : DbContext
         inventory.Property(item => item.Notes).HasMaxLength(500).IsRequired();
         inventory.Property(item => item.RowVersion).IsRowVersion();
         inventory.HasOne(item => item.Equipment)
-            .WithMany()
-            .HasForeignKey(item => item.EquipmentId)
+            .WithOne(item => item.InventoryItem)
+            .HasForeignKey<InventoryItem>(item => item.EquipmentId)
             .OnDelete(DeleteBehavior.Restrict);
         inventory.HasIndex(item => item.EquipmentId)
             .IsUnique()

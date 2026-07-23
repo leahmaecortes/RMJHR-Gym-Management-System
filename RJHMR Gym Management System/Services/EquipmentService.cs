@@ -202,6 +202,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             equipment.InitializeInventory(0);
 
             _db.Equipment.Add(equipment);
+            EnsureInventoryRecord(equipment);
             _db.SaveChanges();
             transaction.Commit();
             return Success("Equipment added successfully.", CloneEquipment(equipment));
@@ -440,6 +441,53 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         transaction.Commit();
     }
 
+    private void EnsureInventoryRecord(Equipment equipment)
+    {
+        var existingInventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId);
+        if (existingInventory is not null)
+        {
+            if (existingInventory.IsDeleted)
+            {
+                existingInventory.IsDeleted = false;
+                existingInventory.DeletedAt = null;
+                existingInventory.Quantity = 0;
+                existingInventory.MinimumStockLevel = 0;
+            }
+
+            existingInventory.Equipment = equipment;
+            existingInventory.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
+
+        var inventoryItem = new InventoryItem
+        {
+            Id = GenerateNextInventoryId(equipment.EquipmentId),
+            EquipmentId = equipment.EquipmentId,
+            Equipment = equipment,
+            Quantity = 0,
+            MinimumStockLevel = 0,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _db.InventoryItems.Add(inventoryItem);
+        _db.InventoryTransactions.Add(new InventoryTransaction
+        {
+            InventoryItemId = inventoryItem.Id,
+            InventoryItem = inventoryItem,
+            ItemName = equipment.EquipmentName,
+            Type = "Initial Stock",
+            Quantity = 0,
+            TransactionDate = DateTime.UtcNow,
+            UserName = "System",
+            ReferenceNumber = string.Empty,
+            Purpose = string.Empty,
+            IssuedTo = string.Empty,
+            Remarks = $"Automatic inventory entry for {equipment.EquipmentName}",
+            BalanceAfter = 0
+        });
+    }
+
     private string GenerateNextId()
     {
         var nextNumber = _db.Equipment
@@ -467,6 +515,38 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
     }
 
     private static string BuildEquipmentId(int number) => $"EQP-{number:D3}";
+
+    private string GenerateNextInventoryId(string equipmentId)
+    {
+        var equipmentNumber = EquipmentNumber(equipmentId);
+        if (equipmentNumber > 0)
+        {
+            var matchingCandidate = BuildInventoryId(equipmentNumber);
+            if (!_db.InventoryItems.Any(item => item.Id == matchingCandidate))
+                return matchingCandidate;
+        }
+
+        var nextNumber = _db.InventoryItems
+            .AsNoTracking()
+            .Select(item => item.Id)
+            .AsEnumerable()
+            .Select(InventoryNumber)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        var candidate = BuildInventoryId(nextNumber);
+        while (_db.InventoryItems.Any(item => item.Id == candidate))
+        {
+            candidate = BuildInventoryId(++nextNumber);
+        }
+
+        return candidate;
+    }
+
+    private static int InventoryNumber(string id) =>
+        id.StartsWith("INV-", StringComparison.OrdinalIgnoreCase) && int.TryParse(id[4..], out var number) ? number : 0;
+
+    private static string BuildInventoryId(int number) => $"INV-{number:D3}";
 
     private static EquipmentOperationResult Success(string message, Equipment? equipment = null) => new(true, message, equipment);
     private static EquipmentOperationResult Failure(string message) => new(false, message);

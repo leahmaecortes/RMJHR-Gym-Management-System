@@ -9,14 +9,9 @@ namespace RJHMR_Gym_Management_System.Pages;
 
 public class InventoryManagementModel : PageModel
 {
-    private readonly IEquipmentService _equipmentService;
     private readonly IInventoryService _inventoryService;
 
-    public InventoryManagementModel(IEquipmentService equipmentService, IInventoryService inventoryService)
-    {
-        _equipmentService = equipmentService;
-        _inventoryService = inventoryService;
-    }
+    public InventoryManagementModel(IInventoryService inventoryService) => _inventoryService = inventoryService;
 
     [BindProperty(SupportsGet = true)]
     public string SearchTerm { get; set; } = string.Empty;
@@ -36,9 +31,6 @@ public class InventoryManagementModel : PageModel
     public int PageSize { get; } = 6;
 
     [BindProperty]
-    public InventoryItemForm NewItem { get; set; } = new();
-
-    [BindProperty]
     public InventoryEditForm SelectedItem { get; set; } = new();
 
     [BindProperty]
@@ -53,7 +45,6 @@ public class InventoryManagementModel : PageModel
     public List<InventoryItemModel> InventoryList { get; private set; } = new();
     public List<InventoryItemModel> InventoryOptions { get; private set; } = new();
     public List<InventoryTransaction> RecentActivity { get; private set; } = new();
-    public List<Equipment> EquipmentOptions { get; private set; } = new();
 
     public int TotalInventoryItems { get; private set; }
     public int LowStockCount { get; private set; }
@@ -65,32 +56,6 @@ public class InventoryManagementModel : PageModel
     public bool CanViewReports => CanViewReportAccess();
 
     public void OnGet() => ResolvePageState();
-
-    public JsonResult OnGetEquipmentOptions() => new(_inventoryService.GetEquipmentOptions().Select(equipment => new
-    {
-        id = equipment.EquipmentId,
-        name = equipment.EquipmentName
-    }));
-
-    public IActionResult OnPostAddItem()
-    {
-        if (!CanManageAccess()) return Forbid();
-        RemoveUnrelatedModelStateErrors("NewItem");
-        var isAjax = IsAjaxRequest();
-        if (!ModelState.IsValid) return InvalidSubmission("addItem", isAjax);
-
-        var result = _inventoryService.Add(NewItem, User.Identity?.Name);
-        if (!result.Success)
-        {
-            ModelState.AddModelError(string.Empty, result.Message);
-            return InvalidSubmission("addItem", isAjax);
-        }
-
-        if (isAjax) return OperationResponse(result);
-
-        TempData["ToastMessage"] = result.Message;
-        return RedirectToPage();
-    }
 
     public IActionResult OnPostUpdateItem()
     {
@@ -230,7 +195,6 @@ public class InventoryManagementModel : PageModel
 
     private void ResolvePageState()
     {
-        EquipmentOptions = _inventoryService.GetEquipmentOptions().ToList();
         var allItems = GetInventorySnapshot();
         InventoryOptions = allItems;
         TotalInventoryItems = allItems.Count;

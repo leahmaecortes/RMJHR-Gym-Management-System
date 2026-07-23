@@ -42,7 +42,6 @@
                 <div class="d-flex flex-wrap gap-2">
                     @if (Model.CanManageInventory)
                     {
-                        <button type="button" class="btn btn-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#addItemModal"><i class="bi bi-plus-lg me-2"></i>Add Inventory</button>
                         <button type="button" id="stockInAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockInModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-box-arrow-in-down me-2"></i>Stock In</button>
                         <button type="button" id="stockOutAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockOutModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-box-arrow-up me-2"></i>Stock Out</button>
                         <button type="button" id="adjustStockAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#adjustStockModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-sliders2 me-2"></i>Adjust Stock</button>
@@ -111,8 +110,6 @@
 
 </div>
 
-<div class="modal fade" id="addItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Add Inventory</h5><small class="text-muted">Create a stock record for existing equipment</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AddItem" id="addInventoryForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div id="noEquipmentAvailableMessage" class="alert alert-warning mb-3 @((Model.EquipmentOptions.Any() ? "d-none" : ""))">No equipment available. Please add equipment first.</div><div class="row g-3"><div class="col-12"><label asp-for="NewItem.EquipmentId" class="form-label fw-semibold">Equipment *</label><select asp-for="NewItem.EquipmentId" class="form-select" data-requires-equipment="true" disabled="@(!Model.EquipmentOptions.Any())"><option value="">@(Model.EquipmentOptions.Any() ? "Select equipment" : "No equipment available")</option>@foreach (var equipment in Model.EquipmentOptions) { <option value="@equipment.EquipmentId">@equipment.EquipmentName</option> }</select><span asp-validation-for="NewItem.EquipmentId" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="NewItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="NewItem.Quantity" type="number" min="0" step="1" class="form-control" data-requires-equipment="true" disabled="@(!Model.EquipmentOptions.Any())" /><span asp-validation-for="NewItem.Quantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="NewItem.MinimumStockLevel" class="form-label fw-semibold">Stock Level *</label><input asp-for="NewItem.MinimumStockLevel" type="number" min="0" step="1" class="form-control" data-requires-equipment="true" disabled="@(!Model.EquipmentOptions.Any())" /><span asp-validation-for="NewItem.MinimumStockLevel" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4" data-requires-equipment="true" disabled="@(!Model.EquipmentOptions.Any())">Add Inventory</button></div></form></div></div></div>
-
 <div class="modal fade" id="editItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Edit Inventory</h5><small class="text-muted">Update stock tracking details</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="UpdateItem" id="editInventoryForm" data-inventory-operation="true"><input type="hidden" asp-for="SelectedItem.Id" id="editItemId" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label class="form-label fw-semibold">Equipment</label><input id="editEquipmentName" class="form-control" readonly /></div><div class="col-md-6"><label asp-for="SelectedItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="SelectedItem.Quantity" id="editQuantity" type="number" min="0" step="1" class="form-control" /><span asp-validation-for="SelectedItem.Quantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="SelectedItem.MinimumStockLevel" class="form-label fw-semibold">Stock Level *</label><input asp-for="SelectedItem.MinimumStockLevel" id="editStockLevel" type="number" min="0" step="1" class="form-control" /><span asp-validation-for="SelectedItem.MinimumStockLevel" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Changes</button></div></form></div></div></div>
 
 <div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In</h5><small class="text-muted">Increase inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockIn" id="stockInForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockIn.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockIn.ItemId" id="stockInItemId" class="form-select" onchange="updateStockInPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="StockIn.ItemId" class="text-danger small"></span><div class="form-text">Current quantity: <span id="stockInCurrentQuantity">-</span></div></div><div class="col-12"><label asp-for="StockIn.QuantityAdded" class="form-label fw-semibold">Quantity to Add *</label><input asp-for="StockIn.QuantityAdded" id="stockInQuantityAdded" type="number" min="1" step="1" class="form-control" oninput="updateStockInPreview()" /><span asp-validation-for="StockIn.QuantityAdded" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.ReferenceNumber" class="form-label fw-semibold">Reference Number</label><input asp-for="StockIn.ReferenceNumber" class="form-control" /><span asp-validation-for="StockIn.ReferenceNumber" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Stock In</button></div></form></div></div></div>
@@ -150,9 +147,6 @@
                 var modal = document.getElementById(openModal + 'Modal');
                 if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
             }
-
-            var addItemModal = document.getElementById('addItemModal');
-            if (addItemModal) addItemModal.addEventListener('show.bs.modal', loadEquipmentOptions);
 
             document.querySelectorAll('form[data-inventory-operation="true"]').forEach(function (form) {
                 form.addEventListener('submit', submitInventoryOperation);
@@ -280,9 +274,8 @@
         }
 
         function applyInventoryOperationResult(form, result) {
-            var isAdd = form.id === 'addInventoryForm';
             if (result.item) {
-                updateInventoryRow(result.item, isAdd);
+                updateInventoryRow(result.item, false);
                 updateInventoryOperationOptions(result.item);
             }
             updateInventoryStatistics(result.statistics);
@@ -331,42 +324,6 @@
                 summary.classList.remove('validation-summary-valid');
                 summary.classList.add('validation-summary-errors');
             }
-        }
-
-        function loadEquipmentOptions() {
-            var equipmentSelect = document.querySelector('#addItemModal select[name="NewItem.EquipmentId"]');
-            if (!equipmentSelect) return;
-
-            var selectedEquipmentId = equipmentSelect.value;
-            fetch('?handler=EquipmentOptions')
-                .then(function (response) { return response.json(); })
-                .then(function (equipmentOptions) {
-                    equipmentSelect.innerHTML = '';
-                    var placeholder = document.createElement('option');
-                    placeholder.value = '';
-                    placeholder.textContent = equipmentOptions.length ? 'Select equipment' : 'No equipment available.';
-                    equipmentSelect.appendChild(placeholder);
-
-                    equipmentOptions.forEach(function (equipment) {
-                        var option = document.createElement('option');
-                        option.value = equipment.id;
-                        option.textContent = equipment.name;
-                        equipmentSelect.appendChild(option);
-                    });
-                    var hasEquipment = equipmentOptions.length > 0;
-                    document.querySelectorAll('#addItemModal [data-requires-equipment="true"]').forEach(function (element) {
-                        element.disabled = !hasEquipment;
-                    });
-                    var message = document.getElementById('noEquipmentAvailableMessage');
-                    if (message) message.classList.toggle('d-none', hasEquipment);
-
-                    if (equipmentOptions.some(function (equipment) { return equipment.id === selectedEquipmentId; })) {
-                        equipmentSelect.value = selectedEquipmentId;
-                    }
-                })
-                .catch(function () {
-                    showInventoryToast('Equipment options could not be loaded. Please refresh and try again.');
-                });
         }
 
         function updateInventoryStatistics(statistics) {
@@ -507,7 +464,7 @@
             row.dataset.equipmentStatus = item.equipmentStatus || '';
             row.dataset.condition = item.condition || (item.equipmentStatus === 'Active' ? 'Good Condition' : item.equipmentStatus || '');
 
-            var tokenInput = document.querySelector('#addInventoryForm input[name="__RequestVerificationToken"]');
+            var tokenInput = document.querySelector('form[data-inventory-operation="true"] input[name="__RequestVerificationToken"]');
             var token = tokenInput ? tokenInput.value : '';
             var id = escapeHtml(item.id);
             var itemName = escapeHtml(item.itemName);

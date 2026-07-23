@@ -55,6 +55,8 @@ namespace RJHMR_Gym_Management_System.Models
                 ? "Damaged"
                 : "Good Condition";
 
+        public InventoryItem? InventoryItem { get; set; }
+
         public ICollection<EquipmentRepairHistory> RepairHistory { get; set; } = new List<EquipmentRepairHistory>();
 
         public void InitializeInventory(int totalQuantity)

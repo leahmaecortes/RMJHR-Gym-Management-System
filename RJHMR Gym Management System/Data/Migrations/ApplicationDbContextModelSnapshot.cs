@@ -347,7 +347,7 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.InventoryItem", b =>
                 {
                     b.HasOne("RJHMR_Gym_Management_System.Models.Equipment", "Equipment")
-                        .WithMany()
+                        .WithOne("InventoryItem")
                         .HasForeignKey("EquipmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -369,6 +369,7 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.Equipment", b =>
                 {
                     b.Navigation("Category");
+                    b.Navigation("InventoryItem");
                     b.Navigation("RepairHistory");
                 });
 
