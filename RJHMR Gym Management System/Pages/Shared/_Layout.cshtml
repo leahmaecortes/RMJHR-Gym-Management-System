@@ -14,14 +14,39 @@
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: #1e293b;
             overflow-x: hidden;
+            overflow-y: hidden;
+            min-height: 100vh;
+            height: 100vh;
+            margin-bottom: 0;
         }
 
         .sidebar {
             background-color: #0f172a;
             color: #94a3b8;
             min-height: 100vh;
+            height: 100vh;
+            position: sticky;
+            top: 0;
             width: 240px;
             flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        .app-shell {
+            min-height: 100vh;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-content {
+            min-width: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-main {
+            min-height: 0;
+            overflow-y: auto;
         }
 
             .sidebar .nav-link {
@@ -155,7 +180,7 @@
 </head>
 <body>
 
-    <div class="container-fluid p-0 d-flex">
+    <div class="container-fluid p-0 d-flex app-shell">
         <div class="sidebar d-flex flex-column justify-content-between p-2">
             <div>
                 <div class="p-3 d-flex align-items-center gap-2 text-white">
@@ -192,7 +217,7 @@
             </div>
         </div>
 
-        <div class="flex-grow-1 d-flex flex-column">
+        <div class="app-content flex-grow-1 d-flex flex-column">
             <div class="top-navbar d-flex align-items-center justify-content-between px-4 py-3">
                 <div class="search-container w-25">
                     <i class="bi bi-search"></i>
@@ -210,7 +235,7 @@
                 </div>
             </div>
 
-            <main role="main" class="flex-grow-1 d-flex">
+            <main role="main" class="app-main flex-grow-1 d-flex">
                 @RenderBody()
             </main>
         </div>

@@ -17,14 +17,17 @@
     .search-input { background: #fff; border: 1px solid #dbe4f0; border-radius: 14px; padding-left: 2.75rem; min-height: 46px; }
     .search-wrap { position: relative; } .search-wrap .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
     .filter-select { min-height: 46px; border-radius: 14px; border: 1px solid #dbe4f0; }
-    .table-shell { overflow: hidden; } .inventory-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem; }
-    .inventory-table tbody td { padding-top: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #f1f5f9; }
-    .badge-status { padding: 0.38rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; }
-    .status-in-stock { background: #dcfce7; color: #166534; } .status-low-stock { background: #fef3c7; color: #92400e; } .status-out-stock { background: #fee2e2; color: #991b1b; }
-    .condition-good { background: #dcfce7; color: #166534; } .condition-repair { background: #fef3c7; color: #92400e; } .condition-damaged { background: #fee2e2; color: #991b1b; }
+    .table-shell { overflow: hidden; }
+    .inventory-table { table-layout: fixed; width: 100%; min-width: 720px; }
+    .inventory-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0 0.75rem 1rem; white-space: nowrap; }
+    .inventory-table tbody td { padding: 1rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .inventory-table .inventory-id { padding-left: 1.25rem; white-space: nowrap; }
+    .inventory-table .inventory-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inventory-table .inventory-number { white-space: nowrap; text-align: left; }
+    .inventory-table .inventory-actions { padding-right: 1.25rem; white-space: nowrap; }
     .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; } .action-delete:hover { color: #dc2626; }
     .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
-    .report-card { border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; height: 100%; }
+    .activity-card { border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; height: 100%; }
     .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
     .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
     .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: #e0f2fe; color: #075985; }
@@ -52,19 +55,17 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Items</div><h3 id="totalInventoryStat" class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3></div><div class="icon stat-blue"><i class="bi bi-archive"></i></div></div></div>
-        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Low Stock</div><h3 id="lowStockStat" class="fw-bold m-0 mt-1">@Model.LowStockCount</h3></div><div class="icon stat-amber"><i class="bi bi-exclamation-triangle"></i></div></div></div>
-        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Out of Stock</div><h3 id="outOfStockStat" class="fw-bold m-0 mt-1">@Model.OutOfStockCount</h3></div><div class="icon stat-red"><i class="bi bi-x-circle"></i></div></div></div>
-        <div class="col-md-3"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Tracked Quantity</div><h3 id="trackedQuantityStat" class="fw-bold m-0 mt-1">@Model.InventoryOptions.Sum(item => item.Quantity)</h3></div><div class="icon stat-emerald"><i class="bi bi-boxes"></i></div></div></div>
+        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Items</div><h3 id="totalInventoryStat" class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3></div><div class="icon stat-blue"><i class="bi bi-archive"></i></div></div></div>
+        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Tracked Quantity</div><h3 id="trackedQuantityStat" class="fw-bold m-0 mt-1">@Model.TrackedQuantity</h3></div><div class="icon stat-emerald"><i class="bi bi-boxes"></i></div></div></div>
+        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Stock Level</div><h3 id="totalStockLevelStat" class="fw-bold m-0 mt-1">@Model.TotalStockLevel</h3></div><div class="icon stat-amber"><i class="bi bi-sliders2"></i></div></div></div>
     </div>
 
     <div class="panel-card p-3 p-md-4 mb-4">
         <form method="get" class="row g-3 align-items-center">
-            <div class="col-xl-4 col-lg-6"><div class="search-wrap"><i class="bi bi-search"></i><input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search inventory..." onchange="this.form.submit();" /></div></div>
-            <div class="col-xl-2 col-lg-6"><select asp-for="StatusFilter" class="form-select filter-select" onchange="this.form.submit();"><option value="All">All Status</option><option value="In Stock">In Stock</option><option value="Low Stock">Low Stock</option><option value="Out of Stock">Out of Stock</option></select></div>
-            <div class="col-xl-2 col-lg-6"><select asp-for="SortField" class="form-select filter-select" onchange="this.form.submit();"><option value="name">Equipment Name</option><option value="quantity">Quantity</option><option value="minimum">Stock Level</option></select></div>
-            <div class="col-xl-1 col-lg-6"><select asp-for="SortDirection" class="form-select filter-select" onchange="this.form.submit();"><option value="asc">Asc</option><option value="desc">Desc</option></select></div>
-            <div class="col-xl-3 col-lg-6 text-end"><div class="small text-muted fw-medium">Items in view</div><div class="fw-bold" id="matchingInventoryCount">@Model.TotalMatchingItems</div></div>
+            <div class="col-xl-5 col-lg-6"><div class="search-wrap"><i class="bi bi-search"></i><input type="text" asp-for="SearchTerm" class="form-control search-input" placeholder="Search inventory..." onchange="this.form.submit();" /></div></div>
+            <div class="col-xl-3 col-lg-6"><select asp-for="SortField" class="form-select filter-select" onchange="this.form.submit();"><option value="name">Equipment Name</option><option value="quantity">Quantity</option><option value="minimum">Stock Level</option></select></div>
+            <div class="col-xl-2 col-lg-6"><select asp-for="SortDirection" class="form-select filter-select" onchange="this.form.submit();"><option value="asc">Asc</option><option value="desc">Desc</option></select></div>
+            <div class="col-xl-2 col-lg-6 text-end"><div class="small text-muted fw-medium">Items in view</div><div class="fw-bold" id="matchingInventoryCount">@Model.TotalMatchingItems</div></div>
         </form>
     </div>
 
@@ -73,21 +74,26 @@
     <div class="panel-card table-shell mb-4">
         <div class="table-responsive">
             <table class="table inventory-table align-middle m-0">
-                <thead><tr><th class="ps-4">Inventory ID</th><th>Equipment Name</th><th>Quantity</th><th>Stock Level</th><th>Stock Status</th><th>Equipment Condition</th><th class="text-end pe-4">Actions</th></tr></thead>
+                <colgroup>
+                    <col style="width: 16%;">
+                    <col style="width: 30%;">
+                    <col style="width: 16%;">
+                    <col style="width: 18%;">
+                    <col style="width: 20%;">
+                </colgroup>
+                <thead><tr><th class="inventory-id">Inventory ID</th><th class="inventory-name">Equipment Name</th><th class="inventory-number">Quantity</th><th class="inventory-number">Stock Level</th><th class="inventory-actions text-end">Actions</th></tr></thead>
                 <tbody id="inventoryTableBody">
                     @if (!Model.InventoryList.Any())
                     {
-                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>@(Model.TotalInventoryItems == 0 ? "No inventory records available." : "No inventory items match your current filters.")</div></td></tr>
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>@(Model.TotalInventoryItems == 0 ? "No inventory records available." : "No inventory items match your current filters.")</div></td></tr>
                     }
                     else
                     {
                         foreach (var item in Model.InventoryList)
                         {
-                            <tr data-inventory-id="@item.Id" data-item-name="@item.ItemName" data-quantity="@item.Quantity" data-stock-level="@item.MinimumStockLevel" data-status="@item.Status" data-equipment-status="@(item.Equipment?.Status ?? "Unknown")" data-condition="@(item.Equipment?.Condition ?? "Good Condition")">
-                                <td class="ps-4 text-secondary">@item.Id</td><td class="fw-semibold text-dark">@item.ItemName</td><td class="fw-semibold">@item.Quantity</td><td>@item.MinimumStockLevel</td>
-                                <td>@if (item.Status == InventoryStockStatus.InStock) { <span class="badge-status status-in-stock">@item.Status</span> } else if (item.Status == InventoryStockStatus.LowStock) { <span class="badge-status status-low-stock">@item.Status</span> } else { <span class="badge-status status-out-stock">@item.Status</span> }</td>
-                                <td>@if (item.Equipment?.Status == "Under Repair") { <span class="badge-status condition-repair">Under Repair</span> } else if (item.Equipment?.Status == "Damaged") { <span class="badge-status condition-damaged">Damaged</span> } else { <span class="badge-status condition-good">Good Condition</span> }</td>
-                                <td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" data-inventory-delete="true" data-inventory-id="@item.Id" class="d-inline"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form> }</td>
+                            <tr data-inventory-id="@item.Id" data-item-name="@item.ItemName" data-quantity="@item.Quantity" data-stock-level="@item.MinimumStockLevel">
+                                <td class="inventory-id text-secondary">@item.Id</td><td class="inventory-name fw-semibold text-dark">@item.ItemName</td><td class="inventory-number fw-semibold">@item.Quantity</td><td class="inventory-number">@item.MinimumStockLevel</td>
+                                <td class="inventory-actions text-end"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" data-inventory-delete="true" data-inventory-id="@item.Id" class="d-inline"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form> }</td>
                             </tr>
                         }
                     }
@@ -98,15 +104,13 @@
 
     @if (Model.TotalPages > 1)
     {
-        <div class="d-flex justify-content-between align-items-center mb-4"><div class="text-muted small">Page @Model.PageIndex of @Model.TotalPages</div><nav><ul class="pagination mb-0">@for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++) { <li class="page-item @(pageNumber == Model.PageIndex ? "active" : "")"><a class="page-link" asp-page="/InventoryManagement" asp-route-SearchTerm="@Model.SearchTerm" asp-route-StatusFilter="@Model.StatusFilter" asp-route-SortField="@Model.SortField" asp-route-SortDirection="@Model.SortDirection" asp-route-PageIndex="@pageNumber">@pageNumber</a></li> }</ul></nav></div>
+        <div class="d-flex justify-content-between align-items-center mb-4"><div class="text-muted small">Page @Model.PageIndex of @Model.TotalPages</div><nav><ul class="pagination mb-0">@for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++) { <li class="page-item @(pageNumber == Model.PageIndex ? "active" : "")"><a class="page-link" asp-page="/InventoryManagement" asp-route-SearchTerm="@Model.SearchTerm" asp-route-SortField="@Model.SortField" asp-route-SortDirection="@Model.SortDirection" asp-route-PageIndex="@pageNumber">@pageNumber</a></li> }</ul></nav></div>
     }
 
-    <div class="row g-4 mb-4"><div class="col-lg-7"><div class="report-card p-4 h-100"><div class="section-heading">Recent Inventory Activity</div><div class="table-responsive"><table class="table table-borderless align-middle m-0"><tbody id="recentInventoryActivityBody">@foreach (var transaction in Model.RecentActivity) { <tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">@transaction.ItemName</div><small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName</small></td><td class="text-center">@if (transaction.Type == "Stock In") { <span class="history-badge history-in">@transaction.Type</span> } else if (transaction.Type == "Stock Out") { <span class="history-badge history-out">@transaction.Type</span> } else { <span class="history-badge history-adjust">@transaction.Type</span> }</td><td class="text-end fw-bold text-dark">@transaction.Quantity</td><td class="text-end pe-0 text-muted">@transaction.Remarks</td></tr> }</tbody></table></div></div></div>
-        <div class="col-lg-5"><div class="report-card p-4 h-100"><div class="section-heading">Reports</div>@if (Model.CanViewReports) { <div class="d-grid gap-2"><a class="btn btn-primary" asp-page-handler="ExportReport" asp-route-type="current"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Current Inventory</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="low-stock"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Low Stock Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="out-of-stock"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Out of Stock Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="movements"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Stock Movement Report</a><a class="btn btn-outline-primary" asp-page-handler="ExportReport" asp-route-type="summary"><i class="bi bi-file-earmark-arrow-down me-2"></i>Export Inventory Summary</a></div> } else { <div class="alert alert-light border mb-0">Report access is restricted for the current user role.</div> }</div></div>
-    </div>
+    <div class="activity-card p-4 mb-4"><div class="section-heading">Recent Inventory Activity</div><div class="table-responsive"><table class="table table-borderless align-middle m-0"><tbody id="recentInventoryActivityBody">@foreach (var transaction in Model.RecentActivity) { <tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">@transaction.ItemName</div><small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName</small></td><td class="text-center">@if (transaction.Type == "Stock In") { <span class="history-badge history-in">@transaction.Type</span> } else if (transaction.Type == "Stock Out") { <span class="history-badge history-out">@transaction.Type</span> } else { <span class="history-badge history-adjust">@transaction.Type</span> }</td><td class="text-end fw-bold text-dark">@transaction.Quantity</td><td class="text-end pe-0 text-muted">@transaction.Remarks</td></tr> }</tbody></table></div></div>
 </div>
 
-<div class="modal fade" id="viewItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Inventory Details</h5><small class="text-muted" id="viewItemId"></small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body px-4 py-3"><div class="row g-3"><div class="col-md-8"><div class="text-muted small">Equipment Name</div><div class="fw-semibold" id="viewItemName"></div></div><div class="col-md-4"><div class="text-muted small">Stock Status</div><div class="fw-semibold" id="viewItemStatus"></div></div><div class="col-md-4"><div class="text-muted small">Quantity</div><div class="fw-semibold" id="viewItemQuantity"></div></div><div class="col-md-4"><div class="text-muted small">Stock Level</div><div class="fw-semibold" id="viewItemStockLevel"></div></div><div class="col-md-4"><div class="text-muted small">Equipment Condition</div><div class="fw-semibold" id="viewItemEquipmentCondition"></div></div><div class="col-12"><div class="text-muted small mb-2">Equipment Condition Totals</div><div class="row g-2"><div class="col-3"><div class="border rounded-3 p-2 text-center"><div class="small text-muted">Total</div><div class="fw-bold" id="viewItemTotalQuantity"></div></div></div><div class="col-3"><div class="border rounded-3 p-2 text-center"><div class="small text-muted">Available</div><div class="fw-bold text-success" id="viewItemAvailableQuantity"></div></div></div><div class="col-3"><div class="border rounded-3 p-2 text-center"><div class="small text-muted">Repair</div><div class="fw-bold text-warning" id="viewItemUnderRepairQuantity"></div></div></div><div class="col-3"><div class="border rounded-3 p-2 text-center"><div class="small text-muted">Damaged</div><div class="fw-bold text-danger" id="viewItemDamagedQuantity"></div></div></div></div></div></div></div></div></div>
+<div class="modal fade" id="viewItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 520px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Inventory Details</h5><small class="text-muted" id="viewItemId"></small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body px-4 py-3"><div class="row g-3"><div class="col-12"><div class="text-muted small">Equipment Name</div><div class="fw-semibold" id="viewItemName"></div></div><div class="col-md-6"><div class="text-muted small">Quantity</div><div class="fw-semibold" id="viewItemQuantity"></div></div><div class="col-md-6"><div class="text-muted small">Stock Level</div><div class="fw-semibold" id="viewItemStockLevel"></div></div></div></div></div></div></div>
 
 </div>
 
@@ -329,14 +333,12 @@
         function updateInventoryStatistics(statistics) {
             if (!statistics) return;
             var total = document.getElementById('totalInventoryStat');
-            var low = document.getElementById('lowStockStat');
-            var out = document.getElementById('outOfStockStat');
             var tracked = document.getElementById('trackedQuantityStat');
+            var totalStockLevel = document.getElementById('totalStockLevelStat');
             var matching = document.getElementById('matchingInventoryCount');
             if (total) total.innerText = statistics.totalInventoryItems;
-            if (low) low.innerText = statistics.lowStockCount;
-            if (out) out.innerText = statistics.outOfStockCount;
             if (tracked) tracked.innerText = statistics.trackedQuantity;
+            if (totalStockLevel) totalStockLevel.innerText = statistics.totalStockLevel;
             if (matching && statistics.totalMatchingItems !== undefined) matching.innerText = statistics.totalMatchingItems;
         }
 
@@ -460,9 +462,6 @@
             row.dataset.itemName = item.itemName || '';
             row.dataset.quantity = item.quantity;
             row.dataset.stockLevel = item.stockLevel;
-            row.dataset.status = item.status || '';
-            row.dataset.equipmentStatus = item.equipmentStatus || '';
-            row.dataset.condition = item.condition || (item.equipmentStatus === 'Active' ? 'Good Condition' : item.equipmentStatus || '');
 
             var tokenInput = document.querySelector('form[data-inventory-operation="true"] input[name="__RequestVerificationToken"]');
             var token = tokenInput ? tokenInput.value : '';
@@ -470,21 +469,12 @@
             var itemName = escapeHtml(item.itemName);
             var jsId = escapeJavaScriptString(item.id);
             var encodedId = encodeURIComponent(item.id);
-            var conditionName = item.condition || (item.equipmentStatus === 'Active' ? 'Good Condition' : item.equipmentStatus || 'Unknown');
-            var condition = conditionName === 'Under Repair'
-                ? '<span class="badge-status condition-repair">Under Repair</span>'
-                : conditionName === 'Damaged'
-                    ? '<span class="badge-status condition-damaged">Damaged</span>'
-                    : '<span class="badge-status condition-good">Good Condition</span>';
-            var statusClass = item.status === 'In Stock' ? 'status-in-stock' : item.status === 'Low Stock' ? 'status-low-stock' : 'status-out-stock';
 
-            row.innerHTML = '<td class="ps-4 text-secondary">' + id + '</td>' +
-                '<td class="fw-semibold text-dark">' + itemName + '</td>' +
-                '<td class="fw-semibold">' + item.quantity + '</td>' +
-                '<td>' + item.stockLevel + '</td>' +
-                '<td><span class="badge-status ' + statusClass + '">' + escapeHtml(item.status) + '</span></td>' +
-                '<td>' + condition + '</td>' +
-                '<td class="text-end pe-4"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + jsId + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + jsId + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" data-inventory-delete="true" data-inventory-id="' + id + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form></td>';
+            row.innerHTML = '<td class="inventory-id text-secondary">' + id + '</td>' +
+                '<td class="inventory-name fw-semibold text-dark">' + itemName + '</td>' +
+                '<td class="inventory-number fw-semibold">' + item.quantity + '</td>' +
+                '<td class="inventory-number">' + item.stockLevel + '</td>' +
+                '<td class="inventory-actions text-end"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + jsId + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + jsId + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" data-inventory-delete="true" data-inventory-id="' + id + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form></td>';
             row.querySelector('form[data-inventory-delete="true"]').addEventListener('submit', submitInventoryDelete);
             return row;
         }
@@ -509,7 +499,7 @@
             if (!tableBody) return;
             var rows = tableBody.querySelectorAll('tr[data-inventory-id]');
             if (!rows.length && !tableBody.querySelector('.empty-state')) {
-                tableBody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory items match your current filters.</div></td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory items match your current filters.</div></td></tr>';
             }
         }
 
@@ -545,11 +535,9 @@
 
         function matchesInventoryFilters(item) {
             var searchInput = document.querySelector('input[name="SearchTerm"]');
-            var statusFilter = document.querySelector('select[name="StatusFilter"]');
             var searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            var status = statusFilter ? statusFilter.value : 'All';
-            var searchable = [item.itemName, item.id, item.status, item.equipmentStatus, item.condition].filter(Boolean).join(' ').toLowerCase();
-            return (!searchTerm || searchable.indexOf(searchTerm) >= 0) && (status === 'All' || item.status === status);
+            var searchable = [item.itemName, item.id].filter(Boolean).join(' ').toLowerCase();
+            return !searchTerm || searchable.indexOf(searchTerm) >= 0;
         }
 
         function openViewItemModal(id) {
@@ -561,15 +549,9 @@
                 .then(function (data) {
                     if (!data || !data.id) throw new Error('missing');
                     document.getElementById('viewItemId').innerText = data.id;
-                    document.getElementById('viewItemStatus').innerText = data.status;
                     document.getElementById('viewItemName').innerText = data.itemName;
                     document.getElementById('viewItemQuantity').innerText = data.quantity;
                     document.getElementById('viewItemStockLevel').innerText = data.stockLevel;
-                    document.getElementById('viewItemEquipmentCondition').innerText = data.equipmentStatus === 'Active' ? 'Good Condition' : data.equipmentStatus;
-                    document.getElementById('viewItemTotalQuantity').innerText = data.totalQuantity;
-                    document.getElementById('viewItemAvailableQuantity').innerText = data.availableQuantity;
-                    document.getElementById('viewItemUnderRepairQuantity').innerText = data.underRepairQuantity;
-                    document.getElementById('viewItemDamagedQuantity').innerText = data.damagedQuantity;
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('viewItemModal')).show();
                 })
                 .catch(function () { showInventoryToast('Inventory details could not be loaded. Please refresh and try again.'); });
@@ -617,8 +599,5 @@
                 .replace(/\r?\n/g, '\\n');
         }
 
-        window.addEventListener('storage', function (event) {
-            if (event.key === 'equipment-condition-updated') window.location.reload();
-        });
     </script>
 }

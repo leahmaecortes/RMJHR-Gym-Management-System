@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RJHMR_Gym_Management_System.Models;
@@ -15,9 +14,6 @@ public class InventoryManagementModel : PageModel
 
     [BindProperty(SupportsGet = true)]
     public string SearchTerm { get; set; } = string.Empty;
-
-    [BindProperty(SupportsGet = true)]
-    public string StatusFilter { get; set; } = "All";
 
     [BindProperty(SupportsGet = true)]
     public string SortField { get; set; } = "name";
@@ -47,13 +43,12 @@ public class InventoryManagementModel : PageModel
     public List<InventoryTransaction> RecentActivity { get; private set; } = new();
 
     public int TotalInventoryItems { get; private set; }
-    public int LowStockCount { get; private set; }
-    public int OutOfStockCount { get; private set; }
+    public int TrackedQuantity { get; private set; }
+    public int TotalStockLevel { get; private set; }
     public int TotalMatchingItems { get; private set; }
     public int TotalPages { get; private set; } = 1;
 
     public bool CanManageInventory => CanManageAccess();
-    public bool CanViewReports => CanViewReportAccess();
 
     public void OnGet() => ResolvePageState();
 
@@ -172,34 +167,13 @@ public class InventoryManagementModel : PageModel
             : new JsonResult(ToItemDetails(item));
     }
 
-    public IActionResult OnGetExportReport(string type)
-    {
-        if (!CanViewReportAccess()) return Forbid();
-
-        var items = GetInventorySnapshot();
-        var normalizedType = type?.Trim().ToLowerInvariant();
-        if (normalizedType is not ("current" or "low-stock" or "out-of-stock" or "movements" or "summary"))
-            return BadRequest("The requested inventory report is not supported.");
-
-        var csv = normalizedType switch
-        {
-            "low-stock" => BuildInventoryCsv("Low Stock Report", items.Where(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel))),
-            "out-of-stock" => BuildInventoryCsv("Out of Stock Report", items.Where(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel))),
-            "movements" => BuildTransactionCsv(),
-            "summary" => BuildSummaryCsv(items),
-            _ => BuildInventoryCsv("Current Inventory Report", items)
-        };
-
-        return File(Encoding.UTF8.GetBytes("\uFEFF" + csv), "text/csv", $"inventory-{normalizedType}.csv");
-    }
-
     private void ResolvePageState()
     {
         var allItems = GetInventorySnapshot();
         InventoryOptions = allItems;
         TotalInventoryItems = allItems.Count;
-        LowStockCount = allItems.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel));
-        OutOfStockCount = allItems.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel));
+        TrackedQuantity = allItems.Sum(item => item.Quantity);
+        TotalStockLevel = allItems.Sum(item => item.MinimumStockLevel);
 
         var filtered = ApplyListingFilters(allItems);
         TotalMatchingItems = filtered.Count;
@@ -219,14 +193,8 @@ public class InventoryManagementModel : PageModel
             var search = SearchTerm.Trim();
             filtered = filtered.Where(item =>
                 item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                item.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                (item.Equipment?.Status?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (item.Equipment?.Condition?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase));
         }
-
-        if (!string.IsNullOrWhiteSpace(StatusFilter) && !StatusFilter.Equals("All", StringComparison.OrdinalIgnoreCase))
-            filtered = filtered.Where(item => InventoryStockStatus.Matches(item.Quantity, item.MinimumStockLevel, StatusFilter));
 
         return SortField.ToLowerInvariant() switch
         {
@@ -243,9 +211,8 @@ public class InventoryManagementModel : PageModel
         return new
         {
             totalInventoryItems = items.Count,
-            lowStockCount = items.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel)),
-            outOfStockCount = items.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel)),
             trackedQuantity = items.Sum(item => item.Quantity),
+            totalStockLevel = items.Sum(item => item.MinimumStockLevel),
             totalMatchingItems = matchingItems
         };
     }
@@ -308,71 +275,9 @@ public class InventoryManagementModel : PageModel
             equipmentId = item.EquipmentId,
             itemName = item.ItemName,
             quantity = item.Quantity,
-            stockLevel = item.MinimumStockLevel,
-            status = item.Status,
-            equipmentStatus = item.Equipment?.Status ?? "Unknown",
-            condition = item.Equipment?.Condition ?? "Good Condition",
-            totalQuantity = item.Equipment?.TotalQuantity ?? item.Quantity,
-            availableQuantity = item.Equipment?.AvailableQuantity ?? item.Quantity,
-            underRepairQuantity = item.Equipment?.UnderRepairQuantity ?? 0,
-            damagedQuantity = item.Equipment?.DamagedQuantity ?? 0
+            stockLevel = item.MinimumStockLevel
         };
     }
 
     private bool CanManageAccess() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager");
-    private bool CanViewReportAccess() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager") || User.IsInRole("Supervisor") || User.IsInRole("Viewer");
-
-    private string BuildInventoryCsv(string title, IEnumerable<InventoryItemModel> items)
-    {
-        var selectedItems = items.ToList();
-        var builder = new StringBuilder();
-        builder.AppendLine(title);
-        builder.AppendLine("Inventory ID,Equipment Name,Quantity,Stock Level,Stock Status,Equipment Status,Total Quantity,Available,Under Repair,Damaged");
-        if (selectedItems.Count == 0)
-        {
-            builder.AppendLine("No matching inventory records.");
-            return builder.ToString();
-        }
-
-        foreach (var item in selectedItems)
-            builder.AppendLine(string.Join(",", Csv(item.Id), Csv(item.ItemName), item.Quantity, item.MinimumStockLevel, Csv(item.Status), Csv(item.Equipment?.Status ?? "Unknown"), item.Equipment?.TotalQuantity ?? item.Quantity, item.Equipment?.AvailableQuantity ?? item.Quantity, item.Equipment?.UnderRepairQuantity ?? 0, item.Equipment?.DamagedQuantity ?? 0));
-        return builder.ToString();
-    }
-
-    private string BuildTransactionCsv()
-    {
-        var transactions = _inventoryService.GetTransactions();
-        var currentItems = GetInventorySnapshot().ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
-        var builder = new StringBuilder();
-        builder.AppendLine("Inventory Stock Movement Report");
-        builder.AppendLine("Date,Inventory ID,Equipment Name,Type,Quantity,Stock Level,Stock Status,User,Reference Number,Purpose,Issued To,Remarks,Balance After");
-        if (transactions.Count == 0)
-        {
-            builder.AppendLine("No inventory movement records.");
-            return builder.ToString();
-        }
-
-        foreach (var transaction in transactions)
-        {
-            var currentItem = currentItems.GetValueOrDefault(transaction.InventoryItemId);
-            builder.AppendLine(string.Join(",", Csv(transaction.TransactionDate.ToString("yyyy-MM-dd HH:mm")), Csv(transaction.InventoryItemId), Csv(transaction.ItemName), Csv(transaction.Type), transaction.Quantity,
-                currentItem?.MinimumStockLevel.ToString() ?? string.Empty, Csv(currentItem?.Status ?? "Archived"), Csv(transaction.UserName), Csv(transaction.ReferenceNumber), Csv(transaction.Purpose), Csv(transaction.IssuedTo), Csv(transaction.Remarks), transaction.BalanceAfter));
-        }
-        return builder.ToString();
-    }
-
-    private string BuildSummaryCsv(IReadOnlyList<InventoryItemModel> items)
-    {
-        var builder = new StringBuilder();
-        builder.AppendLine("Inventory Summary");
-        builder.AppendLine("Metric,Value");
-        builder.AppendLine($"Total Items,{items.Count}");
-        builder.AppendLine($"Low Stock Items,{items.Count(item => InventoryStockStatus.IsLowStock(item.Quantity, item.MinimumStockLevel))}");
-        builder.AppendLine($"Out of Stock Items,{items.Count(item => InventoryStockStatus.IsOutOfStock(item.Quantity, item.MinimumStockLevel))}");
-        builder.AppendLine("Stock Level,Configured per inventory item");
-        builder.AppendLine($"Transactions,{_inventoryService.GetTransactions().Count}");
-        return builder.ToString();
-    }
-
-    private static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
 }
