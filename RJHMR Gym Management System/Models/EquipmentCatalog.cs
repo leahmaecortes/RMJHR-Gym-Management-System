@@ -56,6 +56,13 @@ public static class EquipmentCatalog
         return result.Success;
     }
 
+    public static bool TryMarkAsBroken(string id, int quantity, out string errorMessage)
+    {
+        var result = Service.MarkAsBroken(id, quantity);
+        errorMessage = result.Message;
+        return result.Success;
+    }
+
     public static bool SetInventoryTotal(string id, int totalQuantity) =>
         Service.SetTotalFromInventory(id, totalQuantity).Success;
 

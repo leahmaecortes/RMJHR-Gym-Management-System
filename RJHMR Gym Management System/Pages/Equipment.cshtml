@@ -11,7 +11,7 @@
     .equipment-card { padding: 1.25rem 1.35rem; min-height: 116px; }
     .equipment-icon { width: 46px; height: 46px; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; }
     .icon-blue { color: #2563eb; background: #eff6ff; } .icon-green { color: #16a34a; background: #f0fdf4; }
-    .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; }
+    .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; } .icon-violet { color: #7c3aed; background: #f5f3ff; }
     .equipment-table { table-layout: auto; }
     .equipment-table th {
         color: #64748b;
@@ -38,7 +38,7 @@
     .empty-state { color: #94a3b8; text-align: center; padding: 3.5rem 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; }
     .search-box { position: relative; } .search-box i { position: absolute; left: 1rem; top: .75rem; color: #94a3b8; } .search-box input { padding-left: 2.7rem; border-radius: .75rem; }
     .condition-badge { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .4rem .7rem; font-size: .78rem; font-weight: 600; }
-    .condition-good { color: #166534; background: #dcfce7; } .condition-repair { color: #92400e; background: #fef3c7; } .condition-damaged { color: #991b1b; background: #fee2e2; }
+    .condition-good { color: #166534; background: #dcfce7; } .condition-repair { color: #92400e; background: #fef3c7; } .condition-damaged { color: #991b1b; background: #fee2e2; } .condition-broken { color: #5b21b6; background: #ede9fe; }
 </style>
 
 <div class="equipment-page">
@@ -56,6 +56,7 @@
         <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Available Equipment</div><div id="availableQuantityStat" class="fs-3 fw-bold mt-1">@Model.AvailableQuantity</div></div><span class="equipment-icon icon-green"><i class="bi bi-check2-circle"></i></span></div></div>
         <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Under Repair</div><div id="underRepairQuantityStat" class="fs-3 fw-bold mt-1">@Model.UnderRepairQuantity</div></div><span class="equipment-icon icon-orange"><i class="bi bi-wrench-adjustable-circle"></i></span></div></div>
         <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Damaged</div><div id="damagedQuantityStat" class="fs-3 fw-bold mt-1">@Model.DamagedQuantity</div></div><span class="equipment-icon icon-red"><i class="bi bi-shield-x"></i></span></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="equipment-card d-flex align-items-center justify-content-between"><div><div class="small text-muted fw-semibold">Total Broken</div><div id="brokenQuantityStat" class="fs-3 fw-bold mt-1">@Model.BrokenQuantity</div></div><span class="equipment-icon icon-violet"><i class="bi bi-exclamation-octagon"></i></span></div></div>
     </div>
 
     <div class="equipment-panel p-3 p-md-4">
@@ -156,7 +157,7 @@
         <div class="modal-content border-0 shadow rounded-4">
             <form method="post" asp-page-handler="UpdateEquipment" id="editEquipmentForm">
                 <div class="modal-header border-0 px-4 pt-4">
-                    <div><h5 class="modal-title fw-bold">Edit Equipment</h5><small class="text-muted">Updating total quantity preserves items under repair and damaged.</small></div>
+                    <div><h5 class="modal-title fw-bold">Edit Equipment</h5><small class="text-muted">Updating total quantity preserves items under repair, damaged, and broken.</small></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body px-4">
@@ -374,6 +375,7 @@ function renderDashboard(data) {
     document.getElementById('availableQuantityStat').textContent = s.availableQuantity ?? 0;
     document.getElementById('underRepairQuantityStat').textContent = s.underRepairQuantity ?? 0;
     document.getElementById('damagedQuantityStat').textContent = s.damagedQuantity ?? 0;
+    document.getElementById('brokenQuantityStat').textContent = s.brokenQuantity ?? 0;
 
     const body = document.getElementById('equipmentTableBody');
     const items = data.items || [];

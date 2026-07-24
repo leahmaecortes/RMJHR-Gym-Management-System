@@ -8,6 +8,7 @@ public static class EquipmentRepairActionTypes
     public const string SentToRepair = "SentToRepair";
     public const string Repaired = "Repaired";
     public const string Damaged = "Damaged";
+    public const string Broken = "Broken";
 }
 
 public class EquipmentRepairHistory

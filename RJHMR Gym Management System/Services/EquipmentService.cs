@@ -33,7 +33,8 @@ public sealed class EquipmentService : IEquipmentService
             all.Sum(item => item.TotalQuantity),
             all.Sum(item => item.AvailableQuantity),
             all.Sum(item => item.UnderRepairQuantity),
-            all.Sum(item => item.DamagedQuantity));
+            all.Sum(item => item.DamagedQuantity),
+            all.Sum(item => item.BrokenQuantity));
     }
 
     public IReadOnlyList<EquipmentCategory> GetActiveCategories() => _db.EquipmentCategories
@@ -380,6 +381,23 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             },
             "Equipment marked as damaged.");
 
+    public EquipmentOperationResult MarkAsBroken(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+        ExecuteConditionOperation(
+            id,
+            quantity,
+            EquipmentRepairActionTypes.Broken,
+            remarks,
+            createdBy,
+            equipment => equipment.UnderRepairQuantity >= quantity
+                ? null
+                : "Quantity cannot exceed the Under Repair Quantity.",
+            equipment =>
+            {
+                equipment.UnderRepairQuantity -= quantity;
+                equipment.BrokenQuantity += quantity;
+            },
+            "Equipment marked as broken.");
+
     private EquipmentOperationResult ExecuteConditionOperation(
         string id,
         int quantity,
@@ -581,15 +599,18 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             AvailableQuantity = item.AvailableQuantity,
             UnderRepairQuantity = item.UnderRepairQuantity,
             DamagedQuantity = item.DamagedQuantity,
+            BrokenQuantity = item.BrokenQuantity,
             RowVersion = item.RowVersion.ToArray(),
             Brand = item.Brand,
             Model = item.Model,
             Description = item.Description,
             Status = item.UnderRepairQuantity > 0
-                ? "Under Repair"
-                : item.DamagedQuantity > 0
-                    ? "Damaged"
-                    : "Active",
+                ? EquipmentStatuses.UnderRepair
+                : item.BrokenQuantity > 0
+                    ? EquipmentStatuses.Broken
+                    : item.DamagedQuantity > 0
+                        ? EquipmentStatuses.Damaged
+                        : EquipmentStatuses.Active,
             PurchaseDate = item.PurchaseDate,
             Location = item.Location,
             Notes = item.Notes,

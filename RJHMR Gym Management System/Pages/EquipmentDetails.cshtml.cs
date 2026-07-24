@@ -34,6 +34,9 @@ public class EquipmentDetailsModel : PageModel
     public IActionResult OnPostMarkAsDamaged(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
 
+    public IActionResult OnPostMarkAsBroken(string equipmentId, int quantity, string? remarks)
+        => RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+
     public IActionResult OnPostDelete(string equipmentId)
     {
         var result = _equipmentService.Delete(equipmentId);
@@ -68,6 +71,7 @@ public class EquipmentDetailsModel : PageModel
         availableQuantity = equipment.AvailableQuantity,
         underRepairQuantity = equipment.UnderRepairQuantity,
         damagedQuantity = equipment.DamagedQuantity,
+        brokenQuantity = equipment.BrokenQuantity,
         status = equipment.Status
     };
 

@@ -19,6 +19,7 @@ namespace RJHMR_Gym_Management_System.Pages
         public decimal MonthlySales { get; set; } = 1600.00m;
         public int TotalEquipment { get; set; } = 0;
         public int LowStockAlertCount { get; set; } = 0;
+        public int BrokenEquipmentCount { get; set; } = 0;
 
         // Data Lists
         public List<PaymentItem> RecentPayments { get; set; } = new();
@@ -32,6 +33,7 @@ namespace RJHMR_Gym_Management_System.Pages
             var equipment = _equipmentService.GetDashboard();
             TotalEquipment = equipment.TotalEquipment;
             LowStockAlertCount = equipment.Items.Count(item => item.TotalQuantity > 0 && item.AvailableQuantity == 0);
+            BrokenEquipmentCount = equipment.BrokenQuantity;
 
             RecentPayments = new List<PaymentItem>
             {
@@ -47,6 +49,15 @@ namespace RJHMR_Gym_Management_System.Pages
                 new() { Type = "Warning", Message = "Review memberships nearing expiration." },
                 new() { Type = "Info", Message = "Pending payments should be verified by staff." }
             };
+
+            if (BrokenEquipmentCount > 0)
+            {
+                SystemAlerts.Insert(0, new AlertItem
+                {
+                    Type = "Danger",
+                    Message = $"{BrokenEquipmentCount} equipment unit{(BrokenEquipmentCount == 1 ? " is" : "s are")} marked as broken."
+                });
+            }
         }
     }
 

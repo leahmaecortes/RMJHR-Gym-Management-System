@@ -2,6 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RJHMR_Gym_Management_System.Models
 {
+    public static class EquipmentStatuses
+    {
+        public const string Active = "Active";
+        public const string UnderRepair = "Under Repair";
+        public const string Damaged = "Damaged";
+        public const string Broken = "Broken";
+        public const string GoodCondition = "Good Condition";
+    }
+
     public class Equipment
     {
         [Key]
@@ -35,13 +44,16 @@ namespace RJHMR_Gym_Management_System.Models
         [Range(0, int.MaxValue)]
         public int DamagedQuantity { get; set; }
 
+        [Range(0, int.MaxValue)]
+        public int BrokenQuantity { get; set; }
+
         [Timestamp]
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public string Brand { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
-        public string Status { get; set; } = "Active";
+        public string Status { get; set; } = EquipmentStatuses.Active;
         public DateTime? PurchaseDate { get; set; }
         public string Location { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
@@ -50,10 +62,12 @@ namespace RJHMR_Gym_Management_System.Models
         // Condition is derived from the quantity buckets. Keeping it computed
         // prevents the status and quantity totals from drifting apart.
         public string Condition => UnderRepairQuantity > 0
-            ? "Under Repair"
-            : DamagedQuantity > 0
-                ? "Damaged"
-                : "Good Condition";
+            ? EquipmentStatuses.UnderRepair
+            : BrokenQuantity > 0
+                ? EquipmentStatuses.Broken
+                : DamagedQuantity > 0
+                    ? EquipmentStatuses.Damaged
+                    : EquipmentStatuses.GoodCondition;
 
         public InventoryItem? InventoryItem { get; set; }
 
@@ -70,6 +84,7 @@ namespace RJHMR_Gym_Management_System.Models
             AvailableQuantity = totalQuantity;
             UnderRepairQuantity = 0;
             DamagedQuantity = 0;
+            BrokenQuantity = 0;
             UpdateStatusFromInventory();
         }
 
@@ -80,10 +95,10 @@ namespace RJHMR_Gym_Management_System.Models
                 throw new ArgumentOutOfRangeException(nameof(totalQuantity), "Total quantity cannot be negative.");
             }
 
-            var unavailableQuantity = (long)UnderRepairQuantity + DamagedQuantity;
+            var unavailableQuantity = (long)UnderRepairQuantity + DamagedQuantity + BrokenQuantity;
             if ((long)totalQuantity < unavailableQuantity)
             {
-                throw new InvalidOperationException("Total quantity cannot be less than equipment already under repair or damaged.");
+                throw new InvalidOperationException("Total quantity cannot be less than equipment already under repair, damaged, or broken.");
             }
 
             AvailableQuantity = (int)(totalQuantity - unavailableQuantity);
@@ -94,10 +109,12 @@ namespace RJHMR_Gym_Management_System.Models
         public void UpdateStatusFromInventory()
         {
             Status = UnderRepairQuantity > 0
-                ? "Under Repair"
-                : DamagedQuantity > 0
-                    ? "Damaged"
-                    : "Active";
+                ? EquipmentStatuses.UnderRepair
+                : BrokenQuantity > 0
+                    ? EquipmentStatuses.Broken
+                    : DamagedQuantity > 0
+                        ? EquipmentStatuses.Damaged
+                        : EquipmentStatuses.Active;
         }
 
         public bool HasValidInventoryTotals =>
@@ -105,6 +122,7 @@ namespace RJHMR_Gym_Management_System.Models
             AvailableQuantity >= 0 &&
             UnderRepairQuantity >= 0 &&
             DamagedQuantity >= 0 &&
-            (long)TotalQuantity == (long)AvailableQuantity + UnderRepairQuantity + DamagedQuantity;
+            BrokenQuantity >= 0 &&
+            (long)TotalQuantity == (long)AvailableQuantity + UnderRepairQuantity + DamagedQuantity + BrokenQuantity;
     }
 }

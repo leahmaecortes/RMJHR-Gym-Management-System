@@ -8,7 +8,8 @@ public sealed record EquipmentDashboard(
     int TotalQuantity,
     int AvailableQuantity,
     int UnderRepairQuantity,
-    int DamagedQuantity);
+    int DamagedQuantity,
+    int BrokenQuantity);
 
 public sealed record EquipmentOperationResult(bool Success, string Message, Equipment? Equipment = null);
 public sealed record EquipmentCategoryOperationResult(bool Success, string Message, EquipmentCategory? Category = null);
@@ -32,4 +33,5 @@ public interface IEquipmentService
     EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null);
     EquipmentOperationResult MarkAsRepaired(string id, int quantity, string? remarks = null, string? createdBy = null);
     EquipmentOperationResult MarkAsDamaged(string id, int quantity, string? remarks = null, string? createdBy = null);
+    EquipmentOperationResult MarkAsBroken(string id, int quantity, string? remarks = null, string? createdBy = null);
 }

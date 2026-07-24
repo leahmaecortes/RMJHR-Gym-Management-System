@@ -17,7 +17,7 @@ public class ApplicationDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         var equipment = modelBuilder.Entity<Equipment>();
-        equipment.ToTable("Equipment", table => table.HasCheckConstraint("CK_Equipment_QuantityBalance", "[TotalQuantity] >= 0 AND [AvailableQuantity] >= 0 AND [UnderRepairQuantity] >= 0 AND [DamagedQuantity] >= 0 AND [TotalQuantity] = [AvailableQuantity] + [UnderRepairQuantity] + [DamagedQuantity]"));
+        equipment.ToTable("Equipment", table => table.HasCheckConstraint("CK_Equipment_QuantityBalance", "[TotalQuantity] >= 0 AND [AvailableQuantity] >= 0 AND [UnderRepairQuantity] >= 0 AND [DamagedQuantity] >= 0 AND [BrokenQuantity] >= 0 AND [TotalQuantity] = [AvailableQuantity] + [UnderRepairQuantity] + [DamagedQuantity] + [BrokenQuantity]"));
         equipment.HasKey(item => item.EquipmentId);
         equipment.Property(item => item.EquipmentId).HasMaxLength(20).HasColumnName("EquipmentId").ValueGeneratedNever();
         equipment.Property(item => item.EquipmentName).HasMaxLength(120).IsRequired().HasColumnName("EquipmentName");
@@ -29,6 +29,7 @@ public class ApplicationDbContext : DbContext
         equipment.Property(item => item.AvailableQuantity).HasDefaultValue(0);
         equipment.Property(item => item.UnderRepairQuantity).HasDefaultValue(0);
         equipment.Property(item => item.DamagedQuantity).HasDefaultValue(0);
+        equipment.Property(item => item.BrokenQuantity).HasDefaultValue(0);
         equipment.Property(item => item.RowVersion).IsRowVersion();
         equipment.HasIndex(item => item.EquipmentName).IsUnique();
 

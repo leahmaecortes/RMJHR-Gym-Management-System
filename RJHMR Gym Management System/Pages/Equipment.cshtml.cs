@@ -31,6 +31,7 @@ public class EquipmentModel : PageModel
     public int AvailableQuantity { get; private set; }
     public int UnderRepairQuantity { get; private set; }
     public int DamagedQuantity { get; private set; }
+    public int BrokenQuantity { get; private set; }
 
     public void OnGet() => ResolvePageState();
 
@@ -131,6 +132,7 @@ public class EquipmentModel : PageModel
         AvailableQuantity = dashboard.AvailableQuantity;
         UnderRepairQuantity = dashboard.UnderRepairQuantity;
         DamagedQuantity = dashboard.DamagedQuantity;
+        BrokenQuantity = dashboard.BrokenQuantity;
     }
 
     private JsonResult DataResponse(bool success = true, string? message = null, string? selectedId = null)
@@ -148,7 +150,8 @@ public class EquipmentModel : PageModel
                 totalQuantity = dashboard.TotalQuantity,
                 availableQuantity = dashboard.AvailableQuantity,
                 underRepairQuantity = dashboard.UnderRepairQuantity,
-                damagedQuantity = dashboard.DamagedQuantity
+                damagedQuantity = dashboard.DamagedQuantity,
+                brokenQuantity = dashboard.BrokenQuantity
             }
         });
     }
@@ -187,7 +190,8 @@ public class EquipmentModel : PageModel
         totalQuantity = item.TotalQuantity,
         availableQuantity = item.AvailableQuantity,
         underRepairQuantity = item.UnderRepairQuantity,
-        damagedQuantity = item.DamagedQuantity
+        damagedQuantity = item.DamagedQuantity,
+        brokenQuantity = item.BrokenQuantity
     };
 
     private static object? ToCategory(EquipmentCategory? category) => category is null ? null : new
