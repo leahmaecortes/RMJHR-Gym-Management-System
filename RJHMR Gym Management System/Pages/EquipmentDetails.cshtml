@@ -32,9 +32,9 @@
             <div class="text-white-50">Equipment ID: @equipment.EquipmentId &middot; @equipment.Category.CategoryName</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
+            <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.DamagedQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
             <button id="repairedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#repairedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-check2-circle me-2"></i>Mark as Repaired</button>
-            <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
+            <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
             <button id="brokenAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#brokenModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-exclamation-octagon me-2"></i>Mark as Broken</button>
             <a asp-page="/Equipment" asp-route-editId="@equipment.EquipmentId" class="btn btn-outline-light fw-semibold" title="Edit Equipment"><i class="bi bi-pencil-square me-2"></i>Edit Equipment</a>
             <button class="btn btn-outline-light" onclick="deleteEquipment('@equipment.EquipmentId')" title="Delete Equipment"><i class="bi bi-trash"></i></button>
@@ -53,7 +53,7 @@
             <div class="col-sm-6 col-lg"><div class="quantity-tile"><div class="text-danger small status-tile-label"><i class="bi bi-shield-x" aria-hidden="true"></i><span>Damaged</span></div><div id="damagedQuantity" class="value text-danger">@equipment.DamagedQuantity</div></div></div>
             <div class="col-sm-6 col-lg"><div class="quantity-tile"><div class="text-broken small status-tile-label"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i><span>Broken</span></div><div id="brokenQuantity" class="value text-broken">@equipment.BrokenQuantity</div></div></div>
         </div>
-        <div id="quantityBalance" class="balance-note small mt-3 p-3"><i class="bi bi-shield-check me-2"></i>Total Quantity = Available + Under Repair + Damaged + Broken</div>
+        <div id="quantityBalance" class="balance-note small mt-3 p-3"><i class="bi bi-shield-check me-2"></i>Total Quantity = Available + Under Repair + Damaged. Broken units are removed from active inventory.</div>
     </div>
 
     <div class="history-card p-3 p-md-4">
@@ -68,6 +68,7 @@
                         <th>Date</th>
                         <th>Action</th>
                         <th>Quantity</th>
+                        <th>Status Change</th>
                         <th>Remarks</th>
                         <th>Created By</th>
                     </tr>
@@ -75,7 +76,7 @@
                 <tbody id="historyBody">
                 @if (!Model.History.Any())
                 {
-                    <tr><td colspan="5" class="text-center text-muted py-5">No repair transactions yet.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-5">No repair transactions yet.</td></tr>
                 }
                 else
                 {
@@ -106,6 +107,7 @@
                                 }
                             </td>
                             <td class="fw-semibold">@entry.Quantity</td>
+                            <td>@entry.PreviousStatus &rarr; @entry.NewStatus</td>
                             <td>@(string.IsNullOrWhiteSpace(entry.Remarks) ? "-" : entry.Remarks)</td>
                             <td>@(string.IsNullOrWhiteSpace(entry.CreatedBy) ? "System" : entry.CreatedBy)</td>
                         </tr>
@@ -122,7 +124,7 @@
         <div class="modal-content border-0 shadow rounded-4">
             <form method="post" asp-page-handler="SendToRepair" class="repair-form" data-operation="sendToRepair">
                 <div class="modal-header border-0 px-4 pt-4">
-                    <div><h5 class="modal-title fw-bold">Send to Repair</h5><small class="text-muted">Move ready-to-use units into repair.</small></div>
+                    <div><h5 class="modal-title fw-bold">Send to Repair</h5><small class="text-muted">Move damaged units into repair.</small></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body px-4">
@@ -133,8 +135,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="repairQuantity">Quantity to Repair *</label>
-                        <input id="repairQuantity" name="quantity" type="number" min="1" max="@equipment.AvailableQuantity" class="form-control" required />
-                        <div id="repairAvailability" class="form-text">Available: @equipment.AvailableQuantity</div>
+                        <input id="repairQuantity" name="quantity" type="number" min="1" max="@equipment.DamagedQuantity" class="form-control" required />
+                        <div id="repairAvailability" class="form-text">Damaged: @equipment.DamagedQuantity</div>
                         <div class="invalid-feedback d-block" style="display:none"></div>
                     </div>
                     <div>
@@ -144,7 +146,7 @@
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button id="sendRepairSubmit" type="submit" class="btn btn-primary" @(equipment.AvailableQuantity == 0 ? "disabled" : "")>Save Update</button>
+                    <button id="sendRepairSubmit" type="submit" class="btn btn-primary" @(equipment.DamagedQuantity == 0 ? "disabled" : "")>Save Update</button>
                 </div>
             </form>
         </div>
@@ -190,7 +192,7 @@
         <div class="modal-content border-0 shadow rounded-4">
             <form method="post" asp-page-handler="MarkAsDamaged" class="repair-form" data-operation="markAsDamaged">
                 <div class="modal-header border-0 px-4 pt-4">
-                    <div><h5 class="modal-title fw-bold">Mark as Damaged</h5><small class="text-muted">Remove permanently damaged units from the repair queue.</small></div>
+                    <div><h5 class="modal-title fw-bold">Mark as Damaged</h5><small class="text-muted">Move available units into damaged stock.</small></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body px-4">
@@ -201,8 +203,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="damagedQuantityInput">Quantity Damaged *</label>
-                        <input id="damagedQuantityInput" name="quantity" type="number" min="1" max="@equipment.UnderRepairQuantity" class="form-control" required />
-                        <div id="damagedAvailability" class="form-text">Under repair: @equipment.UnderRepairQuantity</div>
+                        <input id="damagedQuantityInput" name="quantity" type="number" min="1" max="@equipment.AvailableQuantity" class="form-control" required />
+                        <div id="damagedAvailability" class="form-text">Available: @equipment.AvailableQuantity</div>
                         <div class="invalid-feedback d-block" style="display:none"></div>
                     </div>
                     <div>
@@ -212,7 +214,7 @@
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button id="damagedSubmit" type="submit" class="btn btn-danger" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")>Save Update</button>
+                    <button id="damagedSubmit" type="submit" class="btn btn-danger" @(equipment.AvailableQuantity == 0 ? "disabled" : "")>Save Update</button>
                 </div>
             </form>
         </div>
@@ -282,12 +284,12 @@ function renderHistory(history) {
     const body = document.getElementById('historyBody');
     if (!body) return;
     if (!history || !history.length) {
-        body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-5">No repair transactions yet.</td></tr>';
+        body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-5">No repair transactions yet.</td></tr>';
         return;
     }
     body.innerHTML = history.map(entry => {
         const date = new Date(entry.createdDate).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-        return `<tr><td>${escapeHtml(date)}</td><td>${actionLabel(entry.actionType)}</td><td class="fw-semibold">${entry.quantity}</td><td>${escapeHtml(entry.remarks || '-')}</td><td>${escapeHtml(entry.createdBy || 'System')}</td></tr>`;
+        return `<tr><td>${escapeHtml(date)}</td><td>${actionLabel(entry.actionType)}</td><td class="fw-semibold">${entry.quantity}</td><td>${escapeHtml(entry.previousStatus)} &rarr; ${escapeHtml(entry.newStatus)}</td><td>${escapeHtml(entry.remarks || '-')}</td><td>${escapeHtml(entry.createdBy || 'System')}</td></tr>`;
     }).join('');
 }
 
@@ -303,20 +305,22 @@ function applyEquipment(equipment, history) {
     status.textContent = statusText(equipment.status);
     status.className = 'status-pill ' + statusClass(equipment.status);
 
-    document.getElementById('repairQuantity').max = equipment.availableQuantity;
+    document.getElementById('repairQuantity').max = equipment.damagedQuantity;
     document.getElementById('repairedQuantity').max = equipment.underRepairQuantity;
-    document.getElementById('damagedQuantityInput').max = equipment.underRepairQuantity;
+    document.getElementById('damagedQuantityInput').max = equipment.availableQuantity;
     document.getElementById('brokenQuantityInput').max = equipment.underRepairQuantity;
-    document.getElementById('repairAvailability').textContent = 'Available: ' + equipment.availableQuantity;
+    document.getElementById('repairAvailability').textContent = 'Damaged: ' + equipment.damagedQuantity;
     document.getElementById('repairedAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
-    document.getElementById('damagedAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
+    document.getElementById('damagedAvailability').textContent = 'Available: ' + equipment.availableQuantity;
     document.getElementById('brokenAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
 
-    const canSendToRepair = equipment.availableQuantity > 0;
+    const canMarkDamaged = equipment.availableQuantity > 0;
+    const canSendToRepair = equipment.damagedQuantity > 0;
     const canProcessRepair = equipment.underRepairQuantity > 0;
     ['sendRepairAction', 'sendRepairSubmit'].forEach(id => document.getElementById(id).disabled = !canSendToRepair);
-    ['repairedAction', 'repairedSubmit', 'damagedAction', 'damagedSubmit', 'brokenAction', 'brokenSubmit'].forEach(id => document.getElementById(id).disabled = !canProcessRepair);
-    document.getElementById('quantityBalance').classList.toggle('border-danger', equipment.totalQuantity !== equipment.availableQuantity + equipment.underRepairQuantity + equipment.damagedQuantity + equipment.brokenQuantity);
+    ['damagedAction', 'damagedSubmit'].forEach(id => document.getElementById(id).disabled = !canMarkDamaged);
+    ['repairedAction', 'repairedSubmit', 'brokenAction', 'brokenSubmit'].forEach(id => document.getElementById(id).disabled = !canProcessRepair);
+    document.getElementById('quantityBalance').classList.toggle('border-danger', equipment.totalQuantity !== equipment.availableQuantity + equipment.underRepairQuantity + equipment.damagedQuantity);
     renderHistory(history);
 }
 
@@ -352,9 +356,11 @@ document.querySelectorAll('.repair-form').forEach(form => form.addEventListener(
     } finally {
         const current = {
             availableQuantity: Number(document.getElementById('availableQuantity').textContent),
+            damagedQuantity: Number(document.getElementById('damagedQuantity').textContent),
             underRepairQuantity: Number(document.getElementById('underRepairQuantity').textContent)
         };
-        if (form.dataset.operation === 'sendToRepair') submitButton.disabled = current.availableQuantity === 0;
+        if (form.dataset.operation === 'sendToRepair') submitButton.disabled = current.damagedQuantity === 0;
+        else if (form.dataset.operation === 'markAsDamaged') submitButton.disabled = current.availableQuantity === 0;
         else submitButton.disabled = current.underRepairQuantity === 0;
     }
 }));

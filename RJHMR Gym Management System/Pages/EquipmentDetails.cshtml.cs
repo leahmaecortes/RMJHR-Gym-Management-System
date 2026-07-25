@@ -21,7 +21,7 @@ public class EquipmentDetailsModel : PageModel
     {
         Equipment = _equipmentService.GetById(EquipmentId, includeHistory: true);
         if (Equipment is null) return NotFound();
-        History = Equipment.RepairHistory.OrderByDescending(entry => entry.CreatedDate).ToList();
+        History = Equipment.RepairHistory.OrderBy(entry => entry.CreatedDate).ToList();
         return Page();
     }
 
@@ -79,6 +79,8 @@ public class EquipmentDetailsModel : PageModel
     {
         actionType = entry.ActionType,
         quantity = entry.Quantity,
+        previousStatus = entry.PreviousStatus,
+        newStatus = entry.NewStatus,
         remarks = entry.Remarks,
         createdBy = entry.CreatedBy,
         createdDate = entry.CreatedDate

@@ -141,7 +141,7 @@ public sealed class EquipmentService : IEquipmentService
         if (equipment is null) return null;
 
         var history = includeHistory
-            ? equipment.RepairHistory.OrderByDescending(item => item.CreatedDate).Select(CloneHistory).ToList()
+            ? equipment.RepairHistory.OrderBy(item => item.CreatedDate).Select(CloneHistory).ToList()
             : null;
 
         return CloneEquipment(equipment, history);
@@ -153,7 +153,7 @@ public sealed class EquipmentService : IEquipmentService
         return _db.EquipmentRepairHistory
             .AsNoTracking()
             .Where(history => history.EquipmentId == normalizedId)
-            .OrderByDescending(history => history.CreatedDate)
+            .OrderBy(history => history.CreatedDate)
             .ToList()
             .Select(CloneHistory)
             .ToList();
@@ -335,14 +335,18 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.SentToRepair,
+            EquipmentStatuses.Damaged,
+            EquipmentStatuses.UnderRepair,
             remarks,
             createdBy,
-            equipment => equipment.AvailableQuantity >= quantity
+            equipment => equipment.DamagedQuantity == 0
+                ? "This equipment must first be marked as Damaged before it can be sent for repair."
+                : equipment.DamagedQuantity >= quantity
                 ? null
-                : "Quantity cannot exceed the Available Quantity.",
+                : "Quantity cannot exceed the Damaged Quantity.",
             equipment =>
             {
-                equipment.AvailableQuantity -= quantity;
+                equipment.DamagedQuantity -= quantity;
                 equipment.UnderRepairQuantity += quantity;
             },
             "Equipment sent to repair.");
@@ -352,6 +356,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Repaired,
+            EquipmentStatuses.UnderRepair,
+            EquipmentStatuses.Active,
             remarks,
             createdBy,
             equipment => equipment.UnderRepairQuantity >= quantity
@@ -369,14 +375,16 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Damaged,
+            EquipmentStatuses.Active,
+            EquipmentStatuses.Damaged,
             remarks,
             createdBy,
-            equipment => equipment.UnderRepairQuantity >= quantity
+            equipment => equipment.AvailableQuantity >= quantity
                 ? null
-                : "Quantity cannot exceed the Under Repair Quantity.",
+                : "Quantity cannot exceed the Available Quantity.",
             equipment =>
             {
-                equipment.UnderRepairQuantity -= quantity;
+                equipment.AvailableQuantity -= quantity;
                 equipment.DamagedQuantity += quantity;
             },
             "Equipment marked as damaged.");
@@ -386,6 +394,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Broken,
+            EquipmentStatuses.UnderRepair,
+            EquipmentStatuses.Broken,
             remarks,
             createdBy,
             equipment => equipment.UnderRepairQuantity >= quantity
@@ -394,7 +404,9 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             equipment =>
             {
                 equipment.UnderRepairQuantity -= quantity;
+                equipment.TotalQuantity -= quantity;
                 equipment.BrokenQuantity += quantity;
+                SyncInventoryQuantity(equipment);
             },
             "Equipment marked as broken.");
 
@@ -402,6 +414,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         string id,
         int quantity,
         string actionType,
+        string previousStatus,
+        string newStatus,
         string? remarks,
         string? createdBy,
         Func<Equipment, string?> validate,
@@ -427,8 +441,11 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             _db.EquipmentRepairHistory.Add(new EquipmentRepairHistory
             {
                 EquipmentId = equipment.EquipmentId,
+                EquipmentNameSnapshot = equipment.EquipmentName,
                 ActionType = actionType,
                 Quantity = quantity,
+                PreviousStatus = previousStatus,
+                NewStatus = newStatus,
                 Remarks = remarks?.Trim() ?? string.Empty,
                 CreatedBy = string.IsNullOrWhiteSpace(createdBy) ? "System" : createdBy.Trim(),
                 CreatedDate = DateTime.UtcNow
@@ -504,6 +521,14 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Remarks = $"Automatic inventory entry for {equipment.EquipmentName}",
             BalanceAfter = 0
         });
+    }
+
+    private void SyncInventoryQuantity(Equipment equipment)
+    {
+        var inventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId && !item.IsDeleted);
+        if (inventory is null) return;
+        inventory.Quantity = equipment.TotalQuantity;
+        inventory.UpdatedAt = DateTime.UtcNow;
     }
 
     private string GenerateNextId()
@@ -606,10 +631,10 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Description = item.Description,
             Status = item.UnderRepairQuantity > 0
                 ? EquipmentStatuses.UnderRepair
-                : item.BrokenQuantity > 0
-                    ? EquipmentStatuses.Broken
-                    : item.DamagedQuantity > 0
-                        ? EquipmentStatuses.Damaged
+                : item.DamagedQuantity > 0
+                    ? EquipmentStatuses.Damaged
+                    : item.TotalQuantity == 0 && item.BrokenQuantity > 0
+                        ? EquipmentStatuses.Broken
                         : EquipmentStatuses.Active,
             PurchaseDate = item.PurchaseDate,
             Location = item.Location,
@@ -624,8 +649,11 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         {
             RepairHistoryId = item.RepairHistoryId,
             EquipmentId = item.EquipmentId,
+            EquipmentNameSnapshot = item.EquipmentNameSnapshot,
             ActionType = item.ActionType,
             Quantity = item.Quantity,
+            PreviousStatus = item.PreviousStatus,
+            NewStatus = item.NewStatus,
             Remarks = item.Remarks,
             CreatedDate = item.CreatedDate,
             CreatedBy = item.CreatedBy

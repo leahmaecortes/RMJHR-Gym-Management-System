@@ -63,10 +63,10 @@ namespace RJHMR_Gym_Management_System.Models
         // prevents the status and quantity totals from drifting apart.
         public string Condition => UnderRepairQuantity > 0
             ? EquipmentStatuses.UnderRepair
-            : BrokenQuantity > 0
-                ? EquipmentStatuses.Broken
-                : DamagedQuantity > 0
-                    ? EquipmentStatuses.Damaged
+            : DamagedQuantity > 0
+                ? EquipmentStatuses.Damaged
+                : TotalQuantity == 0 && BrokenQuantity > 0
+                    ? EquipmentStatuses.Broken
                     : EquipmentStatuses.GoodCondition;
 
         public InventoryItem? InventoryItem { get; set; }
@@ -95,10 +95,10 @@ namespace RJHMR_Gym_Management_System.Models
                 throw new ArgumentOutOfRangeException(nameof(totalQuantity), "Total quantity cannot be negative.");
             }
 
-            var unavailableQuantity = (long)UnderRepairQuantity + DamagedQuantity + BrokenQuantity;
+            var unavailableQuantity = (long)UnderRepairQuantity + DamagedQuantity;
             if ((long)totalQuantity < unavailableQuantity)
             {
-                throw new InvalidOperationException("Total quantity cannot be less than equipment already under repair, damaged, or broken.");
+                throw new InvalidOperationException("Total quantity cannot be less than equipment already under repair or damaged.");
             }
 
             AvailableQuantity = (int)(totalQuantity - unavailableQuantity);
@@ -110,10 +110,10 @@ namespace RJHMR_Gym_Management_System.Models
         {
             Status = UnderRepairQuantity > 0
                 ? EquipmentStatuses.UnderRepair
-                : BrokenQuantity > 0
-                    ? EquipmentStatuses.Broken
-                    : DamagedQuantity > 0
-                        ? EquipmentStatuses.Damaged
+                : DamagedQuantity > 0
+                    ? EquipmentStatuses.Damaged
+                    : TotalQuantity == 0 && BrokenQuantity > 0
+                        ? EquipmentStatuses.Broken
                         : EquipmentStatuses.Active;
         }
 
@@ -123,6 +123,6 @@ namespace RJHMR_Gym_Management_System.Models
             UnderRepairQuantity >= 0 &&
             DamagedQuantity >= 0 &&
             BrokenQuantity >= 0 &&
-            (long)TotalQuantity == (long)AvailableQuantity + UnderRepairQuantity + DamagedQuantity + BrokenQuantity;
+            (long)TotalQuantity == (long)AvailableQuantity + UnderRepairQuantity + DamagedQuantity;
     }
 }
