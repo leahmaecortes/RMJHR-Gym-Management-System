@@ -277,11 +277,32 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             var movementHistory = _db.InventoryTransactions
                 .Where(entry => inventoryIds.Contains(entry.InventoryItemId))
                 .ToList();
+            var stockInItems = _db.StockInItems
+                .Where(entry => entry.EquipmentId == normalizedId || inventoryIds.Contains(entry.InventoryItemId))
+                .ToList();
+            var stockInHeaderIds = stockInItems
+                .Select(entry => entry.StockInHeaderId)
+                .Distinct()
+                .ToList();
+            var stockInInventoryIds = stockInItems
+                .Select(entry => entry.InventoryItemId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var emptyStockInHeaderIds = stockInHeaderIds
+                .Where(headerId => !_db.StockInItems.Any(entry =>
+                    entry.StockInHeaderId == headerId &&
+                    entry.EquipmentId != normalizedId &&
+                    !stockInInventoryIds.Contains(entry.InventoryItemId)))
+                .ToList();
+            var emptyStockInHeaders = _db.StockInHeaders
+                .Where(header => emptyStockInHeaderIds.Contains(header.Id))
+                .ToList();
             var repairHistory = _db.EquipmentRepairHistory
                 .Where(entry => entry.EquipmentId == normalizedId)
                 .ToList();
 
             _db.InventoryTransactions.RemoveRange(movementHistory);
+            _db.StockInItems.RemoveRange(stockInItems);
+            _db.StockInHeaders.RemoveRange(emptyStockInHeaders);
             _db.InventoryItems.RemoveRange(inventoryItems);
             _db.EquipmentRepairHistory.RemoveRange(repairHistory);
             _db.Equipment.Remove(equipment);

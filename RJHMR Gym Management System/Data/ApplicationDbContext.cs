@@ -12,6 +12,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<EquipmentRepairHistory> EquipmentRepairHistory => Set<EquipmentRepairHistory>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+    public DbSet<StockInHeader> StockInHeaders => Set<StockInHeader>();
+    public DbSet<StockInItem> StockInItems => Set<StockInItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,7 +21,7 @@ public class ApplicationDbContext : DbContext
         var equipment = modelBuilder.Entity<Equipment>();
         equipment.ToTable("Equipment", table => table.HasCheckConstraint("CK_Equipment_QuantityBalance", "[TotalQuantity] >= 0 AND [AvailableQuantity] >= 0 AND [UnderRepairQuantity] >= 0 AND [DamagedQuantity] >= 0 AND [BrokenQuantity] >= 0 AND [TotalQuantity] = [AvailableQuantity] + [UnderRepairQuantity] + [DamagedQuantity]"));
         equipment.HasKey(item => item.EquipmentId);
-        equipment.Property(item => item.EquipmentId).HasMaxLength(20).HasColumnName("EquipmentId").ValueGeneratedNever();
+        equipment.Property(item => item.EquipmentId).HasMaxLength(50).HasColumnName("EquipmentId").ValueGeneratedNever();
         equipment.Property(item => item.EquipmentName).HasMaxLength(120).IsRequired().HasColumnName("EquipmentName");
         equipment.HasOne(item => item.Category).WithMany(category => category.Equipment)
             .HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
@@ -56,6 +58,7 @@ public class ApplicationDbContext : DbContext
         history.HasKey(item => item.RepairHistoryId);
         history.Property(item => item.ActionType).HasMaxLength(30).IsRequired();
         history.Property(item => item.EquipmentNameSnapshot).HasMaxLength(120).IsRequired();
+        history.Property(item => item.EquipmentId).HasMaxLength(50).IsRequired();
         history.Property(item => item.PreviousStatus).HasMaxLength(30).IsRequired();
         history.Property(item => item.NewStatus).HasMaxLength(30).IsRequired();
         history.Property(item => item.Remarks).HasMaxLength(500);
@@ -69,7 +72,7 @@ public class ApplicationDbContext : DbContext
             "[Quantity] >= 0 AND [MinimumStockLevel] >= 0"));
         inventory.HasKey(item => item.Id);
         inventory.Property(item => item.Id).HasMaxLength(20).ValueGeneratedNever();
-        inventory.Property(item => item.EquipmentId).HasMaxLength(20).IsRequired();
+        inventory.Property(item => item.EquipmentId).HasMaxLength(50).IsRequired();
         inventory.Property(item => item.StorageLocation).HasMaxLength(120).IsRequired();
         inventory.Property(item => item.Notes).HasMaxLength(500).IsRequired();
         inventory.Property(item => item.RowVersion).IsRowVersion();
@@ -99,5 +102,38 @@ public class ApplicationDbContext : DbContext
             .HasForeignKey(item => item.InventoryItemId)
             .OnDelete(DeleteBehavior.Restrict);
         inventoryTransaction.HasIndex(item => new { item.InventoryItemId, item.TransactionDate });
+
+        var stockInHeader = modelBuilder.Entity<StockInHeader>();
+        stockInHeader.ToTable("StockInHeaders");
+        stockInHeader.HasKey(item => item.Id);
+        stockInHeader.Property(item => item.StockNumber).HasMaxLength(30).IsRequired();
+        stockInHeader.Property(item => item.Supplier).HasMaxLength(120).IsRequired();
+        stockInHeader.Property(item => item.ReferenceNumber).HasMaxLength(120).IsRequired();
+        stockInHeader.Property(item => item.Remarks).HasMaxLength(500).IsRequired();
+        stockInHeader.Property(item => item.CreatedBy).HasMaxLength(100).IsRequired();
+        stockInHeader.Property(item => item.Status).HasMaxLength(30).IsRequired();
+        stockInHeader.HasIndex(item => item.StockNumber).IsUnique();
+
+        var stockInItem = modelBuilder.Entity<StockInItem>();
+        stockInItem.ToTable("StockInItems", table => table.HasCheckConstraint(
+            "CK_StockInItems_PositiveQuantity",
+            "[Quantity] > 0 AND [BalanceAfter] >= 0"));
+        stockInItem.HasKey(item => item.Id);
+        stockInItem.Property(item => item.InventoryItemId).HasMaxLength(20).IsRequired();
+        stockInItem.Property(item => item.EquipmentId).HasMaxLength(50).IsRequired();
+        stockInItem.Property(item => item.EquipmentNameSnapshot).HasMaxLength(120).IsRequired();
+        stockInItem.HasOne(item => item.StockInHeader)
+            .WithMany(item => item.Items)
+            .HasForeignKey(item => item.StockInHeaderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        stockInItem.HasOne(item => item.InventoryItem)
+            .WithMany()
+            .HasForeignKey(item => item.InventoryItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+        stockInItem.HasOne(item => item.Equipment)
+            .WithMany()
+            .HasForeignKey(item => item.EquipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        stockInItem.HasIndex(item => new { item.StockInHeaderId, item.InventoryItemId }).IsUnique();
     }
 }

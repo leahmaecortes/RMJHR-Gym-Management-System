@@ -16,7 +16,7 @@ public class EquipmentRepairHistory
     [Key]
     public long RepairHistoryId { get; set; }
 
-    [Required, StringLength(20)]
+    [Required, StringLength(50)]
     [ForeignKey(nameof(Equipment))]
     public string EquipmentId { get; set; } = string.Empty;
 

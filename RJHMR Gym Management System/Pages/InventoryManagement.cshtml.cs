@@ -9,8 +9,13 @@ namespace RJHMR_Gym_Management_System.Pages;
 public class InventoryManagementModel : PageModel
 {
     private readonly IInventoryService _inventoryService;
+    private readonly IStockInService _stockInService;
 
-    public InventoryManagementModel(IInventoryService inventoryService) => _inventoryService = inventoryService;
+    public InventoryManagementModel(IInventoryService inventoryService, IStockInService stockInService)
+    {
+        _inventoryService = inventoryService;
+        _stockInService = stockInService;
+    }
 
     [BindProperty(SupportsGet = true)]
     public string SearchTerm { get; set; } = string.Empty;
@@ -101,17 +106,18 @@ public class InventoryManagementModel : PageModel
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("StockIn");
         var isAjax = IsAjaxRequest();
+        ValidateStockInDelivery();
         if (!ModelState.IsValid)
             return InvalidSubmission("stockIn", isAjax);
 
-        var result = _inventoryService.StockIn(StockIn, User.Identity?.Name);
+        var result = _stockInService.CreateDelivery(StockIn, User.Identity?.Name);
         if (!result.Success)
         {
-            ModelState.AddModelError("StockIn.QuantityAdded", result.Message);
+            ModelState.AddModelError(string.Empty, result.Message);
             return InvalidSubmission("stockIn", isAjax);
         }
 
-        if (isAjax) return OperationResponse(result);
+        if (isAjax) return StockInOperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -191,9 +197,15 @@ public class InventoryManagementModel : PageModel
         if (!string.IsNullOrWhiteSpace(SearchTerm))
         {
             var search = SearchTerm.Trim();
+            var transactions = _inventoryService.GetTransactions();
+            var historyMatches = transactions
+                .Where(transaction => transaction.ReferenceNumber.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .Select(transaction => transaction.InventoryItemId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             filtered = filtered.Where(item =>
                 item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase));
+                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                historyMatches.Contains(item.Id));
         }
 
         return SortField.ToLowerInvariant() switch
@@ -234,6 +246,16 @@ public class InventoryManagementModel : PageModel
         activity = GetRecentActivityDetails()
     });
 
+    private JsonResult StockInOperationResponse(StockInOperationResult result) => new(new
+    {
+        success = true,
+        message = result.Message,
+        stockNumber = result.StockNumber,
+        items = (result.Items ?? Array.Empty<InventoryItemModel>()).Select(item => ToItemDetails(item, result.StockNumber)).ToArray(),
+        statistics = GetStatistics(),
+        activity = GetRecentActivityDetails()
+    });
+
     private object[] GetRecentActivityDetails() => _inventoryService.GetTransactions()
         .Take(8)
         .Select(transaction => new
@@ -243,6 +265,7 @@ public class InventoryManagementModel : PageModel
             quantity = transaction.Quantity,
             transactionDate = transaction.TransactionDate.ToString("MMM dd, yyyy HH:mm"),
             userName = transaction.UserName,
+            referenceNumber = transaction.ReferenceNumber,
             remarks = transaction.Remarks,
             balanceAfter = transaction.BalanceAfter
         })
@@ -266,7 +289,7 @@ public class InventoryManagementModel : PageModel
             .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "The value is invalid." : error.ErrorMessage)
             .ToArray());
 
-    private static object ToItemDetails(InventoryItemModel? item)
+    private static object ToItemDetails(InventoryItemModel? item, string referenceNumber = "")
     {
         if (item is null) return new { };
         return new
@@ -275,8 +298,28 @@ public class InventoryManagementModel : PageModel
             equipmentId = item.EquipmentId,
             itemName = item.ItemName,
             quantity = item.Quantity,
-            stockLevel = item.MinimumStockLevel
+            stockLevel = item.MinimumStockLevel,
+            availableQuantity = item.Equipment?.AvailableQuantity ?? item.Quantity,
+            referenceNumber
         };
+    }
+
+    private void ValidateStockInDelivery()
+    {
+        StockIn.Items = StockIn.Items
+            .Where(item => !string.IsNullOrWhiteSpace(item.ItemId) || item.QuantityAdded > 0)
+            .ToList();
+
+        if (StockIn.Items.Count == 0)
+            ModelState.AddModelError("StockIn.Items", "Add at least one equipment item before saving.");
+
+        var duplicateItem = StockIn.Items
+            .Select(item => item.ItemId?.Trim() ?? string.Empty)
+            .Where(itemId => !string.IsNullOrWhiteSpace(itemId))
+            .GroupBy(itemId => itemId, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicateItem is not null)
+            ModelState.AddModelError("StockIn.Items", "Duplicate equipment rows are not allowed in the same delivery.");
     }
 
     private bool CanManageAccess() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager");

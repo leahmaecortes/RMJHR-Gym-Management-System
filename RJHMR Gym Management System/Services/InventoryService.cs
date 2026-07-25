@@ -154,7 +154,24 @@ public sealed class InventoryService : IInventoryService
             var transactions = _db.InventoryTransactions
                 .Where(entry => entry.InventoryItemId == item.Id)
                 .ToList();
+            var stockInItems = _db.StockInItems
+                .Where(entry => entry.InventoryItemId == item.Id)
+                .ToList();
+            var stockInHeaderIds = stockInItems
+                .Select(entry => entry.StockInHeaderId)
+                .Distinct()
+                .ToList();
+            var emptyStockInHeaderIds = stockInHeaderIds
+                .Where(headerId => !_db.StockInItems.Any(entry =>
+                    entry.StockInHeaderId == headerId && entry.InventoryItemId != item.Id))
+                .ToList();
+            var emptyStockInHeaders = _db.StockInHeaders
+                .Where(header => emptyStockInHeaderIds.Contains(header.Id))
+                .ToList();
+
             _db.InventoryTransactions.RemoveRange(transactions);
+            _db.StockInItems.RemoveRange(stockInItems);
+            _db.StockInHeaders.RemoveRange(emptyStockInHeaders);
             _db.InventoryItems.Remove(item);
             SaveAndCommit(transaction);
             return Success("Inventory record deleted successfully.");
@@ -174,12 +191,6 @@ public sealed class InventoryService : IInventoryService
             transaction.Rollback();
             return Failure("The inventory record could not be deleted. Please try again.");
         }
-    }
-
-    public InventoryOperationResult StockIn(InventoryStockInForm form, string? userName)
-    {
-        if (form.QuantityAdded < 1) return Failure("Quantity added must be at least 1.");
-        return ChangeQuantity(form.ItemId, form.QuantityAdded, "Stock In", "Stock-in quantity received.", userName, form.ReferenceNumber);
     }
 
     public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)

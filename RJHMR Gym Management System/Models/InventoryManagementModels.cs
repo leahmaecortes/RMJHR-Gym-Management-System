@@ -10,7 +10,7 @@ namespace RJHMR_Gym_Management_System.Models
         public string Id { get; set; } = string.Empty;
 
         [Required]
-        [StringLength(20)]
+        [StringLength(50)]
         [ForeignKey(nameof(Equipment))]
         public string EquipmentId { get; set; } = string.Empty;
 
@@ -88,10 +88,81 @@ namespace RJHMR_Gym_Management_System.Models
         public int BalanceAfter { get; set; }
     }
 
+    public static class StockInStatuses
+    {
+        public const string Completed = "Completed";
+    }
+
+    public class StockInHeader
+    {
+        [Key]
+        public long Id { get; set; }
+
+        [Required]
+        [StringLength(30)]
+        public string StockNumber { get; set; } = string.Empty;
+
+        [Required]
+        public DateTime DeliveryDate { get; set; }
+
+        [StringLength(120)]
+        public string Supplier { get; set; } = string.Empty;
+
+        [StringLength(120)]
+        public string ReferenceNumber { get; set; } = string.Empty;
+
+        [StringLength(500)]
+        public string Remarks { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string CreatedBy { get; set; } = string.Empty;
+
+        public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
+
+        public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
+
+        [StringLength(30)]
+        public string Status { get; set; } = StockInStatuses.Completed;
+
+        public ICollection<StockInItem> Items { get; set; } = new List<StockInItem>();
+    }
+
+    public class StockInItem
+    {
+        [Key]
+        public long Id { get; set; }
+
+        public long StockInHeaderId { get; set; }
+
+        public StockInHeader? StockInHeader { get; set; }
+
+        [Required]
+        [StringLength(20)]
+        public string InventoryItemId { get; set; } = string.Empty;
+
+        public InventoryItem? InventoryItem { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        public string EquipmentId { get; set; } = string.Empty;
+
+        public Equipment? Equipment { get; set; }
+
+        [Required]
+        [StringLength(120)]
+        public string EquipmentNameSnapshot { get; set; } = string.Empty;
+
+        [Required]
+        [Range(1, int.MaxValue)]
+        public int Quantity { get; set; }
+
+        public int BalanceAfter { get; set; }
+    }
+
     public class InventoryItemForm
     {
         [Required]
-        [StringLength(20)]
+        [StringLength(50)]
         public string EquipmentId { get; set; } = string.Empty;
 
         [Required]
@@ -118,7 +189,7 @@ namespace RJHMR_Gym_Management_System.Models
         public int MinimumStockLevel { get; set; }
     }
 
-    public class InventoryStockInForm
+    public class InventoryStockInItemForm
     {
         [Required]
         public string ItemId { get; set; } = string.Empty;
@@ -126,9 +197,23 @@ namespace RJHMR_Gym_Management_System.Models
         [Required]
         [Range(1, int.MaxValue, ErrorMessage = "Quantity added must be at least 1")]
         public int QuantityAdded { get; set; }
+    }
 
-        [StringLength(80)]
+    public class InventoryStockInForm
+    {
+        [Required(ErrorMessage = "Delivery date is required.")]
+        public DateTime DeliveryDate { get; set; } = DateTime.Today;
+
+        [StringLength(120)]
+        public string Supplier { get; set; } = string.Empty;
+
+        [StringLength(120)]
         public string ReferenceNumber { get; set; } = string.Empty;
+
+        [StringLength(500)]
+        public string Remarks { get; set; } = string.Empty;
+
+        public List<InventoryStockInItemForm> Items { get; set; } = new();
     }
 
     public class InventoryStockOutForm

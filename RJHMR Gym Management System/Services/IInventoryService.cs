@@ -14,7 +14,6 @@ public interface IInventoryService
     InventoryOperationResult Add(InventoryItemForm form, string? userName);
     InventoryOperationResult Update(InventoryEditForm form, string? userName);
     InventoryOperationResult Delete(string id);
-    InventoryOperationResult StockIn(InventoryStockInForm form, string? userName);
     InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName);
     InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName);
 }

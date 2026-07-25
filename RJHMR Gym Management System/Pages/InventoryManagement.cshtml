@@ -107,7 +107,7 @@
         <div class="d-flex justify-content-between align-items-center mb-4"><div class="text-muted small">Page @Model.PageIndex of @Model.TotalPages</div><nav><ul class="pagination mb-0">@for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++) { <li class="page-item @(pageNumber == Model.PageIndex ? "active" : "")"><a class="page-link" asp-page="/InventoryManagement" asp-route-SearchTerm="@Model.SearchTerm" asp-route-SortField="@Model.SortField" asp-route-SortDirection="@Model.SortDirection" asp-route-PageIndex="@pageNumber">@pageNumber</a></li> }</ul></nav></div>
     }
 
-    <div class="activity-card p-4 mb-4"><div class="section-heading">Recent Inventory Activity</div><div class="table-responsive"><table class="table table-borderless align-middle m-0"><tbody id="recentInventoryActivityBody">@foreach (var transaction in Model.RecentActivity) { <tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">@transaction.ItemName</div><small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName</small></td><td class="text-center">@if (transaction.Type == "Stock In") { <span class="history-badge history-in">@transaction.Type</span> } else if (transaction.Type == "Stock Out") { <span class="history-badge history-out">@transaction.Type</span> } else { <span class="history-badge history-adjust">@transaction.Type</span> }</td><td class="text-end fw-bold text-dark">@transaction.Quantity</td><td class="text-end pe-0 text-muted">@transaction.Remarks</td></tr> }</tbody></table></div></div>
+    <div class="activity-card p-4 mb-4"><div class="section-heading">Recent Inventory Activity</div><div class="table-responsive"><table class="table table-borderless align-middle m-0"><tbody id="recentInventoryActivityBody">@foreach (var transaction in Model.RecentActivity) { <tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">@transaction.ItemName</div><small class="text-muted">@transaction.TransactionDate.ToString("MMM dd, yyyy") &middot; @transaction.UserName@if (!string.IsNullOrWhiteSpace(transaction.ReferenceNumber)) { <span> &middot; @transaction.ReferenceNumber</span> }</small></td><td class="text-center">@if (transaction.Type == "Stock In") { <span class="history-badge history-in">@transaction.Type</span> } else if (transaction.Type == "Stock Out") { <span class="history-badge history-out">@transaction.Type</span> } else { <span class="history-badge history-adjust">@transaction.Type</span> }</td><td class="text-end fw-bold text-dark">@transaction.Quantity</td><td class="text-end pe-0 text-muted">@transaction.Remarks</td></tr> }</tbody></table></div></div>
 </div>
 
 <div class="modal fade" id="viewItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 520px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Inventory Details</h5><small class="text-muted" id="viewItemId"></small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body px-4 py-3"><div class="row g-3"><div class="col-12"><div class="text-muted small">Equipment Name</div><div class="fw-semibold" id="viewItemName"></div></div><div class="col-md-6"><div class="text-muted small">Quantity</div><div class="fw-semibold" id="viewItemQuantity"></div></div><div class="col-md-6"><div class="text-muted small">Stock Level</div><div class="fw-semibold" id="viewItemStockLevel"></div></div></div></div></div></div></div>
@@ -116,7 +116,7 @@
 
 <div class="modal fade" id="editItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Edit Inventory</h5><small class="text-muted">Update stock tracking details</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="UpdateItem" id="editInventoryForm" data-inventory-operation="true"><input type="hidden" asp-for="SelectedItem.Id" id="editItemId" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label class="form-label fw-semibold">Equipment</label><input id="editEquipmentName" class="form-control" readonly /></div><div class="col-md-6"><label asp-for="SelectedItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="SelectedItem.Quantity" id="editQuantity" type="number" min="0" step="1" class="form-control" /><span asp-validation-for="SelectedItem.Quantity" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="SelectedItem.MinimumStockLevel" class="form-label fw-semibold">Stock Level *</label><input asp-for="SelectedItem.MinimumStockLevel" id="editStockLevel" type="number" min="0" step="1" class="form-control" /><span asp-validation-for="SelectedItem.MinimumStockLevel" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Changes</button></div></form></div></div></div>
 
-<div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In</h5><small class="text-muted">Increase inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockIn" id="stockInForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockIn.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockIn.ItemId" id="stockInItemId" class="form-select" onchange="updateStockInPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@item.ItemName (@item.Quantity)</option> }</select><span asp-validation-for="StockIn.ItemId" class="text-danger small"></span><div class="form-text">Current quantity: <span id="stockInCurrentQuantity">-</span></div></div><div class="col-12"><label asp-for="StockIn.QuantityAdded" class="form-label fw-semibold">Quantity to Add *</label><input asp-for="StockIn.QuantityAdded" id="stockInQuantityAdded" type="number" min="1" step="1" class="form-control" oninput="updateStockInPreview()" /><span asp-validation-for="StockIn.QuantityAdded" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.ReferenceNumber" class="form-label fw-semibold">Reference Number</label><input asp-for="StockIn.ReferenceNumber" class="form-control" /><span asp-validation-for="StockIn.ReferenceNumber" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Stock In</button></div></form></div></div></div>
+<div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In</h5><small class="text-muted">Create one delivery list for multiple equipment items</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockIn" id="stockInForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-md-6"><label class="form-label fw-semibold">Stock Number</label><input class="form-control" value="Generated automatically" readonly /></div><div class="col-md-6"><label asp-for="StockIn.DeliveryDate" class="form-label fw-semibold">Delivery Date *</label><input asp-for="StockIn.DeliveryDate" id="stockInDeliveryDate" type="date" class="form-control" /><span asp-validation-for="StockIn.DeliveryDate" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockIn.Supplier" class="form-label fw-semibold">Supplier</label><input asp-for="StockIn.Supplier" class="form-control" maxlength="120" /><span asp-validation-for="StockIn.Supplier" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockIn.ReferenceNumber" class="form-label fw-semibold">Reference Number</label><input asp-for="StockIn.ReferenceNumber" class="form-control" maxlength="120" /><span asp-validation-for="StockIn.ReferenceNumber" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.Remarks" class="form-label fw-semibold">Remarks</label><textarea asp-for="StockIn.Remarks" class="form-control" rows="2" maxlength="500"></textarea><span asp-validation-for="StockIn.Remarks" class="text-danger small"></span></div><div class="col-md-7"><label class="form-label fw-semibold">Inventory Item *</label><select id="stockInItemId" class="form-select" onchange="updateStockInPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-name="@item.ItemName" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@item.ItemName (@item.Quantity)</option> }</select><div class="form-text">Current quantity: <span id="stockInCurrentQuantity">-</span></div></div><div class="col-md-3"><label class="form-label fw-semibold">Quantity *</label><input id="stockInQuantityAdded" type="number" min="1" step="1" class="form-control" oninput="updateStockInPreview()" /></div><div class="col-md-2 d-flex align-items-end"><button type="button" class="btn btn-primary w-100" onclick="addStockInDeliveryItem()">Add Item</button></div><div class="col-12"><span data-valmsg-for="StockIn.Items" class="text-danger small"></span><div id="stockInItemMessage" class="text-danger small"></div><div class="table-responsive mt-2"><table class="table align-middle mb-0"><thead><tr><th>Equipment</th><th style="width: 160px;">Quantity</th><th class="text-end" style="width: 120px;">Actions</th></tr></thead><tbody id="stockInDeliveryItemsBody"><tr id="stockInEmptyRow"><td colspan="3" class="text-muted text-center py-3">No equipment items added.</td></tr></tbody></table></div><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">Total equipment rows: <span id="stockInTotalItems">0</span></small><small class="text-muted">Total delivered quantity: <span id="stockInTotalQuantity">0</span></small></div></div></div><div id="stockInItemsFields"></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Stock In</button></div></form></div></div></div>
 
 <div class="modal fade" id="stockOutModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock Out</h5><small class="text-muted">Decrease inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockOut" id="stockOutForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockOut.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockOut.ItemId" id="stockOutItemId" class="form-select" onchange="updateStockOutPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { <option value="@item.Id" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@item.ItemName (@(item.Equipment?.AvailableQuantity ?? item.Quantity) available)</option> }</select><span asp-validation-for="StockOut.ItemId" class="text-danger small"></span><div class="form-text">Available quantity: <span id="stockOutAvailableQuantity">-</span></div></div><div class="col-12"><label asp-for="StockOut.QuantityRemoved" class="form-label fw-semibold">Quantity to Remove *</label><input asp-for="StockOut.QuantityRemoved" id="stockOutQuantityRemoved" type="number" min="1" step="1" class="form-control" oninput="updateStockOutPreview()" /><span asp-validation-for="StockOut.QuantityRemoved" class="text-danger small"></span><div id="stockOutPreviewMessage" class="text-danger small"></div></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Stock Out</button></div></form></div></div></div>
 
@@ -160,6 +160,7 @@
                         if (form.dataset.submitting !== 'true') {
                             form.reset();
                             clearFormValidation(form);
+                            if (form.id === 'stockInForm') clearStockInDeliveryItems();
                             updateOperationPreviews();
                         }
                     });
@@ -182,6 +183,7 @@
 
             var form = event.currentTarget;
             if (form.dataset.submitting === 'true') return;
+            if (form.id === 'stockInForm' && !prepareStockInDeliverySubmission()) return;
             if (window.jQuery && !window.jQuery(form).valid()) return;
             if (!form.checkValidity()) {
                 form.reportValidity();
@@ -282,10 +284,16 @@
                 updateInventoryRow(result.item, false);
                 updateInventoryOperationOptions(result.item);
             }
+            (result.items || []).forEach(function (item) {
+                if (result.stockNumber && !item.referenceNumber) item.referenceNumber = result.stockNumber;
+                updateInventoryRow(item, false);
+                updateInventoryOperationOptions(item);
+            });
             updateInventoryStatistics(result.statistics);
             renderRecentActivity(result.activity);
             updateStockActionAvailability();
             form.reset();
+            if (form.id === 'stockInForm') clearStockInDeliveryItems();
             clearFormValidation(form);
             updateOperationPreviews();
 
@@ -358,6 +366,7 @@
 
                 option.dataset.quantity = item.quantity;
                 option.dataset.availableQuantity = item.availableQuantity ?? item.quantity;
+                option.dataset.name = item.itemName || '';
                 option.textContent = selectId === 'stockOutItemId'
                     ? item.itemName + ' (' + (item.availableQuantity ?? item.quantity) + ' available)'
                     : item.itemName + ' (' + item.quantity + ')';
@@ -390,6 +399,109 @@
             var option = selectedInventoryOption('stockInItemId');
             var target = document.getElementById('stockInCurrentQuantity');
             if (target) target.innerText = option && option.value ? option.dataset.quantity || '0' : '-';
+        }
+
+        var stockInDeliveryItems = [];
+
+        function addStockInDeliveryItem() {
+            var select = document.getElementById('stockInItemId');
+            var quantityInput = document.getElementById('stockInQuantityAdded');
+            var message = document.getElementById('stockInItemMessage');
+            var option = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+            var itemId = option && option.value ? option.value : '';
+            var quantity = quantityInput && quantityInput.value !== '' ? Number(quantityInput.value) : 0;
+
+            if (message) message.innerText = '';
+            if (!itemId) {
+                if (message) message.innerText = 'Select an inventory item.';
+                return;
+            }
+            if (!Number.isInteger(quantity) || quantity < 1) {
+                if (message) message.innerText = 'Quantity added must be at least 1.';
+                return;
+            }
+            if (stockInDeliveryItems.some(function (item) { return item.itemId === itemId; })) {
+                if (message) message.innerText = 'Duplicate equipment rows are not allowed in the same delivery.';
+                return;
+            }
+
+            stockInDeliveryItems.push({
+                itemId: itemId,
+                itemName: option.dataset.name || option.textContent,
+                currentQuantity: Number(option.dataset.quantity || 0),
+                quantity: quantity
+            });
+
+            select.value = '';
+            if (quantityInput) quantityInput.value = '';
+            updateStockInPreview();
+            renderStockInDeliveryItems();
+        }
+
+        function changeStockInDeliveryQuantity(itemId, value) {
+            var quantity = Number(value);
+            var item = stockInDeliveryItems.find(function (existing) { return existing.itemId === itemId; });
+            if (!item) return;
+            item.quantity = Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
+            renderStockInDeliveryItems();
+        }
+
+        function removeStockInDeliveryItem(itemId) {
+            stockInDeliveryItems = stockInDeliveryItems.filter(function (item) { return item.itemId !== itemId; });
+            renderStockInDeliveryItems();
+        }
+
+        function clearStockInDeliveryItems() {
+            stockInDeliveryItems = [];
+            var fields = document.getElementById('stockInItemsFields');
+            if (fields) fields.innerHTML = '';
+            var message = document.getElementById('stockInItemMessage');
+            if (message) message.innerText = '';
+            renderStockInDeliveryItems();
+        }
+
+        function renderStockInDeliveryItems() {
+            var body = document.getElementById('stockInDeliveryItemsBody');
+            var totalItems = document.getElementById('stockInTotalItems');
+            var totalQuantity = document.getElementById('stockInTotalQuantity');
+            if (!body) return;
+
+            if (!stockInDeliveryItems.length) {
+                body.innerHTML = '<tr id="stockInEmptyRow"><td colspan="3" class="text-muted text-center py-3">No equipment items added.</td></tr>';
+            } else {
+                body.innerHTML = stockInDeliveryItems.map(function (item) {
+                    var itemId = escapeHtml(item.itemId);
+                    var jsId = escapeJavaScriptString(item.itemId);
+                    return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.itemName) + '</div><small class="text-muted">Current quantity: ' + item.currentQuantity + '</small></td>' +
+                        '<td><input type="number" min="1" step="1" class="form-control" value="' + item.quantity + '" onchange="changeStockInDeliveryQuantity(\'' + jsId + '\', this.value)" /></td>' +
+                        '<td class="text-end"><button type="button" class="action-btn action-delete" title="Remove item" onclick="removeStockInDeliveryItem(\'' + jsId + '\')"><i class="bi bi-trash"></i></button></td></tr>';
+                }).join('');
+            }
+
+            if (totalItems) totalItems.innerText = stockInDeliveryItems.length;
+            if (totalQuantity) totalQuantity.innerText = stockInDeliveryItems.reduce(function (sum, item) { return sum + item.quantity; }, 0);
+        }
+
+        function prepareStockInDeliverySubmission() {
+            var message = document.getElementById('stockInItemMessage');
+            if (message) message.innerText = '';
+
+            if (!stockInDeliveryItems.length) {
+                if (message) message.innerText = 'Add at least one equipment item before saving.';
+                return false;
+            }
+            if (stockInDeliveryItems.some(function (item) { return !Number.isInteger(item.quantity) || item.quantity < 1; })) {
+                if (message) message.innerText = 'Quantity added must be at least 1.';
+                return false;
+            }
+
+            var fields = document.getElementById('stockInItemsFields');
+            if (!fields) return true;
+            fields.innerHTML = stockInDeliveryItems.map(function (item, index) {
+                return '<input type="hidden" name="StockIn.Items[' + index + '].ItemId" value="' + escapeHtml(item.itemId) + '">' +
+                    '<input type="hidden" name="StockIn.Items[' + index + '].QuantityAdded" value="' + item.quantity + '">';
+            }).join('');
+            return true;
         }
 
         function updateStockOutPreview() {
@@ -462,6 +574,7 @@
             row.dataset.itemName = item.itemName || '';
             row.dataset.quantity = item.quantity;
             row.dataset.stockLevel = item.stockLevel;
+            row.dataset.referenceNumber = item.referenceNumber || '';
 
             var tokenInput = document.querySelector('form[data-inventory-operation="true"] input[name="__RequestVerificationToken"]');
             var token = tokenInput ? tokenInput.value : '';
@@ -529,14 +642,15 @@
 
             body.innerHTML = activity.map(function (transaction) {
                 var badgeClass = transaction.type === 'Stock In' ? 'history-in' : transaction.type === 'Stock Out' ? 'history-out' : 'history-adjust';
-                return '<tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">' + escapeHtml(transaction.itemName) + '</div><small class="text-muted">' + escapeHtml(transaction.transactionDate) + ' &middot; ' + escapeHtml(transaction.userName) + '</small></td><td class="text-center"><span class="history-badge ' + badgeClass + '">' + escapeHtml(transaction.type) + '</span></td><td class="text-end fw-bold text-dark">' + transaction.quantity + '</td><td class="text-end pe-0 text-muted">' + escapeHtml(transaction.remarks) + '</td></tr>';
+                var reference = transaction.referenceNumber ? ' &middot; ' + escapeHtml(transaction.referenceNumber) : '';
+                return '<tr class="border-bottom" style="border-color: #f1f5f9 !important;"><td class="ps-0 py-3"><div class="fw-bold text-dark">' + escapeHtml(transaction.itemName) + '</div><small class="text-muted">' + escapeHtml(transaction.transactionDate) + ' &middot; ' + escapeHtml(transaction.userName) + reference + '</small></td><td class="text-center"><span class="history-badge ' + badgeClass + '">' + escapeHtml(transaction.type) + '</span></td><td class="text-end fw-bold text-dark">' + transaction.quantity + '</td><td class="text-end pe-0 text-muted">' + escapeHtml(transaction.remarks) + '</td></tr>';
             }).join('');
         }
 
         function matchesInventoryFilters(item) {
             var searchInput = document.querySelector('input[name="SearchTerm"]');
             var searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            var searchable = [item.itemName, item.id].filter(Boolean).join(' ').toLowerCase();
+            var searchable = [item.itemName, item.id, item.referenceNumber].filter(Boolean).join(' ').toLowerCase();
             return !searchTerm || searchable.indexOf(searchTerm) >= 0;
         }
 

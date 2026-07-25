@@ -25,8 +25,8 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.Equipment", b =>
                 {
                     b.Property<string>("EquipmentId")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("EquipmentId");
 
                     b.Property<string>("AssetNumber")
@@ -185,8 +185,8 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
 
                     b.Property<string>("EquipmentId")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("EquipmentNameSnapshot")
                         .IsRequired()
@@ -243,8 +243,8 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
 
                     b.Property<string>("EquipmentId")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -353,6 +353,108 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.StockInHeader", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DeliveryDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LastUpdated")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Remarks")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("StockNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockNumber")
+                        .IsUnique();
+
+                    b.ToTable("StockInHeaders", (string)null);
+                });
+
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.StockInItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BalanceAfter")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EquipmentId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("EquipmentNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("InventoryItemId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<long>("StockInHeaderId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId");
+
+                    b.HasIndex("InventoryItemId");
+
+                    b.HasIndex("StockInHeaderId", "InventoryItemId")
+                        .IsUnique();
+
+                    b.ToTable("StockInItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockInItems_PositiveQuantity", "[Quantity] > 0 AND [BalanceAfter] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.EquipmentRepairHistory", b =>
                 {
                     b.HasOne("RJHMR_Gym_Management_System.Models.Equipment", "Equipment")
@@ -386,6 +488,33 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                     b.Navigation("InventoryItem");
                 });
 
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.StockInItem", b =>
+                {
+                    b.HasOne("RJHMR_Gym_Management_System.Models.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RJHMR_Gym_Management_System.Models.InventoryItem", "InventoryItem")
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RJHMR_Gym_Management_System.Models.StockInHeader", "StockInHeader")
+                        .WithMany("Items")
+                        .HasForeignKey("StockInHeaderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("InventoryItem");
+
+                    b.Navigation("StockInHeader");
+                });
+
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.Equipment", b =>
                 {
                     b.Navigation("Category");
@@ -396,6 +525,11 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
             modelBuilder.Entity("RJHMR_Gym_Management_System.Models.EquipmentCategory", b =>
                 {
                     b.Navigation("Equipment");
+                });
+
+            modelBuilder.Entity("RJHMR_Gym_Management_System.Models.StockInHeader", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

@@ -14,7 +14,7 @@ namespace RJHMR_Gym_Management_System.Models
     public class Equipment
     {
         [Key]
-        [StringLength(20)]
+        [StringLength(50)]
         public string EquipmentId { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Equipment Name is required")]
