@@ -47,10 +47,10 @@ public sealed record StockReportDeliveryDetails(
 public sealed record StockReportItemDetails(
     string EquipmentId,
     string EquipmentName,
+    string Description,
     int Quantity,
     int PreviousQuantity,
-    int NewQuantity,
-    string Description);
+    int NewQuantity);
 
 public interface IStockReportService
 {

@@ -58,6 +58,7 @@ public sealed class StockReportService : IStockReportService
 
         var headers = await query
             .Include(header => header.Items)
+                .ThenInclude(item => item.Equipment)
             .OrderByDescending(header => header.DeliveryDate)
             .ThenByDescending(header => header.Id)
             .ToListAsync();
@@ -70,7 +71,10 @@ public sealed class StockReportService : IStockReportService
                 StockIn,
                 string.Join(", ", header.Items
                     .OrderBy(item => item.EquipmentNameSnapshot)
-                    .Select(item => item.EquipmentNameSnapshot + " (" + item.Quantity + ")")),
+                    .Select(item => FormatItemPreview(
+                        item.EquipmentNameSnapshot,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description,
+                        item.Quantity))),
                 header.Items.Count,
                 header.Items.Sum(item => item.Quantity),
                 header.Supplier,
@@ -84,6 +88,8 @@ public sealed class StockReportService : IStockReportService
     private async Task<List<StockReportDeliverySummary>> GetTransactionSummariesAsync(StockReportFilter filter)
     {
         var query = _db.InventoryTransactions.AsNoTracking()
+            .Include(item => item.InventoryItem)
+                .ThenInclude(item => item!.Equipment)
             .Where(item => item.Type != StockIn && item.Type != InitialStock);
 
         if (filter.DeliveryDate.HasValue)
@@ -99,6 +105,7 @@ public sealed class StockReportService : IStockReportService
             query = query.Where(item =>
                 item.ReferenceNumber.Contains(search) ||
                 item.ItemName.Contains(search) ||
+                (item.InventoryItem != null && item.InventoryItem.Equipment != null && item.InventoryItem.Equipment.Description.Contains(search)) ||
                 item.InventoryItemId.Contains(search));
         }
 
@@ -116,6 +123,7 @@ public sealed class StockReportService : IStockReportService
                 item.TransactionDate,
                 item.ReferenceNumber,
                 item.ItemName,
+                Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description,
                 item.Quantity,
                 item.UserName,
                 item.Remarks
@@ -133,7 +141,7 @@ public sealed class StockReportService : IStockReportService
                     reference,
                     first.TransactionDate,
                     first.Type,
-                    string.Join(", ", group.OrderBy(item => item.ItemName).Select(item => item.ItemName + " (" + item.Quantity + ")")),
+                    string.Join(", ", group.OrderBy(item => item.ItemName).Select(item => FormatItemPreview(item.ItemName, item.Description, item.Quantity))),
                     group.Count(),
                     group.Sum(item => item.Quantity),
                     string.Empty,
@@ -165,10 +173,10 @@ public sealed class StockReportService : IStockReportService
                     .Select(item => new StockReportItemDetails(
                         item.EquipmentId,
                         item.EquipmentNameSnapshot,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description,
                         item.Quantity,
                         item.BalanceAfter - item.Quantity,
-                        item.BalanceAfter,
-                        header.Remarks))
+                        item.BalanceAfter))
                     .ToList()))
             .FirstOrDefaultAsync();
     }
@@ -177,6 +185,7 @@ public sealed class StockReportService : IStockReportService
     {
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
+                .ThenInclude(item => item!.Equipment)
             .Where(item => item.Type != StockIn && item.Type != InitialStock);
 
         if (deliveryReference.StartsWith("TXN-", StringComparison.OrdinalIgnoreCase) &&
@@ -200,6 +209,7 @@ public sealed class StockReportService : IStockReportService
                 item.InventoryItemId,
                 EquipmentId = item.InventoryItem == null ? string.Empty : item.InventoryItem.EquipmentId,
                 item.ItemName,
+                Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description,
                 item.Type,
                 item.Quantity,
                 item.TransactionDate,
@@ -227,10 +237,10 @@ public sealed class StockReportService : IStockReportService
             transactions.Select(item => new StockReportItemDetails(
                 item.EquipmentId,
                 item.ItemName,
+                item.Description,
                 item.Quantity,
                 CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter),
-                item.BalanceAfter,
-                item.Remarks))
+                item.BalanceAfter))
                 .ToList());
     }
 
@@ -265,6 +275,14 @@ public sealed class StockReportService : IStockReportService
             return Math.Max(0, balanceAfter - quantity);
 
         return balanceAfter;
+    }
+
+    private static string FormatItemPreview(string equipmentName, string description, int quantity)
+    {
+        var displayName = string.IsNullOrWhiteSpace(description)
+            ? equipmentName
+            : $"{equipmentName} - {description}";
+        return $"{displayName} ({quantity})";
     }
 
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;

@@ -15,17 +15,23 @@ public sealed class EquipmentService : IEquipmentService
 
     public EquipmentDashboard GetDashboard(string? searchTerm = null)
     {
-        var all = _db.Equipment
+        var query = _db.Equipment
             .Include(item => item.Category)
-            .AsNoTracking()
-            .ToList();
+            .AsNoTracking();
+
+        var all = query.ToList();
 
         var normalizedSearch = searchTerm?.Trim();
-        var items = string.IsNullOrWhiteSpace(normalizedSearch)
-            ? all
-            : all.Where(item => item.EquipmentId.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase) ||
-                               item.EquipmentName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase) ||
-                               item.Category.CategoryName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (!string.IsNullOrWhiteSpace(normalizedSearch))
+        {
+            query = query.Where(item =>
+                item.EquipmentId.Contains(normalizedSearch) ||
+                item.EquipmentName.Contains(normalizedSearch) ||
+                item.Description.Contains(normalizedSearch) ||
+                item.Category.CategoryName.Contains(normalizedSearch));
+        }
+
+        var items = query.ToList();
 
         return new EquipmentDashboard(
             items.OrderByDescending(item => EquipmentNumber(item.EquipmentId)).ThenBy(item => item.EquipmentName).Select(item => CloneEquipment(item)).ToList(),
@@ -167,10 +173,27 @@ public sealed class EquipmentService : IEquipmentService
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public EquipmentOperationResult Add(string name, int categoryId)
+    public bool EquipmentExists(string name, string description, int categoryId, string? excludingId = null)
     {
-        var normalizedName = name?.Trim() ?? string.Empty;
+        var normalizedName = Normalize(name);
+        var normalizedDescription = Normalize(description);
+        var normalizedId = excludingId?.Trim();
+        var comparisonName = normalizedName.ToUpperInvariant();
+        var comparisonDescription = normalizedDescription.ToUpperInvariant();
+        return _db.Equipment.Any(item =>
+            item.CategoryId == categoryId &&
+            item.EquipmentName.ToUpper() == comparisonName &&
+            item.Description.ToUpper() == comparisonDescription &&
+            (normalizedId == null || item.EquipmentId != normalizedId));
+    }
+
+    public EquipmentOperationResult Add(string name, string description, int categoryId)
+    {
+        var normalizedName = Normalize(name);
+        var normalizedDescription = Normalize(description);
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+        if (string.IsNullOrWhiteSpace(normalizedDescription)) return Failure("Description is required.");
+        if (normalizedDescription.Length > 200) return Failure("Description cannot exceed 200 characters.");
         if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -191,12 +214,14 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
 
             var category = FindAvailableCategory(categoryId);
             if (category is null) return Failure("Please select an active equipment category.");
-            if (NameExists(normalizedName)) return Failure("An equipment item with this name already exists.");
+            if (EquipmentExists(normalizedName, normalizedDescription, categoryId))
+                return Failure("An equipment item with this name, description, and category already exists.");
 
             var equipment = new Equipment
             {
                 EquipmentId = GenerateNextId(),
                 EquipmentName = normalizedName,
+                Description = normalizedDescription,
                 CategoryId = categoryId,
                 Category = category
             };
@@ -220,11 +245,14 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         }
     }
 
-    public EquipmentOperationResult Update(string id, string name, int categoryId, int totalQuantity)
+    public EquipmentOperationResult Update(string id, string name, string description, int categoryId, int totalQuantity)
     {
         var normalizedId = id?.Trim() ?? string.Empty;
-        var normalizedName = name?.Trim() ?? string.Empty;
+        var normalizedName = Normalize(name);
+        var normalizedDescription = Normalize(description);
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
+        if (string.IsNullOrWhiteSpace(normalizedDescription)) return Failure("Description is required.");
+        if (normalizedDescription.Length > 200) return Failure("Description cannot exceed 200 characters.");
         if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -234,10 +262,11 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             if (category is null) return Failure("Please select an active equipment category.");
             var equipment = FindForUpdate(normalizedId);
             if (equipment is null) return Failure("The selected equipment was not found.");
-            if (_db.Equipment.Any(item => item.EquipmentId != normalizedId && item.EquipmentName == normalizedName))
-                return Failure("An equipment item with this name already exists.");
+            if (EquipmentExists(normalizedName, normalizedDescription, categoryId, normalizedId))
+                return Failure("An equipment item with this name, description, and category already exists.");
 
             equipment.EquipmentName = normalizedName;
+            equipment.Description = normalizedDescription;
             equipment.CategoryId = categoryId;
             equipment.Category = category;
             equipment.SetTotalQuantityFromInventory(totalQuantity);
@@ -611,6 +640,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         id.StartsWith("INV-", StringComparison.OrdinalIgnoreCase) && int.TryParse(id[4..], out var number) ? number : 0;
 
     private static string BuildInventoryId(int number) => $"INV-{number:D3}";
+    private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
 
     private static EquipmentOperationResult Success(string message, Equipment? equipment = null) => new(true, message, equipment);
     private static EquipmentOperationResult Failure(string message) => new(false, message);

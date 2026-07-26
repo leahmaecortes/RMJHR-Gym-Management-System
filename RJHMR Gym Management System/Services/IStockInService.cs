@@ -21,6 +21,7 @@ public sealed record StockInDeliverySummary(
 public sealed record StockInDeliveryItemDetails(
     string EquipmentId,
     string EquipmentName,
+    string Description,
     int Quantity,
     int BalanceAfter);
 

@@ -39,16 +39,20 @@ public class EquipmentModel : PageModel
     {
         RemoveUnrelatedModelStateErrors("NewEquipment");
         var name = NewEquipment.EquipmentName?.Trim() ?? string.Empty;
+        var description = NewEquipment.Description?.Trim() ?? string.Empty;
         var categoryId = NewEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "Equipment Name is required.");
-        else if (_equipmentService.NameExists(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "An equipment item with this name already exists.");
+        if (string.IsNullOrWhiteSpace(description)) ModelState.AddModelError("NewEquipment.Description", "Description is required.");
+        else if (description.Length > 200) ModelState.AddModelError("NewEquipment.Description", "Description cannot exceed 200 characters.");
         if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
             ModelState.AddModelError("NewEquipment.CategoryId", "Please select an active equipment category.");
+        if (ModelState.IsValid && _equipmentService.EquipmentExists(name, description, categoryId))
+            ModelState.AddModelError("NewEquipment.EquipmentName", "An equipment item with this name, description, and category already exists.");
 
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Add(name, categoryId);
+        var result = _equipmentService.Add(name, description, categoryId);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
@@ -83,18 +87,22 @@ public class EquipmentModel : PageModel
         RemoveUnrelatedModelStateErrors("SelectedEquipment");
         var id = SelectedEquipment.EquipmentId?.Trim() ?? string.Empty;
         var name = SelectedEquipment.EquipmentName?.Trim() ?? string.Empty;
+        var description = SelectedEquipment.Description?.Trim() ?? string.Empty;
         var categoryId = SelectedEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(id)) ModelState.AddModelError("SelectedEquipment.EquipmentId", "Equipment ID is required.");
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "Equipment Name is required.");
+        if (string.IsNullOrWhiteSpace(description)) ModelState.AddModelError("SelectedEquipment.Description", "Description is required.");
+        else if (description.Length > 200) ModelState.AddModelError("SelectedEquipment.Description", "Description cannot exceed 200 characters.");
         if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
             ModelState.AddModelError("SelectedEquipment.CategoryId", "Please select an active equipment category.");
-        if (ModelState.IsValid && _equipmentService.NameExists(name, id)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "An equipment item with this name already exists.");
+        if (ModelState.IsValid && _equipmentService.EquipmentExists(name, description, categoryId, id))
+            ModelState.AddModelError("SelectedEquipment.EquipmentName", "An equipment item with this name, description, and category already exists.");
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
         var existing = _equipmentService.GetById(id);
         if (existing is null) return Failure(new Dictionary<string, string[]> { [string.Empty] = ["The selected equipment was not found."] });
-        var result = _equipmentService.Update(id, name, categoryId, existing.TotalQuantity);
+        var result = _equipmentService.Update(id, name, description, categoryId, existing.TotalQuantity);
         return result.Success ? DataResponse(true, result.Message, id) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
@@ -186,6 +194,7 @@ public class EquipmentModel : PageModel
     {
         equipmentId = item.EquipmentId,
         equipmentName = item.EquipmentName,
+        description = item.Description,
         categoryId = item.CategoryId,
         categoryName = item.Category.CategoryName,
         totalQuantity = item.TotalQuantity,

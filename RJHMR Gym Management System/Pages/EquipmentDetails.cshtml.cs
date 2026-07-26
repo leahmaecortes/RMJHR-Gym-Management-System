@@ -64,6 +64,7 @@ public class EquipmentDetailsModel : PageModel
     {
         equipmentId = equipment.EquipmentId,
         equipmentName = equipment.EquipmentName,
+        description = equipment.Description,
         categoryId = equipment.CategoryId,
         categoryName = equipment.Category.CategoryName,
         condition = equipment.Condition,

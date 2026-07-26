@@ -21,6 +21,8 @@ public sealed class InventoryService : IInventoryService
 
     public IReadOnlyList<InventoryTransaction> GetTransactions() => _db.InventoryTransactions
         .AsNoTracking()
+        .Include(item => item.InventoryItem)
+            .ThenInclude(item => item!.Equipment)
         .OrderByDescending(item => item.TransactionDate)
         .ThenByDescending(item => item.Id)
         .ToList();

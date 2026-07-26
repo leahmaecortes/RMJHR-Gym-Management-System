@@ -66,7 +66,7 @@
         <form method="get" id="equipmentSearchForm" class="mb-3">
             <div class="search-box">
                 <i class="bi bi-search"></i>
-                <input asp-for="SearchTerm" id="SearchTerm" class="form-control" placeholder="Search by equipment ID, name, or category..." autocomplete="off" />
+                <input asp-for="SearchTerm" id="SearchTerm" class="form-control" placeholder="Search by equipment ID, name, description, or category..." autocomplete="off" />
             </div>
         </form>
         <div class="table-responsive">
@@ -75,6 +75,7 @@
                     <tr>
                         <th class="ps-2">Equipment ID</th>
                         <th>Equipment Name</th>
+                        <th>Description</th>
                         <th>Category Name</th>
                         <th class="text-end pe-2">Actions</th>
                     </tr>
@@ -83,7 +84,7 @@
                 @if (!Model.EquipmentList.Any())
                 {
                     <tr>
-                        <td colspan="4">
+                        <td colspan="5">
                             <div class="empty-state">
                                 <i class="bi bi-inbox fs-1"></i>
                                 <div>@(string.IsNullOrWhiteSpace(Model.SearchTerm) ? "No equipment has been added yet. Click 'Add Equipment' to add your first equipment." : "No equipment matches your search.")</div>
@@ -98,6 +99,7 @@
                         <tr data-detail-url="@Url.Page("/EquipmentDetails", new { equipmentId = item.EquipmentId })">
                             <td class="ps-3 text-secondary fw-semibold text-start">@item.EquipmentId</td>
                             <td class="fw-semibold text-start">@item.EquipmentName</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
                             <td>@item.Category.CategoryName</td>
                             <td class="text-end pe-2">
                                 <div class="action-group ms-auto">
@@ -143,6 +145,11 @@
                         <input asp-for="NewEquipment.EquipmentName" class="form-control" placeholder="Enter equipment name" />
                         <span asp-validation-for="NewEquipment.EquipmentName" class="text-danger small"></span>
                     </div>
+                    <div class="mb-3">
+                        <label asp-for="NewEquipment.Description" class="form-label fw-semibold">Description *</label>
+                        <input asp-for="NewEquipment.Description" class="form-control" maxlength="200" placeholder="Enter weight or specification, e.g., 20 kg" />
+                        <span asp-validation-for="NewEquipment.Description" class="text-danger small"></span>
+                    </div>
                     <div class="text-danger small form-error" role="alert"></div>
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
@@ -182,6 +189,11 @@
                         <label asp-for="SelectedEquipment.EquipmentName" class="form-label fw-semibold">Equipment Name *</label>
                         <input asp-for="SelectedEquipment.EquipmentName" id="editEquipmentName" class="form-control" />
                         <span asp-validation-for="SelectedEquipment.EquipmentName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-2">
+                        <label asp-for="SelectedEquipment.Description" class="form-label fw-semibold">Description *</label>
+                        <input asp-for="SelectedEquipment.Description" id="editEquipmentDescription" class="form-control" maxlength="200" placeholder="Enter weight or specification, e.g., 20 kg" />
+                        <span asp-validation-for="SelectedEquipment.Description" class="text-danger small"></span>
                     </div>
                     <div class="text-danger small form-error" role="alert"></div>
                 </div>
@@ -393,14 +405,14 @@ function renderDashboard(data) {
         const message = searchTerm
             ? 'No equipment matches your search.'
             : "No equipment has been added yet. Click 'Add Equipment' to add your first equipment.";
-        body.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>' + message + '</div></div></td></tr>';
+        body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>' + message + '</div></div></td></tr>';
         return;
     }
 
     body.innerHTML = items.map(item => {
         const id = escapeHtml(item.equipmentId);
         const detail = '@Url.Page("/EquipmentDetails")' + '?equipmentId=' + encodeURIComponent(item.equipmentId);
-        return `<tr data-detail-url="${detail}"><td class="ps-3 text-secondary fw-semibold text-start">${id}</td><td class="fw-semibold text-start">${escapeHtml(item.equipmentName)}</td><td>${escapeHtml(item.categoryName)}</td><td class="text-end pe-2"><div class="action-group ms-auto"><a class="action-btn d-inline-flex align-items-center justify-content-center" href="${detail}" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a><button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('${escapeHtml(item.equipmentId)}')"><i class="bi bi-pencil-square"></i></button><button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('${escapeHtml(item.equipmentId)}')"><i class="bi bi-trash"></i></button></div></td></tr>`;
+        return `<tr data-detail-url="${detail}"><td class="ps-3 text-secondary fw-semibold text-start">${id}</td><td class="fw-semibold text-start">${escapeHtml(item.equipmentName)}</td><td>${escapeHtml(item.description || '-')}</td><td>${escapeHtml(item.categoryName)}</td><td class="text-end pe-2"><div class="action-group ms-auto"><a class="action-btn d-inline-flex align-items-center justify-content-center" href="${detail}" title="View details" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a><button type="button" class="action-btn" title="Edit equipment" onclick="event.stopPropagation(); openEditModal('${escapeHtml(item.equipmentId)}')"><i class="bi bi-pencil-square"></i></button><button type="button" class="action-btn action-delete" title="Delete equipment" onclick="event.stopPropagation(); deleteEquipment('${escapeHtml(item.equipmentId)}')"><i class="bi bi-trash"></i></button></div></td></tr>`;
     }).join('');
 }
 
@@ -607,6 +619,7 @@ async function openEditModal(equipmentId) {
         if (!data) throw new Error('Equipment was not found.');
         document.getElementById('editEquipmentId').value = data.equipmentId;
         document.getElementById('editEquipmentName').value = data.equipmentName;
+        document.getElementById('editEquipmentDescription').value = data.description || '';
         document.getElementById('editCategoryId').value = data.categoryId;
         bootstrap.Modal.getOrCreateInstance(document.getElementById('editEquipmentModal')).show();
     } catch {

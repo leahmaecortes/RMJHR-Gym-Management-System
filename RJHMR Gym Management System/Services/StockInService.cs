@@ -127,6 +127,7 @@ public sealed class StockInService : IStockInService
                     .Select(item => new StockInDeliveryItemDetails(
                         item.EquipmentId,
                         item.EquipmentNameSnapshot,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description,
                         item.Quantity,
                         item.BalanceAfter))
                     .ToList()))

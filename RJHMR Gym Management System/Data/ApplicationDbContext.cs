@@ -23,6 +23,7 @@ public class ApplicationDbContext : DbContext
         equipment.HasKey(item => item.EquipmentId);
         equipment.Property(item => item.EquipmentId).HasMaxLength(50).HasColumnName("EquipmentId").ValueGeneratedNever();
         equipment.Property(item => item.EquipmentName).HasMaxLength(120).IsRequired().HasColumnName("EquipmentName");
+        equipment.Property(item => item.Description).IsRequired();
         equipment.HasOne(item => item.Category).WithMany(category => category.Equipment)
             .HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
         equipment.Property(item => item.SerialNumber).HasMaxLength(80);
@@ -33,7 +34,7 @@ public class ApplicationDbContext : DbContext
         equipment.Property(item => item.DamagedQuantity).HasDefaultValue(0);
         equipment.Property(item => item.BrokenQuantity).HasDefaultValue(0);
         equipment.Property(item => item.RowVersion).IsRowVersion();
-        equipment.HasIndex(item => item.EquipmentName).IsUnique();
+        equipment.HasIndex(item => item.EquipmentName);
 
         var category = modelBuilder.Entity<EquipmentCategory>();
         category.ToTable("EquipmentCategories");

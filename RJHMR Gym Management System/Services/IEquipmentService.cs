@@ -25,9 +25,10 @@ public interface IEquipmentService
     EquipmentCategoryOperationResult DeleteCategory(int id);
     Equipment? GetById(string id, bool includeHistory = false);
     IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId);
+    bool EquipmentExists(string name, string description, int categoryId, string? excludingId = null);
     bool NameExists(string name, string? excludingId = null);
-    EquipmentOperationResult Add(string name, int categoryId);
-    EquipmentOperationResult Update(string id, string name, int categoryId, int totalQuantity);
+    EquipmentOperationResult Add(string name, string description, int categoryId);
+    EquipmentOperationResult Update(string id, string name, string description, int categoryId, int totalQuantity);
     EquipmentOperationResult Delete(string id);
     EquipmentOperationResult SetTotalFromInventory(string id, int totalQuantity);
     EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null);

@@ -148,7 +148,7 @@
                 </div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>Equipment Name</th><th>Quantity</th><th>Previous Quantity</th><th>New Quantity</th><th>Description</th></tr></thead>
+                        <thead><tr><th>Equipment Name</th><th>Description</th><th>Quantity</th><th>Previous Quantity</th><th>New Quantity</th></tr></thead>
                         <tbody id="deliveryDetailsItems"></tbody>
                     </table>
                 </div>
@@ -176,7 +176,7 @@
                     document.getElementById('detailsSupplier').innerText = delivery.supplier || '-';
                     document.getElementById('detailsCreatedBy').innerText = delivery.createdBy || '-';
                     document.getElementById('deliveryDetailsItems').innerHTML = (delivery.items || []).map(function (item) {
-                        return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.equipmentName) + '</div><small class="text-muted">' + escapeHtml(item.equipmentId) + '</small></td><td class="fw-semibold">' + item.quantity + '</td><td>' + item.previousQuantity + '</td><td>' + item.newQuantity + '</td><td>' + escapeHtml(item.description || '') + '</td></tr>';
+                        return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.equipmentName) + '</div><small class="text-muted">' + escapeHtml(item.equipmentId) + '</small></td><td>' + escapeHtml(item.description || '-') + '</td><td class="fw-semibold">' + item.quantity + '</td><td>' + item.previousQuantity + '</td><td>' + item.newQuantity + '</td></tr>';
                     }).join('');
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('deliveryDetailsModal')).show();
                 })

@@ -114,8 +114,7 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("EquipmentName")
-                        .IsUnique();
+                    b.HasIndex("EquipmentName");
 
                     b.ToTable("Equipment", null, t =>
                         {

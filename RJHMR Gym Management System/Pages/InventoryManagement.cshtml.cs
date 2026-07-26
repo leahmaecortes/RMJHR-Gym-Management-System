@@ -204,6 +204,7 @@ public class InventoryManagementModel : PageModel
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             filtered = filtered.Where(item =>
                 item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (item.Equipment?.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 historyMatches.Contains(item.Id));
         }
@@ -261,6 +262,7 @@ public class InventoryManagementModel : PageModel
         .Select(transaction => new
         {
             itemName = transaction.ItemName,
+            description = transaction.InventoryItem?.Equipment?.Description ?? string.Empty,
             type = transaction.Type,
             quantity = transaction.Quantity,
             transactionDate = transaction.TransactionDate.ToString("MMM dd, yyyy HH:mm"),
@@ -297,6 +299,7 @@ public class InventoryManagementModel : PageModel
             id = item.Id,
             equipmentId = item.EquipmentId,
             itemName = item.ItemName,
+            description = item.Equipment?.Description ?? string.Empty,
             quantity = item.Quantity,
             stockLevel = item.MinimumStockLevel,
             availableQuantity = item.Equipment?.AvailableQuantity ?? item.Quantity,
