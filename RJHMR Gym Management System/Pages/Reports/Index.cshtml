@@ -144,9 +144,7 @@
                     <div class="col-md-4"><div class="text-muted small">Transaction Type</div><div class="fw-semibold" id="detailsType"></div></div>
                     <div class="col-md-4"><div class="text-muted small">Status</div><div class="fw-semibold" id="detailsStatus"></div></div>
                     <div class="col-md-4"><div class="text-muted small">Supplier</div><div class="fw-semibold" id="detailsSupplier"></div></div>
-                    <div class="col-md-4"><div class="text-muted small">Reference Number</div><div class="fw-semibold" id="detailsReference"></div></div>
                     <div class="col-md-4"><div class="text-muted small">Created By</div><div class="fw-semibold" id="detailsCreatedBy"></div></div>
-                    <div class="col-12"><div class="text-muted small">Remarks</div><div class="fw-semibold" id="detailsRemarks"></div></div>
                 </div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
@@ -176,9 +174,7 @@
                     document.getElementById('detailsType').innerText = delivery.transactionType || '';
                     document.getElementById('detailsStatus').innerText = delivery.status || 'Completed';
                     document.getElementById('detailsSupplier').innerText = delivery.supplier || '-';
-                    document.getElementById('detailsReference').innerText = delivery.referenceNumber || '-';
                     document.getElementById('detailsCreatedBy').innerText = delivery.createdBy || '-';
-                    document.getElementById('detailsRemarks').innerText = delivery.remarks || '-';
                     document.getElementById('deliveryDetailsItems').innerHTML = (delivery.items || []).map(function (item) {
                         return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.equipmentName) + '</div><small class="text-muted">' + escapeHtml(item.equipmentId) + '</small></td><td class="fw-semibold">' + item.quantity + '</td><td>' + item.previousQuantity + '</td><td>' + item.newQuantity + '</td><td>' + escapeHtml(item.description || '') + '</td></tr>';
                     }).join('');
