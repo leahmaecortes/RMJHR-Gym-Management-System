@@ -470,7 +470,7 @@
                     var itemId = escapeHtml(item.itemId);
                     var jsId = escapeJavaScriptString(item.itemId);
                     return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.itemName) + '</div><small class="text-muted">Current quantity: ' + item.currentQuantity + '</small></td>' +
-                        '<td><input type="number" min="1" step="1" class="form-control" value="' + item.quantity + '" onchange="changeStockInDeliveryQuantity(\'' + jsId + '\', this.value)" /></td>' +
+                        '<td><input type="number" min="1" step="1" class="form-control" value="' + item.quantity + '" oninput="changeStockInDeliveryQuantity(\'' + jsId + '\', this.value)" /></td>' +
                         '<td class="text-end"><button type="button" class="action-btn action-delete" title="Remove item" onclick="removeStockInDeliveryItem(\'' + jsId + '\')"><i class="bi bi-trash"></i></button></td></tr>';
                 }).join('');
             }

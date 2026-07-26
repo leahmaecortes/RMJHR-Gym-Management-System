@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using RJHMR_Gym_Management_System.Data;
 using RJHMR_Gym_Management_System.Models;
@@ -19,13 +20,7 @@ public sealed class StockInService : IStockInService
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         try
         {
-            var requestedItems = form.Items
-                .Select(item => new
-                {
-                    ItemId = Normalize(item.ItemId),
-                    item.QuantityAdded
-                })
-                .ToList();
+            var requestedItems = BuildRequestedItems(form);
             var itemIds = requestedItems.Select(item => item.ItemId).ToList();
             var inventoryItems = await _db.InventoryItems
                 .Include(item => item.Equipment)
@@ -41,56 +36,24 @@ public sealed class StockInService : IStockInService
             var now = DateTime.UtcNow;
             var stockNumber = await GenerateNextStockNumberAsync(now.Year);
             var createdBy = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
-            var header = new StockInHeader
-            {
-                StockNumber = stockNumber,
-                DeliveryDate = form.DeliveryDate.Date,
-                Supplier = Normalize(form.Supplier),
-                ReferenceNumber = Normalize(form.ReferenceNumber),
-                Remarks = Normalize(form.Remarks),
-                CreatedBy = createdBy,
-                CreatedDate = now,
-                LastUpdated = now,
-                Status = StockInStatuses.Completed
-            };
+            var header = BuildHeader(form, stockNumber, createdBy, now);
 
             _db.StockInHeaders.Add(header);
             await _db.SaveChangesAsync();
 
             var changedItemIds = new List<string>();
+            var inventoryById = inventoryItems.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
 
             foreach (var requestedItem in requestedItems)
             {
-                var item = inventoryItems.Single(existing => existing.Id == requestedItem.ItemId);
+                var item = inventoryById[requestedItem.ItemId];
                 var newQuantity = checked(item.Quantity + requestedItem.QuantityAdded);
                 item.Equipment!.SetTotalQuantityFromInventory(newQuantity);
                 item.Quantity = newQuantity;
                 item.UpdatedAt = now;
 
-                _db.StockInItems.Add(new StockInItem
-                {
-                    StockInHeaderId = header.Id,
-                    InventoryItemId = item.Id,
-                    EquipmentId = item.EquipmentId,
-                    EquipmentNameSnapshot = item.Equipment.EquipmentName,
-                    Quantity = requestedItem.QuantityAdded,
-                    BalanceAfter = newQuantity
-                });
-
-                _db.InventoryTransactions.Add(new InventoryTransaction
-                {
-                    InventoryItemId = item.Id,
-                    ItemName = item.Equipment.EquipmentName,
-                    Type = "Stock In",
-                    Quantity = requestedItem.QuantityAdded,
-                    TransactionDate = now,
-                    UserName = createdBy,
-                    ReferenceNumber = stockNumber,
-                    Purpose = string.Empty,
-                    IssuedTo = string.Empty,
-                    Remarks = BuildHistoryRemarks(form),
-                    BalanceAfter = newQuantity
-                });
+                _db.StockInItems.Add(BuildDeliveryItem(header.Id, item, requestedItem.QuantityAdded, newQuantity));
+                _db.InventoryTransactions.Add(BuildInventoryHistory(form, item, requestedItem.QuantityAdded, newQuantity, stockNumber, createdBy, now));
 
                 changedItemIds.Add(item.Id);
             }
@@ -120,6 +83,11 @@ public sealed class StockInService : IStockInService
         {
             await transaction.RollbackAsync();
             return Failure("The stock-in delivery could not be saved. Please try again.");
+        }
+        catch (SqlException)
+        {
+            await transaction.RollbackAsync();
+            return Failure("The stock-in delivery could not be saved because stock number generation is busy. Please try again.");
         }
     }
 
@@ -179,8 +147,66 @@ public sealed class StockInService : IStockInService
         return duplicateItem is null ? string.Empty : "Duplicate equipment rows are not allowed in the same delivery.";
     }
 
+    private static IReadOnlyList<RequestedStockInItem> BuildRequestedItems(InventoryStockInForm form) => form.Items
+        .Select(item => new RequestedStockInItem(Normalize(item.ItemId), item.QuantityAdded))
+        .ToList();
+
+    private static StockInHeader BuildHeader(InventoryStockInForm form, string stockNumber, string createdBy, DateTime now) => new()
+    {
+        StockNumber = stockNumber,
+        DeliveryDate = form.DeliveryDate.Date,
+        Supplier = Normalize(form.Supplier),
+        ReferenceNumber = Normalize(form.ReferenceNumber),
+        Remarks = Normalize(form.Remarks),
+        CreatedBy = createdBy,
+        CreatedDate = now,
+        LastUpdated = now,
+        Status = StockInStatuses.Completed
+    };
+
+    private static StockInItem BuildDeliveryItem(long headerId, InventoryItem item, int quantityAdded, int balanceAfter) => new()
+    {
+        StockInHeaderId = headerId,
+        InventoryItemId = item.Id,
+        EquipmentId = item.EquipmentId,
+        EquipmentNameSnapshot = item.Equipment!.EquipmentName,
+        Quantity = quantityAdded,
+        BalanceAfter = balanceAfter
+    };
+
+    private static InventoryTransaction BuildInventoryHistory(
+        InventoryStockInForm form,
+        InventoryItem item,
+        int quantityAdded,
+        int balanceAfter,
+        string stockNumber,
+        string createdBy,
+        DateTime now) => new()
+        {
+            InventoryItemId = item.Id,
+            ItemName = item.Equipment!.EquipmentName,
+            Type = "Stock In",
+            Quantity = quantityAdded,
+            TransactionDate = now,
+            UserName = createdBy,
+            ReferenceNumber = stockNumber,
+            Purpose = string.Empty,
+            IssuedTo = string.Empty,
+            Remarks = BuildHistoryRemarks(form),
+            BalanceAfter = balanceAfter
+        };
+
     private async Task<string> GenerateNextStockNumberAsync(int year)
     {
+        await _db.Database.ExecuteSqlRawAsync(@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = N'RJHMR.StockInNumberGeneration',
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
+
         var prefix = $"STK-{year}-";
         var stockNumbers = await _db.StockInHeaders
             .AsNoTracking()
@@ -213,4 +239,6 @@ public sealed class StockInService : IStockInService
 
     private static StockInOperationResult Failure(string message) => new(false, message);
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+
+    private sealed record RequestedStockInItem(string ItemId, int QuantityAdded);
 }
