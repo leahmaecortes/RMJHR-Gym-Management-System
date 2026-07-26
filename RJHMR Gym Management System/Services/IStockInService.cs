@@ -8,7 +8,34 @@ public sealed record StockInOperationResult(
     string StockNumber = "",
     IReadOnlyList<InventoryItem>? Items = null);
 
+public sealed record StockInDeliverySummary(
+    long Id,
+    string StockNumber,
+    DateTime DeliveryDate,
+    string Supplier,
+    int TotalItems,
+    int TotalQuantity,
+    string Remarks,
+    string CreatedBy);
+
+public sealed record StockInDeliveryItemDetails(
+    string EquipmentId,
+    string EquipmentName,
+    int Quantity,
+    int BalanceAfter);
+
+public sealed record StockInDeliveryDetails(
+    string StockNumber,
+    DateTime DeliveryDate,
+    string Supplier,
+    string ReferenceNumber,
+    string Remarks,
+    string CreatedBy,
+    IReadOnlyList<StockInDeliveryItemDetails> Items);
+
 public interface IStockInService
 {
-    StockInOperationResult CreateDelivery(InventoryStockInForm form, string? userName);
+    Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName);
+    IReadOnlyList<StockInDeliverySummary> GetDeliveryHistory(int take = 8);
+    StockInDeliveryDetails? GetDeliveryDetails(string stockNumber);
 }

@@ -101,7 +101,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
-    public IActionResult OnPostStockIn()
+    public async Task<IActionResult> OnPostStockIn()
     {
         if (!CanManageAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("StockIn");
@@ -110,7 +110,7 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("stockIn", isAjax);
 
-        var result = _stockInService.CreateDelivery(StockIn, User.Identity?.Name);
+        var result = await _stockInService.CreateDeliveryAsync(StockIn, User.Identity?.Name);
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);

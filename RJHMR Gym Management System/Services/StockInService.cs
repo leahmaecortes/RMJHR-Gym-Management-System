@@ -11,12 +11,12 @@ public sealed class StockInService : IStockInService
 
     public StockInService(ApplicationDbContext db) => _db = db;
 
-    public StockInOperationResult CreateDelivery(InventoryStockInForm form, string? userName)
+    public async Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName)
     {
         var validationMessage = ValidateForm(form);
         if (!string.IsNullOrWhiteSpace(validationMessage)) return Failure(validationMessage);
 
-        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         try
         {
             var requestedItems = form.Items
@@ -27,19 +27,19 @@ public sealed class StockInService : IStockInService
                 })
                 .ToList();
             var itemIds = requestedItems.Select(item => item.ItemId).ToList();
-            var inventoryItems = _db.InventoryItems
+            var inventoryItems = await _db.InventoryItems
                 .Include(item => item.Equipment)
                 .Where(item => itemIds.Contains(item.Id) && !item.IsDeleted)
-                .ToList();
+                .ToListAsync();
 
             if (inventoryItems.Count != itemIds.Count)
             {
-                transaction.Rollback();
+                await transaction.RollbackAsync();
                 return Failure("One or more selected inventory items could not be found.");
             }
 
             var now = DateTime.UtcNow;
-            var stockNumber = GenerateNextStockNumber(now.Year);
+            var stockNumber = await GenerateNextStockNumberAsync(now.Year);
             var createdBy = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
             var header = new StockInHeader
             {
@@ -55,6 +55,8 @@ public sealed class StockInService : IStockInService
             };
 
             _db.StockInHeaders.Add(header);
+            await _db.SaveChangesAsync();
+
             var changedItemIds = new List<string>();
 
             foreach (var requestedItem in requestedItems)
@@ -65,8 +67,9 @@ public sealed class StockInService : IStockInService
                 item.Quantity = newQuantity;
                 item.UpdatedAt = now;
 
-                header.Items.Add(new StockInItem
+                _db.StockInItems.Add(new StockInItem
                 {
+                    StockInHeaderId = header.Id,
                     InventoryItemId = item.Id,
                     EquipmentId = item.EquipmentId,
                     EquipmentNameSnapshot = item.Equipment.EquipmentName,
@@ -92,32 +95,74 @@ public sealed class StockInService : IStockInService
                 changedItemIds.Add(item.Id);
             }
 
-            _db.SaveChanges();
-            transaction.Commit();
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             var changedItems = LoadChangedItems(changedItemIds);
             return new StockInOperationResult(true, $"Stock In {stockNumber} saved successfully.", stockNumber, changedItems);
         }
         catch (DbUpdateConcurrencyException)
         {
-            transaction.Rollback();
+            await transaction.RollbackAsync();
             return Failure("The inventory was changed by another user. Reload the page and try again.");
         }
         catch (OverflowException)
         {
-            transaction.Rollback();
+            await transaction.RollbackAsync();
             return Failure("The resulting quantity is too large.");
         }
         catch (InvalidOperationException ex)
         {
-            transaction.Rollback();
+            await transaction.RollbackAsync();
             return Failure(ex.Message);
         }
         catch (DbUpdateException)
         {
-            transaction.Rollback();
+            await transaction.RollbackAsync();
             return Failure("The stock-in delivery could not be saved. Please try again.");
         }
+    }
+
+    public IReadOnlyList<StockInDeliverySummary> GetDeliveryHistory(int take = 8) => _db.StockInHeaders
+        .AsNoTracking()
+        .OrderByDescending(header => header.CreatedDate)
+        .ThenByDescending(header => header.Id)
+        .Take(take)
+        .Select(header => new StockInDeliverySummary(
+            header.Id,
+            header.StockNumber,
+            header.DeliveryDate,
+            header.Supplier,
+            header.Items.Count,
+            header.Items.Sum(item => item.Quantity),
+            header.Remarks,
+            header.CreatedBy))
+        .ToList();
+
+    public StockInDeliveryDetails? GetDeliveryDetails(string stockNumber)
+    {
+        var normalizedStockNumber = Normalize(stockNumber);
+        if (string.IsNullOrWhiteSpace(normalizedStockNumber)) return null;
+
+        return _db.StockInHeaders
+            .AsNoTracking()
+            .Where(header => header.StockNumber == normalizedStockNumber)
+            .Select(header => new StockInDeliveryDetails(
+                header.StockNumber,
+                header.DeliveryDate,
+                header.Supplier,
+                header.ReferenceNumber,
+                header.Remarks,
+                header.CreatedBy,
+                header.Items
+                    .OrderBy(item => item.EquipmentNameSnapshot)
+                    .Select(item => new StockInDeliveryItemDetails(
+                        item.EquipmentId,
+                        item.EquipmentNameSnapshot,
+                        item.Quantity,
+                        item.BalanceAfter))
+                    .ToList()))
+            .FirstOrDefault();
     }
 
     private string ValidateForm(InventoryStockInForm form)
@@ -134,20 +179,21 @@ public sealed class StockInService : IStockInService
         return duplicateItem is null ? string.Empty : "Duplicate equipment rows are not allowed in the same delivery.";
     }
 
-    private string GenerateNextStockNumber(int year)
+    private async Task<string> GenerateNextStockNumberAsync(int year)
     {
         var prefix = $"STK-{year}-";
-        var next = _db.StockInHeaders
+        var stockNumbers = await _db.StockInHeaders
             .AsNoTracking()
             .Where(item => item.StockNumber.StartsWith(prefix))
             .Select(item => item.StockNumber)
-            .AsEnumerable()
+            .ToListAsync();
+        var next = stockNumbers
             .Select(stockNumber => int.TryParse(stockNumber[prefix.Length..], out var number) ? number : 0)
             .DefaultIfEmpty(0)
             .Max() + 1;
 
         var candidate = $"{prefix}{next:D6}";
-        while (_db.StockInHeaders.Any(item => item.StockNumber == candidate))
+        while (await _db.StockInHeaders.AnyAsync(item => item.StockNumber == candidate))
             candidate = $"{prefix}{++next:D6}";
         return candidate;
     }
