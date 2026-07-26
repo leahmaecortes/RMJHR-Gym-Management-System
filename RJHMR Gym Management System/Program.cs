@@ -9,6 +9,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddScoped<IEquipmentService, EquipmentService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IStockInService, StockInService>();
+builder.Services.AddScoped<IStockReportService, StockReportService>();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();

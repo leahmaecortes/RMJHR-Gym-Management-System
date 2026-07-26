@@ -1,0 +1,204 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.Reports.IndexModel
+@{
+    ViewData["Title"] = "Reports";
+}
+
+<style>
+    .reports-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%), linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+    .reports-hero { background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18); }
+    .reports-hero::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px); background-size: 42px 42px; opacity: 0.14; pointer-events: none; }
+    .reports-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); font-size: 0.82rem; font-weight: 600; }
+    .panel-card { background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(226, 232, 240, 0.85); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
+    .search-input { background: #fff; border: 1px solid #dbe4f0; border-radius: 14px; padding-left: 2.75rem; min-height: 46px; }
+    .search-wrap { position: relative; } .search-wrap .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+    .filter-select, .filter-input { min-height: 46px; border-radius: 14px; border: 1px solid #dbe4f0; }
+    .table-shell { overflow: hidden; }
+    .reports-table { table-layout: fixed; width: 100%; min-width: 980px; }
+    .reports-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0 0.75rem 1rem; white-space: nowrap; }
+    .reports-table tbody td { padding: 1rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; }
+    .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
+    .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
+    .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: #e0f2fe; color: #075985; }
+</style>
+
+<div class="reports-shell">
+    <div class="reports-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="reports-chip mb-3"><i class="bi bi-bar-chart-line"></i>Stock reports</div>
+            <h2 class="fw-bold mb-2">Reports</h2>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">Review stock deliveries and inventory transactions recorded by Inventory Management.</p>
+        </div>
+    </div>
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="section-heading">Stock Reports</div>
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-xl-3 col-lg-6">
+                <label asp-for="DeliveryDate" class="form-label fw-semibold">Delivery Date</label>
+                <input asp-for="DeliveryDate" type="date" class="form-control filter-input" />
+            </div>
+            <div class="col-xl-4 col-lg-6">
+                <label asp-for="SearchTerm" class="form-label fw-semibold">Delivery Reference</label>
+                <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="SearchTerm" class="form-control search-input" placeholder="Search delivery or stock number..." /></div>
+            </div>
+            <div class="col-xl-3 col-lg-6">
+                <label asp-for="TransactionType" class="form-label fw-semibold">Transaction Type</label>
+                <select asp-for="TransactionType" class="form-select filter-select">
+                    <option value="">All Types</option>
+                    <option value="Stock In">Stock In</option>
+                    <option value="Stock Out">Stock Out</option>
+                    <option value="Adjustment Increase">Adjustment Increase</option>
+                    <option value="Adjustment Decrease">Adjustment Decrease</option>
+                    <option value="Exact Quantity Adjustment">Exact Quantity Adjustment</option>
+                    <option value="Inventory Edited">Inventory Edited</option>
+                </select>
+            </div>
+            <div class="col-xl-2 col-lg-6 d-flex gap-2 justify-content-xl-end">
+                <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
+                <a asp-page="/Reports/Index" class="btn btn-light px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="panel-card table-shell mb-4">
+        <div class="table-responsive">
+            <table class="table reports-table align-middle m-0">
+                <colgroup>
+                    <col style="width: 15%;">
+                    <col style="width: 15%;">
+                    <col style="width: 12%;">
+                    <col style="width: 22%;">
+                    <col style="width: 9%;">
+                    <col style="width: 10%;">
+                    <col style="width: 10%;">
+                    <col style="width: 7%;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="ps-4">Delivery Reference</th>
+                        <th>Date and Time</th>
+                        <th>Transaction Type</th>
+                        <th>Items Received or Released</th>
+                        <th>Total Items</th>
+                        <th>Total Quantity</th>
+                        <th>Created By</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Report.Deliveries.Any())
+                    {
+                        <tr><td colspan="8"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No stock transactions match your current filters.</div></td></tr>
+                    }
+                    else
+                    {
+                        foreach (var delivery in Model.Report.Deliveries)
+                        {
+                            var badgeClass = delivery.TransactionType == "Stock In" ? "history-in" : delivery.TransactionType == "Stock Out" ? "history-out" : "history-adjust";
+                            <tr>
+                                <td class="ps-4"><div class="fw-bold text-dark">@delivery.DeliveryReference</div><small class="text-muted">@delivery.ReferenceNumber</small></td>
+                                <td><div class="fw-semibold">@delivery.DeliveryDate.ToString("MMM dd, yyyy")</div><small class="text-muted">@delivery.DeliveryDate.ToString("HH:mm")</small></td>
+                                <td><span class="history-badge @badgeClass">@delivery.TransactionType</span></td>
+                                <td class="text-truncate" title="@delivery.ItemsPreview">@delivery.ItemsPreview</td>
+                                <td class="fw-semibold">@delivery.TotalItems</td>
+                                <td class="fw-semibold">@delivery.TotalQuantity</td>
+                                <td>@delivery.CreatedBy</td>
+                                <td class="text-end pe-4"><button type="button" class="action-btn" title="View details" onclick="openDeliveryDetails('@delivery.DeliveryReference', '@delivery.TransactionType')"><i class="bi bi-eye"></i></button></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.Report.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="text-muted small">Page @Model.Report.PageIndex of @Model.Report.TotalPages</div>
+            <nav>
+                <ul class="pagination mb-0">
+                    @for (var pageNumber = 1; pageNumber <= Model.Report.TotalPages; pageNumber++)
+                    {
+                        <li class="page-item @(pageNumber == Model.Report.PageIndex ? "active" : "")"><a class="page-link" asp-page="/Reports/Index" asp-route-DeliveryDate="@Model.DeliveryDate?.ToString("yyyy-MM-dd")" asp-route-SearchTerm="@Model.SearchTerm" asp-route-TransactionType="@Model.TransactionType" asp-route-PageIndex="@pageNumber">@pageNumber</a></li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<div class="modal fade" id="deliveryDetailsModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0 pt-3 px-4">
+                <div><h5 class="modal-title fw-bold mb-1" id="deliveryDetailsTitle">Delivery Details</h5><small class="text-muted" id="deliveryDetailsSubtitle"></small></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4"><div class="text-muted small">Delivery Date</div><div class="fw-semibold" id="detailsDate"></div></div>
+                    <div class="col-md-4"><div class="text-muted small">Transaction Type</div><div class="fw-semibold" id="detailsType"></div></div>
+                    <div class="col-md-4"><div class="text-muted small">Status</div><div class="fw-semibold" id="detailsStatus"></div></div>
+                    <div class="col-md-4"><div class="text-muted small">Supplier</div><div class="fw-semibold" id="detailsSupplier"></div></div>
+                    <div class="col-md-4"><div class="text-muted small">Reference Number</div><div class="fw-semibold" id="detailsReference"></div></div>
+                    <div class="col-md-4"><div class="text-muted small">Created By</div><div class="fw-semibold" id="detailsCreatedBy"></div></div>
+                    <div class="col-12"><div class="text-muted small">Remarks</div><div class="fw-semibold" id="detailsRemarks"></div></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Equipment Name</th><th>Quantity</th><th>Previous Quantity</th><th>New Quantity</th><th>Description</th></tr></thead>
+                        <tbody id="deliveryDetailsItems"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openDeliveryDetails(deliveryReference, transactionType) {
+            fetch('?handler=DeliveryDetails&deliveryReference=' + encodeURIComponent(deliveryReference) + '&transactionType=' + encodeURIComponent(transactionType))
+                .then(function (response) {
+                    if (!response.ok) throw new Error('details');
+                    return response.json();
+                })
+                .then(function (data) {
+                    var delivery = data.delivery;
+                    if (!delivery) throw new Error('missing');
+                    document.getElementById('deliveryDetailsTitle').innerText = delivery.deliveryReference;
+                    document.getElementById('deliveryDetailsSubtitle').innerText = delivery.stockNumber || '';
+                    document.getElementById('detailsDate').innerText = formatDate(delivery.deliveryDate);
+                    document.getElementById('detailsType').innerText = delivery.transactionType || '';
+                    document.getElementById('detailsStatus').innerText = delivery.status || 'Completed';
+                    document.getElementById('detailsSupplier').innerText = delivery.supplier || '-';
+                    document.getElementById('detailsReference').innerText = delivery.referenceNumber || '-';
+                    document.getElementById('detailsCreatedBy').innerText = delivery.createdBy || '-';
+                    document.getElementById('detailsRemarks').innerText = delivery.remarks || '-';
+                    document.getElementById('deliveryDetailsItems').innerHTML = (delivery.items || []).map(function (item) {
+                        return '<tr><td><div class="fw-semibold text-dark">' + escapeHtml(item.equipmentName) + '</div><small class="text-muted">' + escapeHtml(item.equipmentId) + '</small></td><td class="fw-semibold">' + item.quantity + '</td><td>' + item.previousQuantity + '</td><td>' + item.newQuantity + '</td><td>' + escapeHtml(item.description || '') + '</td></tr>';
+                    }).join('');
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('deliveryDetailsModal')).show();
+                })
+                .catch(function () { alert('Delivery details could not be loaded. Please refresh and try again.'); });
+        }
+
+        function formatDate(value) {
+            if (!value) return '';
+            return new Date(value).toLocaleString(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+}

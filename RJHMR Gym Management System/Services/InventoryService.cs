@@ -106,7 +106,6 @@ public sealed class InventoryService : IInventoryService
     {
         if (string.IsNullOrWhiteSpace(form.Id)) return Failure("The selected inventory item was not found.");
         if (form.Quantity < 0) return Failure("Quantity cannot be negative.");
-        if (form.MinimumStockLevel < 0) return Failure("Stock level cannot be negative.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -116,7 +115,6 @@ public sealed class InventoryService : IInventoryService
             var previousQuantity = item.Quantity;
             SetInventoryQuantity(item, form.Quantity);
             item.Quantity = form.Quantity;
-            item.MinimumStockLevel = form.MinimumStockLevel;
             item.UpdatedAt = DateTime.UtcNow;
 
             if (previousQuantity != form.Quantity)
@@ -196,7 +194,7 @@ public sealed class InventoryService : IInventoryService
     public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
     {
         if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
-        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName);
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, GenerateNextReference("STO", DateTime.UtcNow.Year));
     }
 
     public InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName)
@@ -358,6 +356,23 @@ public sealed class InventoryService : IInventoryService
             .DefaultIfEmpty(0).Max() + 1;
         var candidate = $"INV-{next:D3}";
         while (_db.InventoryItems.Any(item => item.Id == candidate)) candidate = $"INV-{++next:D3}";
+        return candidate;
+    }
+
+    private string GenerateNextReference(string code, int year)
+    {
+        var prefix = $"{code}-{year}-";
+        var next = _db.InventoryTransactions.AsNoTracking()
+            .Where(item => item.ReferenceNumber.StartsWith(prefix))
+            .Select(item => item.ReferenceNumber)
+            .AsEnumerable()
+            .Select(reference => int.TryParse(reference[prefix.Length..], out var number) ? number : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        var candidate = $"{prefix}{next:D6}";
+        while (_db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
+            candidate = $"{prefix}{++next:D6}";
         return candidate;
     }
 

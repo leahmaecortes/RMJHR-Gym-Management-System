@@ -183,10 +183,6 @@ namespace RJHMR_Gym_Management_System.Models
         [Required]
         [Range(0, int.MaxValue, ErrorMessage = "Quantity cannot be negative")]
         public int Quantity { get; set; }
-
-        [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Stock level cannot be negative")]
-        public int MinimumStockLevel { get; set; }
     }
 
     public class InventoryStockInItemForm
@@ -206,12 +202,6 @@ namespace RJHMR_Gym_Management_System.Models
 
         [StringLength(120)]
         public string Supplier { get; set; } = string.Empty;
-
-        [StringLength(120)]
-        public string ReferenceNumber { get; set; } = string.Empty;
-
-        [StringLength(500)]
-        public string Remarks { get; set; } = string.Empty;
 
         public List<InventoryStockInItemForm> Items { get; set; } = new();
     }

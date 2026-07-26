@@ -53,7 +53,7 @@ public sealed class StockInService : IStockInService
                 item.UpdatedAt = now;
 
                 _db.StockInItems.Add(BuildDeliveryItem(header.Id, item, requestedItem.QuantityAdded, newQuantity));
-                _db.InventoryTransactions.Add(BuildInventoryHistory(form, item, requestedItem.QuantityAdded, newQuantity, stockNumber, createdBy, now));
+                _db.InventoryTransactions.Add(BuildInventoryHistory(item, requestedItem.QuantityAdded, newQuantity, stockNumber, createdBy, now));
 
                 changedItemIds.Add(item.Id);
             }
@@ -156,8 +156,8 @@ public sealed class StockInService : IStockInService
         StockNumber = stockNumber,
         DeliveryDate = form.DeliveryDate.Date,
         Supplier = Normalize(form.Supplier),
-        ReferenceNumber = Normalize(form.ReferenceNumber),
-        Remarks = Normalize(form.Remarks),
+        ReferenceNumber = string.Empty,
+        Remarks = string.Empty,
         CreatedBy = createdBy,
         CreatedDate = now,
         LastUpdated = now,
@@ -175,7 +175,6 @@ public sealed class StockInService : IStockInService
     };
 
     private static InventoryTransaction BuildInventoryHistory(
-        InventoryStockInForm form,
         InventoryItem item,
         int quantityAdded,
         int balanceAfter,
@@ -192,7 +191,7 @@ public sealed class StockInService : IStockInService
             ReferenceNumber = stockNumber,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
-            Remarks = BuildHistoryRemarks(form),
+            Remarks = "Stock-in delivery received.",
             BalanceAfter = balanceAfter
         };
 
@@ -230,12 +229,6 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
         .Where(item => itemIds.Contains(item.Id))
         .OrderBy(item => item.Equipment!.EquipmentName)
         .ToList();
-
-    private static string BuildHistoryRemarks(InventoryStockInForm form)
-    {
-        var remarks = Normalize(form.Remarks);
-        return string.IsNullOrWhiteSpace(remarks) ? "Stock-in delivery received." : remarks;
-    }
 
     private static StockInOperationResult Failure(string message) => new(false, message);
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
