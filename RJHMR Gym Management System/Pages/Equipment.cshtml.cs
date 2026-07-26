@@ -152,7 +152,8 @@ public class EquipmentModel : PageModel
                 underRepairQuantity = dashboard.UnderRepairQuantity,
                 damagedQuantity = dashboard.DamagedQuantity,
                 brokenQuantity = dashboard.BrokenQuantity
-            }
+            },
+            categories = _equipmentService.GetCategories().Select(ToCategory)
         });
     }
 

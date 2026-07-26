@@ -48,7 +48,10 @@
             <h1 class="h3 fw-bold mb-1">Equipment Management</h1>
             <p class="mb-0 text-white-50">Track availability and repair status across your gym.</p>
         </div>
-        <button type="button" class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#addEquipmentModal"><i class="bi bi-plus-lg me-2"></i>Add Equipment</button>
+        <div class="d-flex flex-wrap justify-content-md-end gap-2">
+            <button type="button" class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#manageCategoryModal"><i class="bi bi-tags me-2"></i>Manage Categories</button>
+            <button type="button" class="btn btn-light fw-semibold rounded-3 px-4" data-bs-toggle="modal" data-bs-target="#addEquipmentModal"><i class="bi bi-plus-lg me-2"></i>Add Equipment</button>
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
@@ -133,7 +136,6 @@
                         <span asp-validation-for="NewEquipment.CategoryId" class="text-danger small"></span>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal" data-category-target="addCategoryId"><i class="bi bi-plus-lg me-1"></i>Add Category</button>
-                            <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#manageCategoryModal"><i class="bi bi-tags me-1"></i>Manage Categories</button>
                         </div>
                     </div>
                     <div class="mb-3">
@@ -174,7 +176,6 @@
                         <span asp-validation-for="SelectedEquipment.CategoryId" class="text-danger small"></span>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal" data-category-target="editCategoryId"><i class="bi bi-plus-lg me-1"></i>Add Category</button>
-                            <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#manageCategoryModal"><i class="bi bi-tags me-1"></i>Manage Categories</button>
                         </div>
                     </div>
                     <div class="mb-2">
@@ -358,6 +359,10 @@ document.getElementById('addCategoryModal').addEventListener('hidden.bs.modal', 
     categorySelectTargetId = null;
 });
 
+document.getElementById('manageCategoryModal').addEventListener('show.bs.modal', () => {
+    refreshEquipment();
+});
+
 async function refreshEquipment() {
     try {
         const response = await fetch('?handler=EquipmentData&SearchTerm=' + encodeURIComponent(document.getElementById('SearchTerm').value));
@@ -376,6 +381,10 @@ function renderDashboard(data) {
     document.getElementById('underRepairQuantityStat').textContent = s.underRepairQuantity ?? 0;
     document.getElementById('damagedQuantityStat').textContent = s.damagedQuantity ?? 0;
     document.getElementById('brokenQuantityStat').textContent = s.brokenQuantity ?? 0;
+    if (data.categories) {
+        renderCategoryDropdowns(data.categories);
+        renderCategoryManagement(data.categories);
+    }
 
     const body = document.getElementById('equipmentTableBody');
     const items = data.items || [];
