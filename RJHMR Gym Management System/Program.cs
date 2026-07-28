@@ -10,6 +10,7 @@ builder.Services.AddScoped<IEquipmentService, EquipmentService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IStockInService, StockInService>();
 builder.Services.AddScoped<IStockReportService, StockReportService>();
+builder.Services.AddScoped<IAdministratorPinService, AdministratorPinService>();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();

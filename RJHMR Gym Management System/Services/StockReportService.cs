@@ -117,7 +117,14 @@ public sealed class StockReportService : IStockReportService
 
         var type = Normalize(filter.TransactionType);
         if (!string.IsNullOrWhiteSpace(type))
-            query = query.Where(item => item.Type == type);
+        {
+            query = type.Equals("Adjust Stock", StringComparison.OrdinalIgnoreCase)
+                ? query.Where(item => item.Type == "Adjustment Increase" ||
+                    item.Type == "Adjustment Decrease" ||
+                    item.Type == "Exact Quantity Adjustment" ||
+                    item.Type == "Adjust Stock")
+                : query.Where(item => item.Type == type);
+        }
 
         var rows = await query
             .OrderByDescending(item => item.TransactionDate)
@@ -146,7 +153,7 @@ public sealed class StockReportService : IStockReportService
                     reference,
                     reference,
                     first.TransactionDate,
-                    first.Type,
+                    DisplayTransactionType(first.Type),
                     string.Join(", ", group.OrderBy(item => item.ItemName).Select(item => FormatItemPreview(item.ItemName, item.Description ?? string.Empty, item.Quantity))),
                     group.Count(),
                     group.Sum(item => item.Quantity),
@@ -237,7 +244,7 @@ public sealed class StockReportService : IStockReportService
             reference,
             reference,
             first.TransactionDate,
-            first.Type,
+            DisplayTransactionType(first.Type),
             string.Empty,
             first.ReferenceNumber,
             first.Remarks,
@@ -611,6 +618,9 @@ public sealed class StockReportService : IStockReportService
 
         return balanceAfter;
     }
+
+    private static string DisplayTransactionType(string type) =>
+        type.Contains("Adjustment", StringComparison.OrdinalIgnoreCase) ? "Adjust Stock" : type;
 
     private static string FormatItemPreview(string equipmentName, string description, int quantity)
     {

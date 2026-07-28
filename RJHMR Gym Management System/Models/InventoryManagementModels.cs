@@ -230,6 +230,10 @@ namespace RJHMR_Gym_Management_System.Models
 
     public class InventoryAdjustmentForm
     {
+        [Required(ErrorMessage = "Select a stock number.")]
+        [StringLength(120)]
+        public string StockNumber { get; set; } = string.Empty;
+
         [Required]
         public string ItemId { get; set; } = string.Empty;
 
@@ -241,5 +245,26 @@ namespace RJHMR_Gym_Management_System.Models
         [Range(0, int.MaxValue, ErrorMessage = "Adjustment quantity cannot be negative")]
         public int AdjustmentQuantity { get; set; }
 
+        [StringLength(32)]
+        public string AdministratorPin { get; set; } = string.Empty;
     }
+
+    public sealed record AdjustmentStockItemOption(
+        string InventoryItemId,
+        string EquipmentId,
+        string EquipmentName,
+        string Description,
+        int CurrentQuantity);
+
+    public sealed record AdjustmentStockNumberOption(
+        string StockNumber,
+        string TransactionType,
+        DateTime TransactionDate,
+        IReadOnlyList<AdjustmentStockItemOption> Items);
+
+    public sealed record AdjustmentAuthorizationContext(
+        bool IsAdministrator,
+        bool RequiresAdministratorPin,
+        string InitiatedBy,
+        string? AdministratorPin);
 }

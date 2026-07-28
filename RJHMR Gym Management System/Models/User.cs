@@ -20,8 +20,44 @@ namespace RJHMR_Gym_Management_System.Models
         [Required]
         public string Role { get; set; } = "Admin";
 
+        public bool IsActive { get; set; } = true;
+
         public string? ProfilePicture { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
+    }
+
+    public class AdministratorSecurityPin
+    {
+        public long Id { get; set; }
+
+        public int AdministratorUserId { get; set; }
+
+        public User? AdministratorUser { get; set; }
+
+        [Required]
+        [StringLength(500)]
+        public string PinHash { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+        public int FailedAttemptCount { get; set; }
+
+        public DateTime? LockedUntil { get; set; }
+
+        public bool IsActive { get; set; } = true;
+    }
+
+    public class AdministratorPinForm
+    {
+        [Required(ErrorMessage = "PIN is required.")]
+        [StringLength(32, MinimumLength = 4, ErrorMessage = "PIN must be 4 to 32 characters.")]
+        public string NewPin { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirm the PIN.")]
+        [Compare(nameof(NewPin), ErrorMessage = "PIN confirmation must match.")]
+        public string ConfirmPin { get; set; } = string.Empty;
     }
 }

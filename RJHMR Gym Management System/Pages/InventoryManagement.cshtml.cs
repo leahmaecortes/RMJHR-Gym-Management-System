@@ -10,11 +10,16 @@ public class InventoryManagementModel : PageModel
 {
     private readonly IInventoryService _inventoryService;
     private readonly IStockInService _stockInService;
+    private readonly IAdministratorPinService _administratorPinService;
 
-    public InventoryManagementModel(IInventoryService inventoryService, IStockInService stockInService)
+    public InventoryManagementModel(
+        IInventoryService inventoryService,
+        IStockInService stockInService,
+        IAdministratorPinService administratorPinService)
     {
         _inventoryService = inventoryService;
         _stockInService = stockInService;
+        _administratorPinService = administratorPinService;
     }
 
     [BindProperty(SupportsGet = true)]
@@ -46,9 +51,13 @@ public class InventoryManagementModel : PageModel
     [BindProperty]
     public InventoryAdjustmentForm Adjustment { get; set; } = new();
 
+    [BindProperty]
+    public AdministratorPinForm AdministratorPin { get; set; } = new();
+
     public List<InventoryItemModel> InventoryList { get; private set; } = new();
     public List<InventoryItemModel> InventoryOptions { get; private set; } = new();
     public List<InventoryTransaction> RecentActivity { get; private set; } = new();
+    public IReadOnlyList<AdjustmentStockNumberOption> AdjustmentStockNumbers { get; private set; } = Array.Empty<AdjustmentStockNumberOption>();
 
     public int TotalInventoryItems { get; private set; }
     public int TrackedQuantity { get; private set; }
@@ -58,6 +67,10 @@ public class InventoryManagementModel : PageModel
     public DateTime LocalToday => DateTime.Today;
 
     public bool CanManageInventory => CanManageAccess();
+    public bool CanInitiateAdjustment => CanManageAccess() ||
+        (User?.Identity?.IsAuthenticated == true && User.IsInRole("Employee"));
+    public bool AdjustmentRequiresAdministratorPin => User?.Identity?.IsAuthenticated == true && !User.IsInRole("Admin");
+    public bool CanManageAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
 
     public void OnGet() => ResolvePageState();
 
@@ -107,7 +120,7 @@ public class InventoryManagementModel : PageModel
 
     public async Task<IActionResult> OnPostStockIn()
     {
-        if (!CanManageAccess()) return Forbid();
+        if (!CanInitiateAdjustment) return Forbid();
         RemoveUnrelatedModelStateErrors("StockIn");
         var isAjax = IsAjaxRequest();
         ValidateStockInDelivery();
@@ -156,7 +169,11 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("adjustStock", isAjax);
 
-        var result = _inventoryService.Adjust(Adjustment, User.Identity?.Name);
+        var result = _inventoryService.Adjust(Adjustment, new AdjustmentAuthorizationContext(
+            User.IsInRole("Admin"),
+            AdjustmentRequiresAdministratorPin,
+            User.Identity?.Name ?? string.Empty,
+            Adjustment.AdministratorPin));
         if (!result.Success)
         {
             ModelState.AddModelError("Adjustment.AdjustmentQuantity", result.Message);
@@ -164,6 +181,27 @@ public class InventoryManagementModel : PageModel
         }
 
         if (isAjax) return OperationResponse(result);
+
+        TempData["ToastMessage"] = result.Message;
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostSetAdministratorPin()
+    {
+        if (!CanManageAdministratorPin) return Forbid();
+        RemoveUnrelatedModelStateErrors("AdministratorPin");
+        var isAjax = IsAjaxRequest();
+        if (!ModelState.IsValid)
+            return InvalidSubmission("administratorPin", isAjax);
+
+        var result = _administratorPinService.SetAdministratorPin(User.Identity?.Name ?? string.Empty, AdministratorPin.NewPin);
+        if (!result.Success)
+        {
+            ModelState.AddModelError("AdministratorPin.NewPin", result.Message);
+            return InvalidSubmission("administratorPin", isAjax);
+        }
+
+        if (isAjax) return new JsonResult(new { success = true, message = result.Message });
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -200,6 +238,7 @@ public class InventoryManagementModel : PageModel
     {
         var allItems = GetInventorySnapshot();
         InventoryOptions = allItems;
+        AdjustmentStockNumbers = _inventoryService.GetAdjustmentStockNumbers();
         TotalInventoryItems = allItems.Count;
         TrackedQuantity = allItems.Sum(item => item.Quantity);
         TotalStockLevel = allItems.Sum(item => item.MinimumStockLevel);
@@ -267,7 +306,8 @@ public class InventoryManagementModel : PageModel
         message = result.Message,
         item = ToItemDetails(result.Item),
         statistics = GetStatistics(),
-        activity = GetRecentActivityDetails()
+        activity = GetRecentActivityDetails(),
+        adjustmentStockNumbers = _inventoryService.GetAdjustmentStockNumbers()
     });
 
     private JsonResult StockInOperationResponse(StockInOperationResult result) => new(new

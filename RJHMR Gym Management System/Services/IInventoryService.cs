@@ -9,11 +9,12 @@ public interface IInventoryService
     IReadOnlyList<InventoryItem> GetActiveItems();
     IReadOnlyList<InventoryTransaction> GetTransactions();
     IReadOnlyList<Equipment> GetEquipmentOptions();
+    IReadOnlyList<AdjustmentStockNumberOption> GetAdjustmentStockNumbers();
     InventoryItem? GetById(string id);
     bool HasActiveRecordForEquipment(string equipmentId);
     InventoryOperationResult Add(InventoryItemForm form, string? userName);
     InventoryOperationResult Update(InventoryEditForm form, string? userName);
     InventoryOperationResult Delete(string id);
     InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName);
-    InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName);
+    InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization);
 }

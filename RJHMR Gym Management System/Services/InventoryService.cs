@@ -8,9 +8,16 @@ namespace RJHMR_Gym_Management_System.Services;
 
 public sealed class InventoryService : IInventoryService
 {
+    private const string StockInTransactionType = "Stock In";
+    private const string StockOutTransactionType = "Stock Out";
     private readonly ApplicationDbContext _db;
+    private readonly IAdministratorPinService _administratorPinService;
 
-    public InventoryService(ApplicationDbContext db) => _db = db;
+    public InventoryService(ApplicationDbContext db, IAdministratorPinService administratorPinService)
+    {
+        _db = db;
+        _administratorPinService = administratorPinService;
+    }
 
     public IReadOnlyList<InventoryItem> GetActiveItems() => _db.InventoryItems
         .AsNoTracking()
@@ -33,6 +40,75 @@ public sealed class InventoryService : IInventoryService
         .Where(equipment => !_db.InventoryItems.Any(item => item.EquipmentId == equipment.EquipmentId && !item.IsDeleted))
         .OrderBy(item => item.EquipmentName)
         .ToList();
+
+    public IReadOnlyList<AdjustmentStockNumberOption> GetAdjustmentStockNumbers()
+    {
+        var stockInOptions = _db.StockInHeaders
+            .AsNoTracking()
+            .Where(header => header.Status != StockInStatuses.Voided)
+            .OrderByDescending(header => header.DeliveryDate)
+            .ThenByDescending(header => header.Id)
+            .Select(header => new
+            {
+                StockNumber = header.StockNumber,
+                TransactionType = StockInTransactionType,
+                TransactionDate = header.DeliveryDate,
+                Items = header.Items
+                    .Where(item => item.InventoryItem != null && !item.InventoryItem.IsDeleted)
+                    .Select(item => new AdjustmentStockItemOption(
+                        item.InventoryItemId,
+                        item.EquipmentId,
+                        item.EquipmentNameSnapshot,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
+                        item.InventoryItem == null ? 0 : item.InventoryItem.Quantity))
+                    .ToList()
+            })
+            .ToList()
+            .Where(item => item.Items.Count > 0)
+            .Select(item => new AdjustmentStockNumberOption(item.StockNumber, item.TransactionType, item.TransactionDate, item.Items))
+            .ToList();
+
+        var stockOutRows = _db.InventoryTransactions
+            .AsNoTracking()
+            .Include(item => item.InventoryItem)
+                .ThenInclude(item => item!.Equipment)
+            .Where(item => !item.IsVoided && item.Type == StockOutTransactionType && item.ReferenceNumber != string.Empty && item.InventoryItem != null && !item.InventoryItem.IsDeleted)
+            .OrderByDescending(item => item.TransactionDate)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new
+            {
+                item.ReferenceNumber,
+                item.TransactionDate,
+                item.InventoryItemId,
+                EquipmentId = item.InventoryItem == null ? string.Empty : item.InventoryItem.EquipmentId,
+                item.ItemName,
+                Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description,
+                CurrentQuantity = item.InventoryItem == null ? 0 : item.InventoryItem.Quantity
+            })
+            .ToList()
+            .GroupBy(item => item.ReferenceNumber, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new AdjustmentStockNumberOption(
+                group.Key,
+                StockOutTransactionType,
+                group.Max(item => item.TransactionDate),
+                group.GroupBy(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase)
+                    .Select(itemGroup => itemGroup.OrderByDescending(item => item.TransactionDate).First())
+                    .Select(item => new AdjustmentStockItemOption(
+                        item.InventoryItemId,
+                        item.EquipmentId,
+                        item.ItemName,
+                        item.Description ?? string.Empty,
+                        item.CurrentQuantity))
+                    .ToList()))
+            .ToList();
+
+        return stockInOptions
+            .Concat(stockOutRows)
+            .GroupBy(item => item.StockNumber, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(item => item.TransactionDate).First())
+            .OrderByDescending(item => item.TransactionDate)
+            .ToList();
+    }
 
     public InventoryItem? GetById(string id)
     {
@@ -199,16 +275,26 @@ public sealed class InventoryService : IInventoryService
         return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, GenerateNextReference("STO", DateTime.UtcNow.Year));
     }
 
-    public InventoryOperationResult Adjust(InventoryAdjustmentForm form, string? userName)
+    public InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization)
     {
         var adjustmentType = Normalize(form.AdjustmentType);
+        var stockNumber = Normalize(form.StockNumber);
+        if (string.IsNullOrWhiteSpace(stockNumber)) return Failure("Select a stock number.");
         if (adjustmentType is not ("Increase" or "Decrease" or "SetExactQuantity"))
             return Failure("Select a valid adjustment type.");
         if (form.AdjustmentQuantity < 0) return Failure("Adjustment quantity cannot be negative.");
+        if (adjustmentType is ("Increase" or "Decrease") && form.AdjustmentQuantity < 1)
+            return Failure("Adjustment quantity must be at least 1.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
+            var authorizationResult = VerifyAdjustmentAuthorization(authorization);
+            if (!authorizationResult.Success) return Failure(authorizationResult.Message);
+
+            if (!StockNumberContainsInventoryItem(stockNumber, form.ItemId))
+                return Failure("The selected equipment item does not belong to the selected stock number.");
+
             var item = FindForUpdate(form.ItemId);
             if (item is null) return Failure("The selected inventory item was not found.");
             var previousQuantity = item.Quantity;
@@ -230,7 +316,7 @@ public sealed class InventoryService : IInventoryService
                 _ => "Exact Quantity Adjustment"
             };
             AddTransaction(item, transactionType, Math.Abs(newQuantity - previousQuantity), newQuantity,
-                adjustmentType == "SetExactQuantity" ? "Exact quantity adjustment." : $"Quantity adjustment: {adjustmentType}.", userName);
+                BuildAdjustmentRemarks(adjustmentType, previousQuantity, newQuantity, authorizationResult.AuthorisedBy), authorization.InitiatedBy, stockNumber);
             SaveAndCommit(transaction);
             return Success("Inventory adjusted successfully.", LoadForResponse(item.Id));
         }
@@ -312,6 +398,39 @@ public sealed class InventoryService : IInventoryService
             .SingleOrDefault(item => item.Id == normalizedId && !item.IsDeleted);
     }
 
+    private bool StockNumberContainsInventoryItem(string stockNumber, string inventoryItemId)
+    {
+        var normalizedStockNumber = Normalize(stockNumber);
+        var normalizedItemId = Normalize(inventoryItemId);
+        if (string.IsNullOrWhiteSpace(normalizedStockNumber) || string.IsNullOrWhiteSpace(normalizedItemId)) return false;
+
+        var stockInMatch = _db.StockInHeaders
+            .Any(header => header.StockNumber == normalizedStockNumber &&
+                header.Status != StockInStatuses.Voided &&
+                header.Items.Any(item => item.InventoryItemId == normalizedItemId));
+        if (stockInMatch) return true;
+
+        return _db.InventoryTransactions.Any(item =>
+            !item.IsVoided &&
+            item.Type == StockOutTransactionType &&
+            item.ReferenceNumber == normalizedStockNumber &&
+            item.InventoryItemId == normalizedItemId);
+    }
+
+    private AdministratorPinResult VerifyAdjustmentAuthorization(AdjustmentAuthorizationContext authorization)
+    {
+        if (string.IsNullOrWhiteSpace(authorization.InitiatedBy))
+            return new(false, "You must be signed in to adjust stock.", string.Empty);
+
+        if (authorization.IsAdministrator)
+            return new(true, string.Empty, authorization.InitiatedBy);
+
+        if (!authorization.RequiresAdministratorPin)
+            return new(false, "You are not authorised to adjust stock.", string.Empty);
+
+        return _administratorPinService.VerifyAdministratorPin(authorization.AdministratorPin ?? string.Empty);
+    }
+
     private void SetInventoryQuantity(InventoryItem item, int quantity)
     {
         if (quantity < 0) throw new InvalidOperationException("Quantity cannot be negative.");
@@ -342,6 +461,14 @@ public sealed class InventoryService : IInventoryService
             BalanceAfter = balanceAfter
         });
     }
+
+    private static string BuildAdjustmentRemarks(string adjustmentType, int previousQuantity, int newQuantity, string authorisedBy)
+    {
+        var label = adjustmentType == "SetExactQuantity" ? "Set exact quantity" : $"{adjustmentType} quantity";
+        return $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorised by: {authorisedBy}.";
+    }
+
+    private sealed record AdjustmentPinVerificationResult(bool Success, string Message, string AuthorisedBy);
 
     private InventoryItem? LoadForResponse(string id) => GetById(id);
 

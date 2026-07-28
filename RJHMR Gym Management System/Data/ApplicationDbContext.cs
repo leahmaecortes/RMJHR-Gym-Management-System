@@ -14,6 +14,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
     public DbSet<StockInHeader> StockInHeaders => Set<StockInHeader>();
     public DbSet<StockInItem> StockInItems => Set<StockInItem>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<AdministratorSecurityPin> AdministratorSecurityPins => Set<AdministratorSecurityPin>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,5 +140,27 @@ public class ApplicationDbContext : DbContext
             .HasForeignKey(item => item.EquipmentId)
             .OnDelete(DeleteBehavior.Restrict);
         stockInItem.HasIndex(item => new { item.StockInHeaderId, item.InventoryItemId }).IsUnique();
+
+        var user = modelBuilder.Entity<User>();
+        user.ToTable("Users");
+        user.HasKey(item => item.Id);
+        user.Property(item => item.FullName).HasMaxLength(100).IsRequired();
+        user.Property(item => item.Username).HasMaxLength(50).IsRequired();
+        user.Property(item => item.Password).IsRequired();
+        user.Property(item => item.Role).IsRequired();
+        user.Property(item => item.IsActive).HasDefaultValue(true);
+        user.HasIndex(item => item.Username).IsUnique();
+
+        var administratorPin = modelBuilder.Entity<AdministratorSecurityPin>();
+        administratorPin.ToTable("AdministratorSecurityPins");
+        administratorPin.HasKey(item => item.Id);
+        administratorPin.Property(item => item.PinHash).HasMaxLength(500).IsRequired();
+        administratorPin.Property(item => item.IsActive).HasDefaultValue(true);
+        administratorPin.HasOne(item => item.AdministratorUser)
+            .WithMany()
+            .HasForeignKey(item => item.AdministratorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        administratorPin.HasIndex(item => item.AdministratorUserId).IsUnique()
+            .HasFilter("[IsActive] = 1");
     }
 }
