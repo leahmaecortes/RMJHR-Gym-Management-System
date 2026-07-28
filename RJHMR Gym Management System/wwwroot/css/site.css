@@ -2,6 +2,21 @@ html {
   font-size: 14px;
 }
 
+:root {
+  --rjhmr-primary: #8F5732;
+  --rjhmr-primary-hover: #7A4728;
+  --rjhmr-primary-dark: #4A2A1A;
+  --rjhmr-primary-deep: #2E1A11;
+  --rjhmr-primary-soft: #F5E9DF;
+  --rjhmr-primary-soft-hover: #EAD7C7;
+  --rjhmr-page-bg: #FBF7F3;
+  --rjhmr-page-bg-accent: #F1E3D6;
+  --rjhmr-border: #E6D5C8;
+  --rjhmr-text: #2F241D;
+  --rjhmr-muted: #8A7567;
+  --rjhmr-shadow: rgba(143, 87, 50, 0.18);
+}
+
 @media (min-width: 768px) {
   html {
     font-size: 16px;
@@ -9,7 +24,7 @@ html {
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem rgba(143, 87, 50, 0.32);
 }
 
 html {
@@ -19,4 +34,19 @@ html {
 
 body {
   margin-bottom: 0;
+}
+
+.btn-primary {
+  background-color: var(--rjhmr-primary);
+  border-color: var(--rjhmr-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--rjhmr-primary-hover);
+  border-color: var(--rjhmr-primary-hover);
+}
+
+.bg-primary {
+  background-color: var(--rjhmr-primary) !important;
 }

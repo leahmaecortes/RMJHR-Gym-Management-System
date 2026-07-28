@@ -10,7 +10,7 @@
 
 <style>
     .details-page { width: 100%; padding: 2rem clamp(1rem, 3vw, 2.5rem); }
-    .details-banner { background: linear-gradient(120deg, #2563eb, #1d4ed8); border-radius: 1rem; color: white; padding: 1.75rem 2rem; }
+    .details-banner { background: linear-gradient(120deg, var(--rjhmr-primary), var(--rjhmr-primary-dark)); border-radius: 1rem; color: white; padding: 1.75rem 2rem; }
     .details-card, .history-card { border: 0; border-radius: 1rem; background: white; box-shadow: 0 5px 18px rgba(15,23,42,.06); }
     .quantity-tile { border-radius: .85rem; background: #f8fafc; padding: 1.25rem; height: 100%; }
     .quantity-tile .value { font-size: 2rem; font-weight: 700; }
@@ -19,9 +19,9 @@
     .history-card th { color: #64748b; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
     .history-card td { border-color: #f1f5f9; padding: 1rem .75rem; }
     .status-pill { border-radius: 999px; padding: .45rem .8rem; font-size: .8rem; font-weight: 700; }
-    .status-good { color: #166534; background: #dcfce7; } .status-repair { color: #92400e; background: #fef3c7; } .status-damaged { color: #991b1b; background: #fee2e2; } .status-broken { color: #5b21b6; background: #ede9fe; }
-    .text-broken { color: #7c3aed !important; }
-    .balance-note { border: 1px solid #dbeafe; background: #eff6ff; color: #1e40af; border-radius: .75rem; }
+    .status-good { color: #166534; background: #dcfce7; } .status-repair { color: #92400e; background: #fef3c7; } .status-damaged { color: #991b1b; background: #fee2e2; } .status-broken { color: var(--rjhmr-primary-dark); background: var(--rjhmr-primary-soft); }
+    .text-broken { color: var(--rjhmr-primary) !important; }
+    .balance-note { border: 1px solid var(--rjhmr-border); background: var(--rjhmr-primary-soft); color: var(--rjhmr-primary-dark); border-radius: .75rem; }
 </style>
 
 <div class="details-page">

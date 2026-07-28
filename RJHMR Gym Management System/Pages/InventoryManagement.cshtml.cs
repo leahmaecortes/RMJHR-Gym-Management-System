@@ -61,7 +61,6 @@ public class InventoryManagementModel : PageModel
 
     public int TotalInventoryItems { get; private set; }
     public int TrackedQuantity { get; private set; }
-    public int TotalStockLevel { get; private set; }
     public int TotalMatchingItems { get; private set; }
     public int TotalPages { get; private set; } = 1;
     public DateTime LocalToday => DateTime.Today;
@@ -241,7 +240,6 @@ public class InventoryManagementModel : PageModel
         AdjustmentStockNumbers = _inventoryService.GetAdjustmentStockNumbers();
         TotalInventoryItems = allItems.Count;
         TrackedQuantity = allItems.Sum(item => item.Quantity);
-        TotalStockLevel = allItems.Sum(item => item.MinimumStockLevel);
 
         var filtered = ApplyListingFilters(allItems);
         TotalMatchingItems = filtered.Count;
@@ -287,7 +285,6 @@ public class InventoryManagementModel : PageModel
         {
             totalInventoryItems = items.Count,
             trackedQuantity = items.Sum(item => item.Quantity),
-            totalStockLevel = items.Sum(item => item.MinimumStockLevel),
             totalMatchingItems = matchingItems
         };
     }

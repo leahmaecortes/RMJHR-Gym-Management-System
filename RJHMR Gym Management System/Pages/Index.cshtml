@@ -178,6 +178,10 @@
 </div>
 
 <script>
+    const themeStyles = getComputedStyle(document.documentElement);
+    const themePrimary = themeStyles.getPropertyValue('--rjhmr-primary').trim() || '#8F5732';
+    const themeAmber = '#f59e0b';
+    const themeDanger = '#ef4444';
     const ctxAttendance = document.getElementById('attendanceChart').getContext('2d');
     new Chart(ctxAttendance, {
         type: 'bar',
@@ -185,7 +189,7 @@
             labels: ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'],
             datasets: [{
                 data: @Html.Raw(Json.Serialize(Model.WeeklyAttendance)),
-                backgroundColor: '#3b82f6',
+                backgroundColor: themePrimary,
                 borderRadius: 4,
                 barThickness: 36
             }]
@@ -208,7 +212,7 @@
             labels: ['Active: 2', 'Near Expiry: 2', 'Expired: 2'],
             datasets: [{
                 data: [@Model.ActiveMembers, @Model.ExpiredMembers, 2],
-                backgroundColor: ['#3b82f6', '#f59e0b', '#ef4444']
+                backgroundColor: [themePrimary, themeAmber, themeDanger]
             }]
         },
         options: {

@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - RMJHR Gym Management</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
         body {
-            background-color: #f8fafc;
+            background-color: var(--rjhmr-page-bg);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #1e293b;
+            color: var(--rjhmr-text);
             overflow-x: hidden;
             overflow-y: hidden;
             min-height: 100vh;
@@ -21,8 +22,8 @@
         }
 
         .sidebar {
-            background-color: #0f172a;
-            color: #94a3b8;
+            background-color: var(--rjhmr-primary-deep);
+            color: #D7C2B2;
             min-height: 100vh;
             height: 100vh;
             position: sticky;
@@ -50,7 +51,7 @@
         }
 
             .sidebar .nav-link {
-                color: #94a3b8;
+                color: #D7C2B2;
                 padding: 0.75rem 1.5rem;
                 display: flex;
                 align-items: center;
@@ -61,8 +62,8 @@
             }
 
                 .sidebar .nav-link.active, .sidebar .nav-link:hover {
-                    background-color: #1e293b;
-                    color: #38bdf8;
+                    background-color: rgba(143, 87, 50, 0.28);
+                    color: #F5E9DF;
                 }
 
         .top-navbar {
@@ -81,12 +82,12 @@
             position: relative;
         }
 
-            .search-container .bi-search {
+        .search-container .bi-search {
                 position: absolute;
                 left: 1rem;
                 top: 50%;
                 transform: translateY(-50%);
-                color: #94a3b8;
+                color: var(--rjhmr-muted);
             }
 
         .kpi-card {
@@ -108,8 +109,8 @@
         }
 
         .bg-blue-light {
-            background-color: #eff6ff;
-            color: #2563eb;
+            background-color: var(--rjhmr-primary-soft);
+            color: var(--rjhmr-primary);
         }
 
         .bg-green-light {
@@ -123,8 +124,8 @@
         }
 
         .bg-purple-light {
-            background-color: #faf5ff;
-            color: #9333ea;
+            background-color: var(--rjhmr-primary-soft);
+            color: var(--rjhmr-primary-dark);
         }
 
         .bg-orange-light {
@@ -166,9 +167,9 @@
         }
 
         .alert-custom-info {
-            background-color: #eff6ff;
-            border-left: 4px solid #3b82f6;
-            color: #1e3a8a;
+            background-color: var(--rjhmr-primary-soft);
+            border-left: 4px solid var(--rjhmr-primary);
+            color: var(--rjhmr-primary-dark);
         }
 
         .alert-custom-danger {
@@ -185,7 +186,7 @@
             <div>
                 <div class="p-3 d-flex align-items-center gap-2 text-white">
                     <div class="d-flex align-items-center justify-content-center rounded-3 text-white"
-                         style="background-color: #2563eb; width: 38px; height: 38px; min-width: 38px; font-size: 1.2rem;">
+                         style="background-color: var(--rjhmr-primary); width: 38px; height: 38px; min-width: 38px; font-size: 1.2rem;">
                         <i class="bi bi-dumbbell"></i>
                     </div>
                     <div>

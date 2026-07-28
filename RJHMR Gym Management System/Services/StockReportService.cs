@@ -60,10 +60,10 @@ public sealed class StockReportService : IStockReportService
 
     private async Task<List<StockReportDeliverySummary>> GetStockInSummariesAsync(StockReportFilter filter)
     {
-        var cutoff = GetEndOfDayCutoff(filter.DeliveryDate);
+        var selectedDateRange = GetSelectedDateRange(filter.DeliveryDate);
         var query = _db.StockInHeaders.AsNoTracking();
-        query = cutoff.HasValue
-            ? query.Where(header => header.Status != Models.StockInStatuses.Voided || header.VoidedAt == null || header.VoidedAt > cutoff.Value)
+        query = selectedDateRange.HasValue
+            ? query.Where(header => header.Status != Models.StockInStatuses.Voided || header.VoidedAt == null || header.VoidedAt > selectedDateRange.Value.ExclusiveEnd)
             : query.Where(header => header.Status != Models.StockInStatuses.Voided);
         query = ApplyHeaderFilters(query, filter);
 
@@ -98,22 +98,21 @@ public sealed class StockReportService : IStockReportService
 
     private async Task<List<StockReportDeliverySummary>> GetTransactionSummariesAsync(StockReportFilter filter)
     {
-        var cutoff = GetEndOfDayCutoff(filter.DeliveryDate);
+        var selectedDateRange = GetSelectedDateRange(filter.DeliveryDate);
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
                 .ThenInclude(item => item!.Equipment)
             .Where(item => item.Type != StockIn && item.Type != InitialStock &&
                 item.Type != EditStockIn && item.Type != EditStockOut);
 
-        query = cutoff.HasValue
-            ? query.Where(item => !item.IsVoided || item.VoidedAt == null || item.VoidedAt > cutoff.Value)
+        query = selectedDateRange.HasValue
+            ? query.Where(item => !item.IsVoided || item.VoidedAt == null || item.VoidedAt > selectedDateRange.Value.ExclusiveEnd)
             : query.Where(item => !item.IsVoided);
 
-        if (filter.DeliveryDate.HasValue)
+        if (selectedDateRange.HasValue)
         {
-            var start = filter.DeliveryDate.Value.Date;
-            var end = start.AddDays(1);
-            query = query.Where(item => item.TransactionDate >= start && item.TransactionDate < end);
+            var range = selectedDateRange.Value;
+            query = query.Where(item => item.TransactionDate >= range.Start && item.TransactionDate < range.ExclusiveEnd);
         }
 
         var search = Normalize(filter.SearchTerm);
@@ -183,11 +182,12 @@ public sealed class StockReportService : IStockReportService
             .AsNoTracking()
             .Where(header => header.StockNumber == stockNumber);
 
-        if (deliveryDate.HasValue)
+        var selectedDateRange = GetSelectedDateRange(deliveryDate);
+        if (selectedDateRange.HasValue)
         {
-            var start = deliveryDate.Value.Date;
-            var end = start.AddDays(1);
-            query = query.Where(header => header.DeliveryDate >= start && header.DeliveryDate < end);
+            var range = selectedDateRange.Value;
+            query = query.Where(header => header.DeliveryDate >= range.Start && header.DeliveryDate < range.ExclusiveEnd &&
+                (header.Status != Models.StockInStatuses.Voided || header.VoidedAt == null || header.VoidedAt > range.ExclusiveEnd));
         }
         else
         {
@@ -250,7 +250,9 @@ public sealed class StockReportService : IStockReportService
             header.Status,
             header.Items.Select(item =>
             {
-                var balance = balances.GetValueOrDefault((StockInItemSource, item.Id), new HistoricalBalance(item.BalanceAfter - item.Quantity, item.BalanceAfter));
+                var balance = balances.GetValueOrDefault(
+                    (StockInItemSource, item.Id),
+                    BuildFallbackBalance(StockIn, item.Quantity, item.BalanceAfter, string.Empty));
                 return new StockReportItemDetails(
                     item.EquipmentId,
                     item.InventoryItemId,
@@ -270,13 +272,12 @@ public sealed class StockReportService : IStockReportService
             .Where(item => item.Type != StockIn && item.Type != InitialStock &&
                 item.Type != EditStockIn && item.Type != EditStockOut);
 
-        if (deliveryDate.HasValue)
+        var selectedDateRange = GetSelectedDateRange(deliveryDate);
+        if (selectedDateRange.HasValue)
         {
-            var start = deliveryDate.Value.Date;
-            var end = start.AddDays(1);
-            var cutoff = end;
-            query = query.Where(item => item.TransactionDate >= start && item.TransactionDate < end &&
-                (!item.IsVoided || item.VoidedAt == null || item.VoidedAt > cutoff));
+            var range = selectedDateRange.Value;
+            query = query.Where(item => item.TransactionDate >= range.Start && item.TransactionDate < range.ExclusiveEnd &&
+                (!item.IsVoided || item.VoidedAt == null || item.VoidedAt > range.ExclusiveEnd));
         }
         else
         {
@@ -342,14 +343,20 @@ public sealed class StockReportService : IStockReportService
             first.Remarks,
             first.UserName,
             "Completed",
-            transactions.Select(item => new StockReportItemDetails(
-                item.EquipmentId,
-                item.InventoryItemId,
-                item.ItemName,
-                item.Description ?? string.Empty,
-                item.Quantity,
-                balances.GetValueOrDefault((InventoryTransactionSource, item.Id), new HistoricalBalance(CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter, item.Remarks), item.BalanceAfter)).PreviousQuantity,
-                balances.GetValueOrDefault((InventoryTransactionSource, item.Id), new HistoricalBalance(CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter, item.Remarks), item.BalanceAfter)).NewQuantity))
+            transactions.Select(item =>
+            {
+                var balance = balances.GetValueOrDefault(
+                    (InventoryTransactionSource, item.Id),
+                    BuildFallbackBalance(item.Type, item.Quantity, item.BalanceAfter, item.Remarks));
+                return new StockReportItemDetails(
+                    item.EquipmentId,
+                    item.InventoryItemId,
+                    item.ItemName,
+                    item.Description ?? string.Empty,
+                    item.Quantity,
+                    balance.PreviousQuantity,
+                    balance.NewQuantity);
+            })
                 .ToList());
     }
 
@@ -623,11 +630,11 @@ public sealed class StockReportService : IStockReportService
 
     private static IQueryable<Models.StockInHeader> ApplyHeaderFilters(IQueryable<Models.StockInHeader> query, StockReportFilter filter)
     {
-        if (filter.DeliveryDate.HasValue)
+        var selectedDateRange = GetSelectedDateRange(filter.DeliveryDate);
+        if (selectedDateRange.HasValue)
         {
-            var start = filter.DeliveryDate.Value.Date;
-            var end = start.AddDays(1);
-            query = query.Where(item => item.DeliveryDate >= start && item.DeliveryDate < end);
+            var range = selectedDateRange.Value;
+            query = query.Where(item => item.DeliveryDate >= range.Start && item.DeliveryDate < range.ExclusiveEnd);
         }
 
         var search = Normalize(filter.SearchTerm);
@@ -713,7 +720,7 @@ public sealed class StockReportService : IStockReportService
             .ToList();
         if (inventoryItemIds.Count == 0) return new Dictionary<(string SourceKind, long SourceId), HistoricalBalance>();
 
-        var cutoff = targetEvents.Max(item => item.EffectiveDate).Date.AddDays(1);
+        var cutoff = GetLedgerCutoff(targetEvents);
         var stockInEvents = await _db.StockInItems
             .AsNoTracking()
             .Where(item => inventoryItemIds.Contains(item.InventoryItemId) &&
@@ -854,6 +861,10 @@ public sealed class StockReportService : IStockReportService
             type.Equals(VoidStockIn, StringComparison.OrdinalIgnoreCase))
             return balanceAfter + quantity;
 
+        if (type.Equals(InitialStock, StringComparison.OrdinalIgnoreCase) ||
+            type.Equals(StockIn, StringComparison.OrdinalIgnoreCase))
+            return Math.Max(0, balanceAfter - quantity);
+
         if (type.Equals("Adjustment Increase", StringComparison.OrdinalIgnoreCase) ||
             type.Equals(VoidStockOut, StringComparison.OrdinalIgnoreCase))
             return Math.Max(0, balanceAfter - quantity);
@@ -861,8 +872,34 @@ public sealed class StockReportService : IStockReportService
         return balanceAfter;
     }
 
-    private static DateTime? GetEndOfDayCutoff(DateTime? deliveryDate) =>
-        deliveryDate.HasValue ? deliveryDate.Value.Date.AddDays(1) : null;
+    private static HistoricalBalance BuildFallbackBalance(string type, int quantity, int balanceAfter, string remarks)
+    {
+        var previousQuantity = CalculatePreviousQuantity(type, quantity, balanceAfter, remarks);
+        return new HistoricalBalance(previousQuantity, ApplyHistoricalEvent(
+            new HistoricalLedgerEvent(
+                string.Empty,
+                0,
+                string.Empty,
+                type,
+                quantity,
+                balanceAfter,
+                remarks,
+                DateTime.MinValue,
+                DateTime.MinValue,
+                0),
+            previousQuantity));
+    }
+
+    private static DateRange? GetSelectedDateRange(DateTime? selectedDate)
+    {
+        if (!selectedDate.HasValue) return null;
+
+        var start = selectedDate.Value.Date;
+        return new DateRange(start, start.AddDays(1));
+    }
+
+    private static DateTime GetLedgerCutoff(IReadOnlyList<HistoricalLedgerEvent> targetEvents) =>
+        targetEvents.Max(item => item.EffectiveDate).Date.AddDays(1);
 
     private static string DisplayTransactionType(string type) =>
         type.Contains("Adjustment", StringComparison.OrdinalIgnoreCase) ? "Adjust Stock" : type;
@@ -892,4 +929,5 @@ public sealed class StockReportService : IStockReportService
         long SortId);
 
     private sealed record HistoricalBalance(int PreviousQuantity, int NewQuantity);
+    private readonly record struct DateRange(DateTime Start, DateTime ExclusiveEnd);
 }

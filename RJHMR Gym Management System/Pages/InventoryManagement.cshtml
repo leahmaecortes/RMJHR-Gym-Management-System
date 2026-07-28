@@ -6,13 +6,13 @@
 }
 
 <style>
-    .inventory-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%), linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
-    .inventory-hero { background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18); }
+    .inventory-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(143, 87, 50, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(180, 120, 75, 0.10), transparent 28%), linear-gradient(180deg, var(--rjhmr-page-bg) 0%, var(--rjhmr-page-bg-accent) 100%); }
+    .inventory-hero { background: linear-gradient(135deg, var(--rjhmr-primary-deep) 0%, var(--rjhmr-primary-dark) 55%, var(--rjhmr-primary) 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px var(--rjhmr-shadow); }
     .inventory-hero::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px); background-size: 42px 42px; opacity: 0.14; pointer-events: none; }
     .inventory-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); font-size: 0.82rem; font-weight: 600; }
     .inventory-stat { background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 18px; padding: 1.1rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
     .inventory-stat .icon { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; }
-    .stat-blue { background: #eff6ff; color: #2563eb; } .stat-amber { background: #fffbeb; color: #d97706; } .stat-red { background: #fef2f2; color: #dc2626; } .stat-emerald { background: #ecfdf5; color: #059669; }
+    .stat-blue { background: var(--rjhmr-primary-soft); color: var(--rjhmr-primary); } .stat-amber { background: #fffbeb; color: #d97706; } .stat-red { background: #fef2f2; color: #dc2626; } .stat-emerald { background: #ecfdf5; color: #059669; }
     .panel-card { background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(226, 232, 240, 0.85); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
     .search-input { background: #fff; border: 1px solid #dbe4f0; border-radius: 14px; padding-left: 2.75rem; min-height: 46px; }
     .search-wrap { position: relative; } .search-wrap .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
@@ -25,12 +25,12 @@
     .inventory-table .inventory-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .inventory-table .inventory-number { white-space: nowrap; text-align: left; }
     .inventory-table .inventory-actions { padding-right: 1.25rem; white-space: nowrap; }
-    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; } .action-delete:hover { color: #dc2626; }
-    .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
+    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: var(--rjhmr-primary); } .action-delete:hover { color: #dc2626; }
+    .section-heading { font-size: 0.95rem; font-weight: 700; color: var(--rjhmr-primary-deep); margin-bottom: 0.85rem; letter-spacing: 0.03em; }
     .activity-card { border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; height: 100%; }
     .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
     .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: #e0f2fe; color: #075985; }
+    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: var(--rjhmr-primary-soft); color: var(--rjhmr-primary-dark); }
 </style>
 
 <div class="inventory-shell">
@@ -62,9 +62,8 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Items</div><h3 id="totalInventoryStat" class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3></div><div class="icon stat-blue"><i class="bi bi-archive"></i></div></div></div>
-        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Tracked Quantity</div><h3 id="trackedQuantityStat" class="fw-bold m-0 mt-1">@Model.TrackedQuantity</h3></div><div class="icon stat-emerald"><i class="bi bi-boxes"></i></div></div></div>
-        <div class="col-md-4"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Stock Level</div><h3 id="totalStockLevelStat" class="fw-bold m-0 mt-1">@Model.TotalStockLevel</h3></div><div class="icon stat-amber"><i class="bi bi-sliders2"></i></div></div></div>
+        <div class="col-md-6"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Total Items</div><h3 id="totalInventoryStat" class="fw-bold m-0 mt-1">@Model.TotalInventoryItems</h3></div><div class="icon stat-blue"><i class="bi bi-archive"></i></div></div></div>
+        <div class="col-md-6"><div class="inventory-stat d-flex align-items-center justify-content-between"><div><div class="text-muted small fw-medium">Tracked Quantity</div><h3 id="trackedQuantityStat" class="fw-bold m-0 mt-1">@Model.TrackedQuantity</h3></div><div class="icon stat-emerald"><i class="bi bi-boxes"></i></div></div></div>
     </div>
 
     <div class="panel-card p-3 p-md-4 mb-4">
@@ -477,11 +476,9 @@
             if (!statistics) return;
             var total = document.getElementById('totalInventoryStat');
             var tracked = document.getElementById('trackedQuantityStat');
-            var totalStockLevel = document.getElementById('totalStockLevelStat');
             var matching = document.getElementById('matchingInventoryCount');
             if (total) total.innerText = statistics.totalInventoryItems;
             if (tracked) tracked.innerText = statistics.trackedQuantity;
-            if (totalStockLevel) totalStockLevel.innerText = statistics.totalStockLevel;
             if (matching && statistics.totalMatchingItems !== undefined) matching.innerText = statistics.totalMatchingItems;
         }
 

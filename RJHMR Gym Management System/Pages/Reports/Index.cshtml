@@ -5,8 +5,8 @@
 }
 
 <style>
-    .reports-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(16, 185, 129, 0.10), transparent 28%), linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
-    .reports-hero { background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #2563eb 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18); }
+    .reports-shell { width: 100%; padding: 2rem; background: radial-gradient(circle at top right, rgba(143, 87, 50, 0.12), transparent 30%), radial-gradient(circle at left center, rgba(180, 120, 75, 0.10), transparent 28%), linear-gradient(180deg, var(--rjhmr-page-bg) 0%, var(--rjhmr-page-bg-accent) 100%); }
+    .reports-hero { background: linear-gradient(135deg, var(--rjhmr-primary-deep) 0%, var(--rjhmr-primary-dark) 55%, var(--rjhmr-primary) 100%); color: #fff; border-radius: 24px; padding: 1.75rem; position: relative; overflow: hidden; box-shadow: 0 18px 45px var(--rjhmr-shadow); }
     .reports-hero::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px); background-size: 42px 42px; opacity: 0.14; pointer-events: none; }
     .reports-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); font-size: 0.82rem; font-weight: 600; }
     .panel-card { background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(226, 232, 240, 0.85); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
@@ -17,11 +17,11 @@
     .reports-table { table-layout: fixed; width: 100%; min-width: 980px; }
     .reports-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0.9rem 0.75rem 0.85rem; vertical-align: middle; white-space: nowrap; }
     .reports-table tbody td { padding: 1rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; } .action-delete:hover { color: #dc2626; }
-    .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
+    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: var(--rjhmr-primary); } .action-delete:hover { color: #dc2626; }
+    .section-heading { font-size: 0.95rem; font-weight: 700; color: var(--rjhmr-primary-deep); margin-bottom: 0.85rem; letter-spacing: 0.03em; }
     .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
     .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: #e0f2fe; color: #075985; }
+    .history-in { background: #dcfce7; color: #166534; } .history-out { background: #fee2e2; color: #991b1b; } .history-adjust { background: var(--rjhmr-primary-soft); color: var(--rjhmr-primary-dark); }
 </style>
 
 <div class="reports-shell">
