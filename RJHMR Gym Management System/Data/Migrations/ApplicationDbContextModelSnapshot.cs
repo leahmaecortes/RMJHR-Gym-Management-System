@@ -305,6 +305,11 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<bool>("IsVoided")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -337,6 +342,14 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         .HasColumnType("nvarchar(40)");
 
                     b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VoidedBy")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");

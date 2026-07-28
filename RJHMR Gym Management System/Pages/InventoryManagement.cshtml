@@ -144,7 +144,7 @@
             var serverMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastMessage"]?.ToString() ?? ""));
             if (serverMessage) showInventoryToast(serverMessage);
 
-            var openModal = "@(ViewData["OpenModal"]?.ToString() ?? string.Empty)";
+            var openModal = "@(ViewData["OpenModal"]?.ToString() ?? Model.OpenModal ?? string.Empty)";
             if (openModal) {
                 var modal = document.getElementById(openModal + 'Modal');
                 if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();

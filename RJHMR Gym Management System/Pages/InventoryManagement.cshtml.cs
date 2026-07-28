@@ -29,6 +29,9 @@ public class InventoryManagementModel : PageModel
     [BindProperty(SupportsGet = true)]
     public int PageIndex { get; set; } = 1;
 
+    [BindProperty(SupportsGet = true)]
+    public string OpenModal { get; set; } = string.Empty;
+
     public int PageSize { get; } = 6;
 
     [BindProperty]

@@ -86,11 +86,19 @@ namespace RJHMR_Gym_Management_System.Models
         public string Remarks { get; set; } = string.Empty;
 
         public int BalanceAfter { get; set; }
+
+        public bool IsVoided { get; set; }
+
+        public DateTime? VoidedAt { get; set; }
+
+        [StringLength(100)]
+        public string VoidedBy { get; set; } = string.Empty;
     }
 
     public static class StockInStatuses
     {
         public const string Completed = "Completed";
+        public const string Voided = "Voided";
     }
 
     public class StockInHeader

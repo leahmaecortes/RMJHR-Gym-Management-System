@@ -46,14 +46,43 @@ public sealed record StockReportDeliveryDetails(
 
 public sealed record StockReportItemDetails(
     string EquipmentId,
+    string InventoryItemId,
     string EquipmentName,
     string Description,
     int Quantity,
     int PreviousQuantity,
     int NewQuantity);
 
+public sealed class StockReportEditItemRequest
+{
+    public string InventoryItemId { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+}
+
+public sealed class StockReportEditRequest
+{
+    public string DeliveryReference { get; set; } = string.Empty;
+    public string TransactionType { get; set; } = string.Empty;
+    public DateTime DeliveryDate { get; set; }
+    public string Supplier { get; set; } = string.Empty;
+    public List<StockReportEditItemRequest> Items { get; set; } = new();
+}
+
+public sealed record StockReportMutationResult(bool Success, string Message);
+
+public sealed record StockReportInventoryOption(
+    string InventoryItemId,
+    string EquipmentId,
+    string EquipmentName,
+    string Description,
+    int Quantity,
+    int AvailableQuantity);
+
 public interface IStockReportService
 {
     Task<StockReportResult> GetDeliveriesAsync(StockReportFilter filter);
     Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType);
+    Task<IReadOnlyList<StockReportInventoryOption>> GetInventoryOptionsAsync();
+    Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName);
+    Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName);
 }

@@ -8,6 +8,10 @@ public sealed class StockReportService : IStockReportService
     private const string StockIn = "Stock In";
     private const string StockOut = "Stock Out";
     private const string InitialStock = "Initial Stock";
+    private const string EditStockIn = "Edit Stock In";
+    private const string EditStockOut = "Edit Stock Out";
+    private const string VoidStockIn = "Void Stock In";
+    private const string VoidStockOut = "Void Stock Out";
     private readonly ApplicationDbContext _db;
 
     public StockReportService(ApplicationDbContext db) => _db = db;
@@ -53,7 +57,8 @@ public sealed class StockReportService : IStockReportService
 
     private async Task<List<StockReportDeliverySummary>> GetStockInSummariesAsync(StockReportFilter filter)
     {
-        var query = _db.StockInHeaders.AsNoTracking();
+        var query = _db.StockInHeaders.AsNoTracking()
+            .Where(header => header.Status != Models.StockInStatuses.Voided);
         query = ApplyHeaderFilters(query, filter);
 
         var headers = await query
@@ -90,7 +95,8 @@ public sealed class StockReportService : IStockReportService
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
                 .ThenInclude(item => item!.Equipment)
-            .Where(item => item.Type != StockIn && item.Type != InitialStock);
+            .Where(item => !item.IsVoided && item.Type != StockIn && item.Type != InitialStock &&
+                item.Type != EditStockIn && item.Type != EditStockOut && item.Type != VoidStockIn && item.Type != VoidStockOut);
 
         if (filter.DeliveryDate.HasValue)
         {
@@ -157,7 +163,7 @@ public sealed class StockReportService : IStockReportService
     {
         return await _db.StockInHeaders
             .AsNoTracking()
-            .Where(header => header.StockNumber == stockNumber)
+            .Where(header => header.StockNumber == stockNumber && header.Status != Models.StockInStatuses.Voided)
             .Select(header => new StockReportDeliveryDetails(
                 header.StockNumber,
                 header.StockNumber,
@@ -172,6 +178,7 @@ public sealed class StockReportService : IStockReportService
                     .OrderBy(item => item.EquipmentNameSnapshot)
                     .Select(item => new StockReportItemDetails(
                         item.EquipmentId,
+                        item.InventoryItemId,
                         item.EquipmentNameSnapshot,
                         item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
                         item.Quantity,
@@ -186,7 +193,9 @@ public sealed class StockReportService : IStockReportService
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
                 .ThenInclude(item => item!.Equipment)
-            .Where(item => item.Type != StockIn && item.Type != InitialStock);
+            .Where(item => !item.IsVoided && item.Type != StockIn && item.Type != InitialStock &&
+                item.Type != EditStockIn && item.Type != EditStockOut &&
+                item.Type != VoidStockIn && item.Type != VoidStockOut);
 
         if (deliveryReference.StartsWith("TXN-", StringComparison.OrdinalIgnoreCase) &&
             long.TryParse(deliveryReference[4..], out var transactionId))
@@ -236,12 +245,279 @@ public sealed class StockReportService : IStockReportService
             "Completed",
             transactions.Select(item => new StockReportItemDetails(
                 item.EquipmentId,
+                item.InventoryItemId,
                 item.ItemName,
                 item.Description ?? string.Empty,
                 item.Quantity,
                 CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter),
                 item.BalanceAfter))
                 .ToList());
+    }
+
+    public async Task<IReadOnlyList<StockReportInventoryOption>> GetInventoryOptionsAsync() => await _db.InventoryItems
+        .AsNoTracking()
+        .Include(item => item.Equipment)
+        .Where(item => !item.IsDeleted)
+        .OrderBy(item => item.Equipment!.EquipmentName)
+        .Select(item => new StockReportInventoryOption(
+            item.Id,
+            item.EquipmentId,
+            item.Equipment == null ? item.ItemName : item.Equipment.EquipmentName,
+            item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
+            item.Quantity,
+            item.Equipment == null ? item.Quantity : item.Equipment.AvailableQuantity))
+        .ToListAsync();
+
+    public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName)
+    {
+        var type = Normalize(request.TransactionType);
+        return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
+            ? await UpdateStockInAsync(request, userName)
+            : type.Equals(StockOut, StringComparison.OrdinalIgnoreCase)
+                ? await UpdateStockOutAsync(request, userName)
+                : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be edited.");
+    }
+
+    public async Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName)
+    {
+        var type = Normalize(transactionType);
+        return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
+            ? await VoidStockInAsync(deliveryReference, userName)
+            : type.Equals(StockOut, StringComparison.OrdinalIgnoreCase)
+                ? await VoidStockOutAsync(deliveryReference, userName)
+                : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be deleted.");
+    }
+
+    private async Task<StockReportMutationResult> UpdateStockInAsync(StockReportEditRequest request, string? userName)
+    {
+        var validation = ValidateEditRequest(request);
+        if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var reference = Normalize(request.DeliveryReference);
+            var header = await _db.StockInHeaders
+                .Include(item => item.Items)
+                    .ThenInclude(item => item.InventoryItem)
+                        .ThenInclude(item => item!.Equipment)
+                .SingleOrDefaultAsync(item => item.StockNumber == reference && item.Status != Models.StockInStatuses.Voided);
+            if (header is null) return Failure("The selected Stock In transaction was not found.");
+
+            var requested = NormalizeEditItems(request.Items);
+            var requestedIds = requested.Keys.ToList();
+            var inventoryItems = await LoadInventoryItemsForUpdateAsync(requestedIds);
+            if (inventoryItems.Count != requestedIds.Count) return Failure("One or more selected inventory items could not be found.");
+
+            var original = header.Items.ToDictionary(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase);
+            foreach (var itemId in original.Keys.Union(requested.Keys, StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                var oldQuantity = original.TryGetValue(itemId, out var stockInItem) ? stockInItem.Quantity : 0;
+                var newQuantity = requested.TryGetValue(itemId, out var quantity) ? quantity : 0;
+                var delta = newQuantity - oldQuantity;
+                if (delta == 0) continue;
+
+                var inventoryItem = stockInItem?.InventoryItem ?? inventoryItems.SingleOrDefault(item => item.Id == itemId);
+                if (inventoryItem is null || inventoryItem.Equipment is null) return Failure("One or more selected inventory items could not be found.");
+                var adjustedQuantity = inventoryItem.Quantity + delta;
+                if (adjustedQuantity < 0)
+                    return Failure($"Cannot reduce {inventoryItem.Equipment.EquipmentName} below zero while editing this Stock In transaction.");
+
+                ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
+
+                if (newQuantity == 0 && stockInItem is not null)
+                {
+                    _db.StockInItems.Remove(stockInItem);
+                }
+                else if (stockInItem is not null)
+                {
+                    stockInItem.Quantity = newQuantity;
+                    stockInItem.BalanceAfter = adjustedQuantity;
+                }
+                else
+                {
+                    _db.StockInItems.Add(new Models.StockInItem
+                    {
+                        StockInHeaderId = header.Id,
+                        InventoryItemId = inventoryItem.Id,
+                        EquipmentId = inventoryItem.EquipmentId,
+                        EquipmentNameSnapshot = inventoryItem.Equipment.EquipmentName,
+                        Quantity = newQuantity,
+                        BalanceAfter = adjustedQuantity
+                    });
+                }
+
+                AddAudit(inventoryItem, EditStockIn, Math.Abs(delta), adjustedQuantity, reference, userName,
+                    $"Stock-in item edited from {oldQuantity} to {newQuantity}.");
+            }
+
+            header.DeliveryDate = request.DeliveryDate.Date;
+            header.Supplier = Normalize(request.Supplier);
+            header.LastUpdated = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return new StockReportMutationResult(true, $"Stock In {reference} updated successfully.");
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or OverflowException)
+        {
+            await transaction.RollbackAsync();
+            return Failure("The Stock In transaction could not be updated. Please reload and try again.");
+        }
+    }
+
+    private async Task<StockReportMutationResult> UpdateStockOutAsync(StockReportEditRequest request, string? userName)
+    {
+        var validation = ValidateEditRequest(request);
+        if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var reference = Normalize(request.DeliveryReference);
+            var originals = await _db.InventoryTransactions
+                .Include(item => item.InventoryItem)
+                    .ThenInclude(item => item!.Equipment)
+                .Where(item => !item.IsVoided && item.Type == StockOut && item.ReferenceNumber == reference)
+                .ToListAsync();
+            if (originals.Count == 0) return Failure("The selected Stock Out transaction was not found.");
+
+            var requested = NormalizeEditItems(request.Items);
+            var requestedIds = requested.Keys.ToList();
+            var inventoryItems = await LoadInventoryItemsForUpdateAsync(requestedIds);
+            if (inventoryItems.Count != requestedIds.Count) return Failure("One or more selected inventory items could not be found.");
+
+            var original = originals.ToDictionary(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase);
+            foreach (var itemId in original.Keys.Union(requested.Keys, StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                var oldQuantity = original.TryGetValue(itemId, out var movement) ? movement.Quantity : 0;
+                var newQuantity = requested.TryGetValue(itemId, out var quantity) ? quantity : 0;
+                var delta = newQuantity - oldQuantity;
+                if (delta == 0) continue;
+
+                var inventoryItem = movement?.InventoryItem ?? inventoryItems.SingleOrDefault(item => item.Id == itemId);
+                if (inventoryItem is null || inventoryItem.Equipment is null) return Failure("One or more selected inventory items could not be found.");
+                var adjustedQuantity = inventoryItem.Quantity - delta;
+                if (adjustedQuantity < 0)
+                    return Failure($"Stock out cannot exceed the available quantity for {inventoryItem.Equipment.EquipmentName}.");
+
+                ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
+
+                if (newQuantity == 0 && movement is not null)
+                {
+                    movement.IsVoided = true;
+                    movement.VoidedAt = DateTime.UtcNow;
+                    movement.VoidedBy = UserName(userName);
+                }
+                else if (movement is not null)
+                {
+                    movement.Quantity = newQuantity;
+                    movement.BalanceAfter = adjustedQuantity;
+                    movement.TransactionDate = request.DeliveryDate.Date;
+                }
+                else
+                {
+                    _db.InventoryTransactions.Add(new Models.InventoryTransaction
+                    {
+                        InventoryItemId = inventoryItem.Id,
+                        ItemName = inventoryItem.Equipment.EquipmentName,
+                        Type = StockOut,
+                        Quantity = newQuantity,
+                        TransactionDate = request.DeliveryDate.Date,
+                        UserName = UserName(userName),
+                        ReferenceNumber = reference,
+                        Remarks = "Stock-out quantity issued.",
+                        BalanceAfter = adjustedQuantity
+                    });
+                }
+
+                AddAudit(inventoryItem, EditStockOut, Math.Abs(delta), adjustedQuantity, reference, userName,
+                    $"Stock-out item edited from {oldQuantity} to {newQuantity}.");
+            }
+
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return new StockReportMutationResult(true, $"Stock Out {reference} updated successfully.");
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or OverflowException)
+        {
+            await transaction.RollbackAsync();
+            return Failure("The Stock Out transaction could not be updated. Please reload and try again.");
+        }
+    }
+
+    private async Task<StockReportMutationResult> VoidStockInAsync(string deliveryReference, string? userName)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var reference = Normalize(deliveryReference);
+            var header = await _db.StockInHeaders
+                .Include(item => item.Items)
+                    .ThenInclude(item => item.InventoryItem)
+                        .ThenInclude(item => item!.Equipment)
+                .SingleOrDefaultAsync(item => item.StockNumber == reference && item.Status != Models.StockInStatuses.Voided);
+            if (header is null) return Failure("The selected Stock In transaction was not found or was already voided.");
+
+            foreach (var stockInItem in header.Items)
+            {
+                var inventoryItem = stockInItem.InventoryItem;
+                if (inventoryItem is null || inventoryItem.Equipment is null) return Failure("One or more inventory records could not be found.");
+                var adjustedQuantity = inventoryItem.Quantity - stockInItem.Quantity;
+                if (adjustedQuantity < 0)
+                    return Failure($"Stock In {reference} cannot be deleted because it would make {inventoryItem.Equipment.EquipmentName} negative.");
+                ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
+                AddAudit(inventoryItem, VoidStockIn, stockInItem.Quantity, adjustedQuantity, reference, userName,
+                    "Stock-in transaction voided and inventory effect reversed.");
+            }
+
+            header.Status = Models.StockInStatuses.Voided;
+            header.LastUpdated = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return new StockReportMutationResult(true, $"Stock In {reference} deleted successfully.");
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or OverflowException)
+        {
+            await transaction.RollbackAsync();
+            return Failure("The Stock In transaction could not be deleted. Please reload and try again.");
+        }
+    }
+
+    private async Task<StockReportMutationResult> VoidStockOutAsync(string deliveryReference, string? userName)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            var reference = Normalize(deliveryReference);
+            var movements = await _db.InventoryTransactions
+                .Include(item => item.InventoryItem)
+                    .ThenInclude(item => item!.Equipment)
+                .Where(item => !item.IsVoided && item.Type == StockOut && item.ReferenceNumber == reference)
+                .ToListAsync();
+            if (movements.Count == 0) return Failure("The selected Stock Out transaction was not found or was already voided.");
+
+            foreach (var movement in movements)
+            {
+                var inventoryItem = movement.InventoryItem;
+                if (inventoryItem is null || inventoryItem.Equipment is null) return Failure("One or more inventory records could not be found.");
+                var adjustedQuantity = checked(inventoryItem.Quantity + movement.Quantity);
+                ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
+                movement.IsVoided = true;
+                movement.VoidedAt = DateTime.UtcNow;
+                movement.VoidedBy = UserName(userName);
+                AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName,
+                    "Stock-out transaction voided and inventory effect reversed.");
+            }
+
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return new StockReportMutationResult(true, $"Stock Out {reference} deleted successfully.");
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or OverflowException)
+        {
+            await transaction.RollbackAsync();
+            return Failure("The Stock Out transaction could not be deleted. Please reload and try again.");
+        }
     }
 
     private static IQueryable<Models.StockInHeader> ApplyHeaderFilters(IQueryable<Models.StockInHeader> query, StockReportFilter filter)
@@ -265,6 +541,65 @@ public sealed class StockReportService : IStockReportService
         return query;
     }
 
+    private async Task<List<Models.InventoryItem>> LoadInventoryItemsForUpdateAsync(IReadOnlyCollection<string> itemIds) =>
+        await _db.InventoryItems
+            .Include(item => item.Equipment)
+            .Where(item => itemIds.Contains(item.Id) && !item.IsDeleted)
+            .ToListAsync();
+
+    private static string ValidateEditRequest(StockReportEditRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.DeliveryReference)) return "Select a stock transaction to edit.";
+        if (request.DeliveryDate == default) return "Delivery date is required.";
+        if (request.DeliveryDate.Date > DateTime.Today) return "Delivery Date cannot be in the future.";
+        if (request.Items.Count == 0) return "Add at least one equipment item before saving.";
+        if (request.Items.Any(item => string.IsNullOrWhiteSpace(item.InventoryItemId))) return "Select an inventory item for every row.";
+        if (request.Items.Any(item => item.Quantity < 1)) return "Quantity must be at least 1.";
+
+        var duplicateItem = request.Items
+            .Select(item => Normalize(item.InventoryItemId))
+            .GroupBy(itemId => itemId, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1);
+        return duplicateItem is null ? string.Empty : "Duplicate equipment rows are not allowed in the same transaction.";
+    }
+
+    private static Dictionary<string, int> NormalizeEditItems(IEnumerable<StockReportEditItemRequest> items) => items
+        .Where(item => !string.IsNullOrWhiteSpace(item.InventoryItemId) && item.Quantity > 0)
+        .ToDictionary(item => Normalize(item.InventoryItemId), item => item.Quantity, StringComparer.OrdinalIgnoreCase);
+
+    private static void ApplyInventoryQuantity(Models.InventoryItem item, int quantity)
+    {
+        if (quantity < 0) throw new InvalidOperationException("Quantity cannot be negative.");
+        item.Quantity = quantity;
+        item.UpdatedAt = DateTime.UtcNow;
+        item.Equipment!.SetTotalQuantityFromInventory(quantity);
+    }
+
+    private void AddAudit(
+        Models.InventoryItem item,
+        string type,
+        int quantity,
+        int balanceAfter,
+        string reference,
+        string? userName,
+        string remarks)
+    {
+        _db.InventoryTransactions.Add(new Models.InventoryTransaction
+        {
+            InventoryItemId = item.Id,
+            ItemName = item.Equipment?.EquipmentName ?? item.ItemName,
+            Type = type,
+            Quantity = Math.Max(0, quantity),
+            TransactionDate = DateTime.UtcNow,
+            UserName = UserName(userName),
+            ReferenceNumber = reference,
+            Purpose = string.Empty,
+            IssuedTo = string.Empty,
+            Remarks = remarks,
+            BalanceAfter = balanceAfter
+        });
+    }
+
     private static int CalculatePreviousQuantity(string type, int quantity, int balanceAfter)
     {
         if (type.Equals(StockOut, StringComparison.OrdinalIgnoreCase) ||
@@ -285,5 +620,7 @@ public sealed class StockReportService : IStockReportService
         return $"{displayName} ({quantity})";
     }
 
+    private static StockReportMutationResult Failure(string message) => new(false, message);
+    private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
 }

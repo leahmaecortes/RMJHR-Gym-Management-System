@@ -24,6 +24,10 @@ public class IndexModel : PageModel
 
     public int PageSize { get; } = 10;
     public StockReportResult Report { get; private set; } = new(Array.Empty<StockReportDeliverySummary>(), 0, 1, 10);
+    public IReadOnlyList<StockReportInventoryOption> InventoryOptions { get; private set; } = Array.Empty<StockReportInventoryOption>();
+
+    [BindProperty]
+    public StockReportEditRequest EditDelivery { get; set; } = new();
 
     public async Task OnGet() => await LoadReportAsync();
 
@@ -35,8 +39,23 @@ public class IndexModel : PageModel
             : new JsonResult(new { success = true, delivery = details });
     }
 
+    public async Task<IActionResult> OnPostEditDelivery()
+    {
+        if (!CanManageReports()) return Forbid();
+        var result = await _stockReportService.UpdateDeliveryAsync(EditDelivery, User.Identity?.Name);
+        return new JsonResult(new { success = result.Success, message = result.Message });
+    }
+
+    public async Task<IActionResult> OnPostDeleteDelivery(string deliveryReference, string transactionType)
+    {
+        if (!CanManageReports()) return Forbid();
+        var result = await _stockReportService.DeleteDeliveryAsync(deliveryReference, transactionType, User.Identity?.Name);
+        return new JsonResult(new { success = result.Success, message = result.Message });
+    }
+
     private async Task LoadReportAsync()
     {
+        InventoryOptions = await _stockReportService.GetInventoryOptionsAsync();
         Report = await _stockReportService.GetDeliveriesAsync(new StockReportFilter
         {
             DeliveryDate = DeliveryDate,
@@ -47,4 +66,6 @@ public class IndexModel : PageModel
         });
         PageIndex = Report.PageIndex;
     }
+
+    private bool CanManageReports() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager");
 }

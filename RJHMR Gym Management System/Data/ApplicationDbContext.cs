@@ -98,6 +98,8 @@ public class ApplicationDbContext : DbContext
         inventoryTransaction.Property(item => item.Purpose).HasMaxLength(120).IsRequired();
         inventoryTransaction.Property(item => item.IssuedTo).HasMaxLength(120).IsRequired();
         inventoryTransaction.Property(item => item.Remarks).HasMaxLength(500).IsRequired();
+        inventoryTransaction.Property(item => item.IsVoided).HasDefaultValue(false);
+        inventoryTransaction.Property(item => item.VoidedBy).HasMaxLength(100).IsRequired();
         inventoryTransaction.HasOne(item => item.InventoryItem)
             .WithMany()
             .HasForeignKey(item => item.InventoryItemId)
