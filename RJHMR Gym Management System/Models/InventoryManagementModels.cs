@@ -197,6 +197,9 @@ namespace RJHMR_Gym_Management_System.Models
 
     public class InventoryStockInForm
     {
+        [StringLength(30)]
+        public string? StockNumber { get; set; }
+
         [Required(ErrorMessage = "Delivery date is required.")]
         public DateTime DeliveryDate { get; set; } = DateTime.Today;
 

@@ -8,9 +8,8 @@ namespace RJHMR_Gym_Management_System.Models
         [StringLength(120, ErrorMessage = "Equipment Name cannot exceed 120 characters.")]
         public string EquipmentName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Description is required.")]
         [StringLength(200, ErrorMessage = "Description cannot exceed 200 characters.")]
-        public string Description { get; set; } = string.Empty;
+        public string? Description { get; set; }
 
         [Range(1, int.MaxValue, ErrorMessage = "Please select an equipment category.")]
         public int CategoryId { get; set; }
@@ -25,9 +24,8 @@ namespace RJHMR_Gym_Management_System.Models
         [StringLength(120, ErrorMessage = "Equipment Name cannot exceed 120 characters.")]
         public string EquipmentName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Description is required.")]
         [StringLength(200, ErrorMessage = "Description cannot exceed 200 characters.")]
-        public string Description { get; set; } = string.Empty;
+        public string? Description { get; set; }
 
         [Range(1, int.MaxValue, ErrorMessage = "Please select an equipment category.")]
         public int CategoryId { get; set; }

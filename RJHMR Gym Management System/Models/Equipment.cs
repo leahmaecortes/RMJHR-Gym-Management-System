@@ -53,7 +53,7 @@ namespace RJHMR_Gym_Management_System.Models
         public string Brand { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
         [StringLength(200)]
-        public string Description { get; set; } = string.Empty;
+        public string? Description { get; set; }
         public string Status { get; set; } = EquipmentStatuses.Active;
         public DateTime? PurchaseDate { get; set; }
         public string Location { get; set; } = string.Empty;

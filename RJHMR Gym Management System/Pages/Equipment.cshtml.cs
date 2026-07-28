@@ -39,12 +39,11 @@ public class EquipmentModel : PageModel
     {
         RemoveUnrelatedModelStateErrors("NewEquipment");
         var name = NewEquipment.EquipmentName?.Trim() ?? string.Empty;
-        var description = NewEquipment.Description?.Trim() ?? string.Empty;
+        var description = NormalizeOptionalDescription(NewEquipment.Description);
         var categoryId = NewEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("NewEquipment.EquipmentName", "Equipment Name is required.");
-        if (string.IsNullOrWhiteSpace(description)) ModelState.AddModelError("NewEquipment.Description", "Description is required.");
-        else if (description.Length > 200) ModelState.AddModelError("NewEquipment.Description", "Description cannot exceed 200 characters.");
+        if (description?.Length > 200) ModelState.AddModelError("NewEquipment.Description", "Description cannot exceed 200 characters.");
         if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
             ModelState.AddModelError("NewEquipment.CategoryId", "Please select an active equipment category.");
         if (ModelState.IsValid && _equipmentService.EquipmentExists(name, description, categoryId))
@@ -87,13 +86,12 @@ public class EquipmentModel : PageModel
         RemoveUnrelatedModelStateErrors("SelectedEquipment");
         var id = SelectedEquipment.EquipmentId?.Trim() ?? string.Empty;
         var name = SelectedEquipment.EquipmentName?.Trim() ?? string.Empty;
-        var description = SelectedEquipment.Description?.Trim() ?? string.Empty;
+        var description = NormalizeOptionalDescription(SelectedEquipment.Description);
         var categoryId = SelectedEquipment.CategoryId;
 
         if (string.IsNullOrWhiteSpace(id)) ModelState.AddModelError("SelectedEquipment.EquipmentId", "Equipment ID is required.");
         if (string.IsNullOrWhiteSpace(name)) ModelState.AddModelError("SelectedEquipment.EquipmentName", "Equipment Name is required.");
-        if (string.IsNullOrWhiteSpace(description)) ModelState.AddModelError("SelectedEquipment.Description", "Description is required.");
-        else if (description.Length > 200) ModelState.AddModelError("SelectedEquipment.Description", "Description cannot exceed 200 characters.");
+        if (description?.Length > 200) ModelState.AddModelError("SelectedEquipment.Description", "Description cannot exceed 200 characters.");
         if (!_equipmentService.GetActiveCategories().Any(category => category.CategoryId == categoryId))
             ModelState.AddModelError("SelectedEquipment.CategoryId", "Please select an active equipment category.");
         if (ModelState.IsValid && _equipmentService.EquipmentExists(name, description, categoryId, id))
@@ -217,4 +215,10 @@ public class EquipmentModel : PageModel
         categoryName = category.CategoryName,
         equipmentCount = category.EquipmentCount
     };
+
+    private static string? NormalizeOptionalDescription(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
 }

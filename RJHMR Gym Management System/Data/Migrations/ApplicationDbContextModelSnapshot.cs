@@ -57,7 +57,6 @@ namespace RJHMR_Gym_Management_System.Data.Migrations
                         .HasDefaultValue(0);
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EquipmentName")

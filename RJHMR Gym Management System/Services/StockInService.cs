@@ -12,6 +12,14 @@ public sealed class StockInService : IStockInService
 
     public StockInService(ApplicationDbContext db) => _db = db;
 
+    public async Task<string> PreviewNextStockNumberAsync()
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var stockNumber = await ResolveStockNumberAsync(DateTime.UtcNow.Year, null);
+        await transaction.CommitAsync();
+        return stockNumber;
+    }
+
     public async Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName)
     {
         var validationMessage = ValidateForm(form);
@@ -34,7 +42,7 @@ public sealed class StockInService : IStockInService
             }
 
             var now = DateTime.UtcNow;
-            var stockNumber = await GenerateNextStockNumberAsync(now.Year);
+            var stockNumber = await ResolveStockNumberAsync(now.Year, form.StockNumber);
             var createdBy = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
             var header = BuildHeader(form, stockNumber, createdBy, now);
 
@@ -127,7 +135,7 @@ public sealed class StockInService : IStockInService
                     .Select(item => new StockInDeliveryItemDetails(
                         item.EquipmentId,
                         item.EquipmentNameSnapshot,
-                        item.Equipment == null ? string.Empty : item.Equipment.Description,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
                         item.Quantity,
                         item.BalanceAfter))
                     .ToList()))
@@ -137,6 +145,7 @@ public sealed class StockInService : IStockInService
     private string ValidateForm(InventoryStockInForm form)
     {
         if (form.DeliveryDate == default) return "Delivery date is required.";
+        if (form.DeliveryDate.Date > DateTime.Today) return "Delivery Date cannot be in the future.";
         if (form.Items.Count == 0) return "Add at least one equipment item before saving.";
         if (form.Items.Any(item => string.IsNullOrWhiteSpace(item.ItemId))) return "Select an inventory item for every row.";
         if (form.Items.Any(item => item.QuantityAdded < 1)) return "Quantity added must be at least 1.";
@@ -196,7 +205,7 @@ public sealed class StockInService : IStockInService
             BalanceAfter = balanceAfter
         };
 
-    private async Task<string> GenerateNextStockNumberAsync(int year)
+    private async Task<string> ResolveStockNumberAsync(int year, string? preferredStockNumber)
     {
         await _db.Database.ExecuteSqlRawAsync(@"
 DECLARE @lockResult int;
@@ -208,6 +217,13 @@ EXEC @lockResult = sys.sp_getapplock
 IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
         var prefix = $"STK-{year}-";
+        var normalizedPreferred = Normalize(preferredStockNumber);
+        if (IsValidStockNumber(normalizedPreferred, prefix) &&
+            !await _db.StockInHeaders.AnyAsync(item => item.StockNumber == normalizedPreferred))
+        {
+            return normalizedPreferred;
+        }
+
         var stockNumbers = await _db.StockInHeaders
             .AsNoTracking()
             .Where(item => item.StockNumber.StartsWith(prefix))
@@ -223,6 +239,11 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
             candidate = $"{prefix}{++next:D6}";
         return candidate;
     }
+
+    private static bool IsValidStockNumber(string stockNumber, string prefix) =>
+        stockNumber.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+        stockNumber.Length == prefix.Length + 6 &&
+        stockNumber[prefix.Length..].All(char.IsDigit);
 
     private IReadOnlyList<InventoryItem> LoadChangedItems(IEnumerable<string> itemIds) => _db.InventoryItems
         .AsNoTracking()

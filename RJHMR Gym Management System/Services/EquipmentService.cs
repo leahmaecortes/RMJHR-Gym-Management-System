@@ -27,7 +27,7 @@ public sealed class EquipmentService : IEquipmentService
             query = query.Where(item =>
                 item.EquipmentId.Contains(normalizedSearch) ||
                 item.EquipmentName.Contains(normalizedSearch) ||
-                item.Description.Contains(normalizedSearch) ||
+                (item.Description ?? string.Empty).Contains(normalizedSearch) ||
                 item.Category.CategoryName.Contains(normalizedSearch));
         }
 
@@ -173,27 +173,26 @@ public sealed class EquipmentService : IEquipmentService
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public bool EquipmentExists(string name, string description, int categoryId, string? excludingId = null)
+    public bool EquipmentExists(string name, string? description, int categoryId, string? excludingId = null)
     {
         var normalizedName = Normalize(name);
-        var normalizedDescription = Normalize(description);
+        var normalizedDescription = NormalizeOptionalDescription(description) ?? string.Empty;
         var normalizedId = excludingId?.Trim();
         var comparisonName = normalizedName.ToUpperInvariant();
         var comparisonDescription = normalizedDescription.ToUpperInvariant();
         return _db.Equipment.Any(item =>
             item.CategoryId == categoryId &&
             item.EquipmentName.ToUpper() == comparisonName &&
-            item.Description.ToUpper() == comparisonDescription &&
+            (item.Description ?? string.Empty).ToUpper() == comparisonDescription &&
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public EquipmentOperationResult Add(string name, string description, int categoryId)
+    public EquipmentOperationResult Add(string name, string? description, int categoryId)
     {
         var normalizedName = Normalize(name);
-        var normalizedDescription = Normalize(description);
+        var normalizedDescription = NormalizeOptionalDescription(description);
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
-        if (string.IsNullOrWhiteSpace(normalizedDescription)) return Failure("Description is required.");
-        if (normalizedDescription.Length > 200) return Failure("Description cannot exceed 200 characters.");
+        if (normalizedDescription?.Length > 200) return Failure("Description cannot exceed 200 characters.");
         if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -245,14 +244,13 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         }
     }
 
-    public EquipmentOperationResult Update(string id, string name, string description, int categoryId, int totalQuantity)
+    public EquipmentOperationResult Update(string id, string name, string? description, int categoryId, int totalQuantity)
     {
         var normalizedId = id?.Trim() ?? string.Empty;
         var normalizedName = Normalize(name);
-        var normalizedDescription = Normalize(description);
+        var normalizedDescription = NormalizeOptionalDescription(description);
         if (string.IsNullOrWhiteSpace(normalizedName)) return Failure("Equipment Name is required.");
-        if (string.IsNullOrWhiteSpace(normalizedDescription)) return Failure("Description is required.");
-        if (normalizedDescription.Length > 200) return Failure("Description cannot exceed 200 characters.");
+        if (normalizedDescription?.Length > 200) return Failure("Description cannot exceed 200 characters.");
         if (categoryId <= 0) return Failure("Please select an active equipment category.");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -641,6 +639,11 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
 
     private static string BuildInventoryId(int number) => $"INV-{number:D3}";
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+    private static string? NormalizeOptionalDescription(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
 
     private static EquipmentOperationResult Success(string message, Equipment? equipment = null) => new(true, message, equipment);
     private static EquipmentOperationResult Failure(string message) => new(false, message);

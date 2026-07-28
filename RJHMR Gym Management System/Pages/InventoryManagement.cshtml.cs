@@ -52,6 +52,7 @@ public class InventoryManagementModel : PageModel
     public int TotalStockLevel { get; private set; }
     public int TotalMatchingItems { get; private set; }
     public int TotalPages { get; private set; } = 1;
+    public DateTime LocalToday => DateTime.Today;
 
     public bool CanManageInventory => CanManageAccess();
 
@@ -173,6 +174,25 @@ public class InventoryManagementModel : PageModel
             : new JsonResult(ToItemDetails(item));
     }
 
+    public async Task<IActionResult> OnGetNextStockNumber()
+    {
+        if (!CanManageAccess()) return Forbid();
+
+        try
+        {
+            var stockNumber = await _stockInService.PreviewNextStockNumberAsync();
+            return new JsonResult(new { success = true, stockNumber });
+        }
+        catch
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                success = false,
+                message = "Stock number could not be generated. Please close and reopen Stock In."
+            });
+        }
+    }
+
     private void ResolvePageState()
     {
         var allItems = GetInventorySnapshot();
@@ -204,7 +224,7 @@ public class InventoryManagementModel : PageModel
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             filtered = filtered.Where(item =>
                 item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                (item.Equipment?.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                ((item.Equipment?.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)) ||
                 item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 historyMatches.Contains(item.Id));
         }
@@ -315,6 +335,9 @@ public class InventoryManagementModel : PageModel
 
         if (StockIn.Items.Count == 0)
             ModelState.AddModelError("StockIn.Items", "Add at least one equipment item before saving.");
+
+        if (StockIn.DeliveryDate.Date > LocalToday)
+            ModelState.AddModelError("StockIn.DeliveryDate", "Delivery Date cannot be in the future.");
 
         var duplicateItem = StockIn.Items
             .Select(item => item.ItemId?.Trim() ?? string.Empty)

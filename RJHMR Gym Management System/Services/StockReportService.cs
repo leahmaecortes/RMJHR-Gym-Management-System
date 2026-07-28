@@ -73,7 +73,7 @@ public sealed class StockReportService : IStockReportService
                     .OrderBy(item => item.EquipmentNameSnapshot)
                     .Select(item => FormatItemPreview(
                         item.EquipmentNameSnapshot,
-                        item.Equipment == null ? string.Empty : item.Equipment.Description,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
                         item.Quantity))),
                 header.Items.Count,
                 header.Items.Sum(item => item.Quantity),
@@ -105,7 +105,7 @@ public sealed class StockReportService : IStockReportService
             query = query.Where(item =>
                 item.ReferenceNumber.Contains(search) ||
                 item.ItemName.Contains(search) ||
-                (item.InventoryItem != null && item.InventoryItem.Equipment != null && item.InventoryItem.Equipment.Description.Contains(search)) ||
+                (item.InventoryItem != null && item.InventoryItem.Equipment != null && (item.InventoryItem.Equipment.Description ?? string.Empty).Contains(search)) ||
                 item.InventoryItemId.Contains(search));
         }
 
@@ -141,7 +141,7 @@ public sealed class StockReportService : IStockReportService
                     reference,
                     first.TransactionDate,
                     first.Type,
-                    string.Join(", ", group.OrderBy(item => item.ItemName).Select(item => FormatItemPreview(item.ItemName, item.Description, item.Quantity))),
+                    string.Join(", ", group.OrderBy(item => item.ItemName).Select(item => FormatItemPreview(item.ItemName, item.Description ?? string.Empty, item.Quantity))),
                     group.Count(),
                     group.Sum(item => item.Quantity),
                     string.Empty,
@@ -173,7 +173,7 @@ public sealed class StockReportService : IStockReportService
                     .Select(item => new StockReportItemDetails(
                         item.EquipmentId,
                         item.EquipmentNameSnapshot,
-                        item.Equipment == null ? string.Empty : item.Equipment.Description,
+                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
                         item.Quantity,
                         item.BalanceAfter - item.Quantity,
                         item.BalanceAfter))
@@ -237,7 +237,7 @@ public sealed class StockReportService : IStockReportService
             transactions.Select(item => new StockReportItemDetails(
                 item.EquipmentId,
                 item.ItemName,
-                item.Description,
+                item.Description ?? string.Empty,
                 item.Quantity,
                 CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter),
                 item.BalanceAfter))
