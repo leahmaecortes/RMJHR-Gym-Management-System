@@ -81,7 +81,7 @@ public sealed record StockReportInventoryOption(
 public interface IStockReportService
 {
     Task<StockReportResult> GetDeliveriesAsync(StockReportFilter filter);
-    Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType);
+    Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType, DateTime? deliveryDate = null);
     Task<IReadOnlyList<StockReportInventoryOption>> GetInventoryOptionsAsync();
     Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName);
     Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName);

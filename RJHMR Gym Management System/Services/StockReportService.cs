@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RJHMR_Gym_Management_System.Data;
+using System.Text.RegularExpressions;
 
 namespace RJHMR_Gym_Management_System.Services;
 
@@ -12,6 +13,8 @@ public sealed class StockReportService : IStockReportService
     private const string EditStockOut = "Edit Stock Out";
     private const string VoidStockIn = "Void Stock In";
     private const string VoidStockOut = "Void Stock Out";
+    private const string StockInItemSource = "StockInItem";
+    private const string InventoryTransactionSource = "InventoryTransaction";
     private readonly ApplicationDbContext _db;
 
     public StockReportService(ApplicationDbContext db) => _db = db;
@@ -44,21 +47,24 @@ public sealed class StockReportService : IStockReportService
             pageSize);
     }
 
-    public async Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType)
+    public async Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType, DateTime? deliveryDate = null)
     {
         var reference = Normalize(deliveryReference);
         var type = Normalize(transactionType);
         if (string.IsNullOrWhiteSpace(reference)) return null;
 
         return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
-            ? await GetStockInDetailsAsync(reference)
-            : await GetTransactionDetailsAsync(reference, type);
+            ? await GetStockInDetailsAsync(reference, deliveryDate)
+            : await GetTransactionDetailsAsync(reference, type, deliveryDate);
     }
 
     private async Task<List<StockReportDeliverySummary>> GetStockInSummariesAsync(StockReportFilter filter)
     {
-        var query = _db.StockInHeaders.AsNoTracking()
-            .Where(header => header.Status != Models.StockInStatuses.Voided);
+        var cutoff = GetEndOfDayCutoff(filter.DeliveryDate);
+        var query = _db.StockInHeaders.AsNoTracking();
+        query = cutoff.HasValue
+            ? query.Where(header => header.Status != Models.StockInStatuses.Voided || header.VoidedAt == null || header.VoidedAt > cutoff.Value)
+            : query.Where(header => header.Status != Models.StockInStatuses.Voided);
         query = ApplyHeaderFilters(query, filter);
 
         var headers = await query
@@ -92,11 +98,16 @@ public sealed class StockReportService : IStockReportService
 
     private async Task<List<StockReportDeliverySummary>> GetTransactionSummariesAsync(StockReportFilter filter)
     {
+        var cutoff = GetEndOfDayCutoff(filter.DeliveryDate);
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
                 .ThenInclude(item => item!.Equipment)
-            .Where(item => !item.IsVoided && item.Type != StockIn && item.Type != InitialStock &&
-                item.Type != EditStockIn && item.Type != EditStockOut && item.Type != VoidStockIn && item.Type != VoidStockOut);
+            .Where(item => item.Type != StockIn && item.Type != InitialStock &&
+                item.Type != EditStockIn && item.Type != EditStockOut);
+
+        query = cutoff.HasValue
+            ? query.Where(item => !item.IsVoided || item.VoidedAt == null || item.VoidedAt > cutoff.Value)
+            : query.Where(item => !item.IsVoided);
 
         if (filter.DeliveryDate.HasValue)
         {
@@ -166,43 +177,111 @@ public sealed class StockReportService : IStockReportService
             .ToList();
     }
 
-    private async Task<StockReportDeliveryDetails?> GetStockInDetailsAsync(string stockNumber)
+    private async Task<StockReportDeliveryDetails?> GetStockInDetailsAsync(string stockNumber, DateTime? deliveryDate)
     {
-        return await _db.StockInHeaders
+        var query = _db.StockInHeaders
             .AsNoTracking()
-            .Where(header => header.StockNumber == stockNumber && header.Status != Models.StockInStatuses.Voided)
-            .Select(header => new StockReportDeliveryDetails(
-                header.StockNumber,
+            .Where(header => header.StockNumber == stockNumber);
+
+        if (deliveryDate.HasValue)
+        {
+            var start = deliveryDate.Value.Date;
+            var end = start.AddDays(1);
+            query = query.Where(header => header.DeliveryDate >= start && header.DeliveryDate < end);
+        }
+        else
+        {
+            query = query.Where(header => header.Status != Models.StockInStatuses.Voided);
+        }
+
+        var header = await query
+            .Select(header => new
+            {
                 header.StockNumber,
                 header.DeliveryDate,
-                StockIn,
                 header.Supplier,
                 header.ReferenceNumber,
                 header.Remarks,
                 header.CreatedBy,
                 header.Status,
-                header.Items
+                header.CreatedDate,
+                Items = header.Items
                     .OrderBy(item => item.EquipmentNameSnapshot)
-                    .Select(item => new StockReportItemDetails(
+                    .Select(item => new
+                    {
+                        item.Id,
                         item.EquipmentId,
                         item.InventoryItemId,
                         item.EquipmentNameSnapshot,
-                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
+                        Description = item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
                         item.Quantity,
-                        item.BalanceAfter - item.Quantity,
-                        item.BalanceAfter))
-                    .ToList()))
+                        item.BalanceAfter
+                    })
+                    .ToList()
+            })
             .FirstOrDefaultAsync();
+
+        if (header is null) return null;
+
+        var targetEvents = header.Items
+            .Select(item => new HistoricalLedgerEvent(
+                StockInItemSource,
+                item.Id,
+                item.InventoryItemId,
+                StockIn,
+                item.Quantity,
+                item.BalanceAfter,
+                string.Empty,
+                header.DeliveryDate,
+                header.CreatedDate,
+                item.Id))
+            .ToList();
+        var balances = await CalculateHistoricalBalancesAsync(targetEvents);
+
+        return new StockReportDeliveryDetails(
+            header.StockNumber,
+            header.StockNumber,
+            header.DeliveryDate,
+            StockIn,
+            header.Supplier,
+            header.ReferenceNumber,
+            header.Remarks,
+            header.CreatedBy,
+            header.Status,
+            header.Items.Select(item =>
+            {
+                var balance = balances.GetValueOrDefault((StockInItemSource, item.Id), new HistoricalBalance(item.BalanceAfter - item.Quantity, item.BalanceAfter));
+                return new StockReportItemDetails(
+                    item.EquipmentId,
+                    item.InventoryItemId,
+                    item.EquipmentNameSnapshot,
+                    item.Description ?? string.Empty,
+                    item.Quantity,
+                    balance.PreviousQuantity,
+                    balance.NewQuantity);
+            }).ToList());
     }
 
-    private async Task<StockReportDeliveryDetails?> GetTransactionDetailsAsync(string deliveryReference, string transactionType)
+    private async Task<StockReportDeliveryDetails?> GetTransactionDetailsAsync(string deliveryReference, string transactionType, DateTime? deliveryDate)
     {
         var query = _db.InventoryTransactions.AsNoTracking()
             .Include(item => item.InventoryItem)
                 .ThenInclude(item => item!.Equipment)
-            .Where(item => !item.IsVoided && item.Type != StockIn && item.Type != InitialStock &&
-                item.Type != EditStockIn && item.Type != EditStockOut &&
-                item.Type != VoidStockIn && item.Type != VoidStockOut);
+            .Where(item => item.Type != StockIn && item.Type != InitialStock &&
+                item.Type != EditStockIn && item.Type != EditStockOut);
+
+        if (deliveryDate.HasValue)
+        {
+            var start = deliveryDate.Value.Date;
+            var end = start.AddDays(1);
+            var cutoff = end;
+            query = query.Where(item => item.TransactionDate >= start && item.TransactionDate < end &&
+                (!item.IsVoided || item.VoidedAt == null || item.VoidedAt > cutoff));
+        }
+        else
+        {
+            query = query.Where(item => !item.IsVoided);
+        }
 
         if (deliveryReference.StartsWith("TXN-", StringComparison.OrdinalIgnoreCase) &&
             long.TryParse(deliveryReference[4..], out var transactionId))
@@ -214,8 +293,7 @@ public sealed class StockReportService : IStockReportService
             query = query.Where(item => item.ReferenceNumber == deliveryReference);
         }
 
-        if (!string.IsNullOrWhiteSpace(transactionType))
-            query = query.Where(item => item.Type == transactionType);
+        query = ApplyTransactionTypeFilter(query, transactionType);
 
         var transactions = await query
             .OrderBy(item => item.ItemName)
@@ -238,6 +316,20 @@ public sealed class StockReportService : IStockReportService
 
         if (transactions.Count == 0) return null;
 
+        var targetEvents = transactions
+            .Select(item => new HistoricalLedgerEvent(
+                InventoryTransactionSource,
+                item.Id,
+                item.InventoryItemId,
+                item.Type,
+                item.Quantity,
+                item.BalanceAfter,
+                item.Remarks,
+                item.TransactionDate,
+                item.TransactionDate,
+                item.Id))
+            .ToList();
+        var balances = await CalculateHistoricalBalancesAsync(targetEvents);
         var first = transactions.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).First();
         var reference = string.IsNullOrWhiteSpace(first.ReferenceNumber) ? $"TXN-{first.Id}" : first.ReferenceNumber;
         return new StockReportDeliveryDetails(
@@ -256,8 +348,8 @@ public sealed class StockReportService : IStockReportService
                 item.ItemName,
                 item.Description ?? string.Empty,
                 item.Quantity,
-                CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter),
-                item.BalanceAfter))
+                balances.GetValueOrDefault((InventoryTransactionSource, item.Id), new HistoricalBalance(CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter, item.Remarks), item.BalanceAfter)).PreviousQuantity,
+                balances.GetValueOrDefault((InventoryTransactionSource, item.Id), new HistoricalBalance(CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter, item.Remarks), item.BalanceAfter)).NewQuantity))
                 .ToList());
     }
 
@@ -478,6 +570,8 @@ public sealed class StockReportService : IStockReportService
             }
 
             header.Status = Models.StockInStatuses.Voided;
+            header.VoidedAt = DateTime.UtcNow;
+            header.VoidedBy = UserName(userName);
             header.LastUpdated = DateTime.UtcNow;
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -607,17 +701,168 @@ public sealed class StockReportService : IStockReportService
         });
     }
 
-    private static int CalculatePreviousQuantity(string type, int quantity, int balanceAfter)
+    private async Task<Dictionary<(string SourceKind, long SourceId), HistoricalBalance>> CalculateHistoricalBalancesAsync(
+        IReadOnlyList<HistoricalLedgerEvent> targetEvents)
     {
+        if (targetEvents.Count == 0) return new Dictionary<(string SourceKind, long SourceId), HistoricalBalance>();
+
+        var inventoryItemIds = targetEvents
+            .Select(item => item.InventoryItemId)
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (inventoryItemIds.Count == 0) return new Dictionary<(string SourceKind, long SourceId), HistoricalBalance>();
+
+        var cutoff = targetEvents.Max(item => item.EffectiveDate).Date.AddDays(1);
+        var stockInEvents = await _db.StockInItems
+            .AsNoTracking()
+            .Where(item => inventoryItemIds.Contains(item.InventoryItemId) &&
+                item.StockInHeader != null &&
+                item.StockInHeader.DeliveryDate < cutoff)
+            .Select(item => new HistoricalLedgerEvent(
+                StockInItemSource,
+                item.Id,
+                item.InventoryItemId,
+                StockIn,
+                item.Quantity,
+                item.BalanceAfter,
+                string.Empty,
+                item.StockInHeader!.DeliveryDate,
+                item.StockInHeader.CreatedDate,
+                item.Id))
+            .ToListAsync();
+
+        var movementEvents = await _db.InventoryTransactions
+            .AsNoTracking()
+            .Where(item => inventoryItemIds.Contains(item.InventoryItemId) &&
+                item.TransactionDate < cutoff &&
+                item.Type != StockIn)
+            .Select(item => new HistoricalLedgerEvent(
+                InventoryTransactionSource,
+                item.Id,
+                item.InventoryItemId,
+                item.Type,
+                item.Quantity,
+                item.BalanceAfter,
+                item.Remarks,
+                item.TransactionDate,
+                item.TransactionDate,
+                item.Id))
+            .ToListAsync();
+
+        var targetKeys = targetEvents
+            .Select(item => (item.SourceKind, item.SourceId))
+            .ToHashSet();
+        var balances = inventoryItemIds.ToDictionary(item => item, _ => 0, StringComparer.OrdinalIgnoreCase);
+        var snapshots = new Dictionary<(string SourceKind, long SourceId), HistoricalBalance>();
+
+        foreach (var ledgerEvent in stockInEvents.Concat(movementEvents)
+            .OrderBy(item => item.EffectiveDate.Date)
+            .ThenBy(item => item.CreatedDate)
+            .ThenBy(item => item.SourceKind)
+            .ThenBy(item => item.SortId))
+        {
+            var previousQuantity = balances.TryGetValue(ledgerEvent.InventoryItemId, out var currentQuantity)
+                ? currentQuantity
+                : 0;
+            var newQuantity = ApplyHistoricalEvent(ledgerEvent, previousQuantity);
+            balances[ledgerEvent.InventoryItemId] = newQuantity;
+
+            var key = (ledgerEvent.SourceKind, ledgerEvent.SourceId);
+            if (targetKeys.Contains(key))
+                snapshots[key] = new HistoricalBalance(previousQuantity, newQuantity);
+        }
+
+        return snapshots;
+    }
+
+    private static IQueryable<Models.InventoryTransaction> ApplyTransactionTypeFilter(
+        IQueryable<Models.InventoryTransaction> query,
+        string transactionType)
+    {
+        if (string.IsNullOrWhiteSpace(transactionType)) return query;
+
+        return transactionType.Equals("Adjust Stock", StringComparison.OrdinalIgnoreCase)
+            ? query.Where(item => item.Type == "Adjustment Increase" ||
+                item.Type == "Adjustment Decrease" ||
+                item.Type == "Exact Quantity Adjustment" ||
+                item.Type == "Adjust Stock")
+            : query.Where(item => item.Type == transactionType);
+    }
+
+    private static int? TryReadQuantityFromRemarks(string remarks, string label)
+    {
+        if (string.IsNullOrWhiteSpace(remarks)) return null;
+        var match = Regex.Match(
+            remarks,
+            $@"\b{Regex.Escape(label)}\s+quantity:\s*(?<quantity>\d+)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return match.Success && int.TryParse(match.Groups["quantity"].Value, out var quantity) ? quantity : null;
+    }
+
+    private static (int OldQuantity, int NewQuantity)? TryReadEditQuantities(string remarks)
+    {
+        if (string.IsNullOrWhiteSpace(remarks)) return null;
+        var match = Regex.Match(
+            remarks,
+            @"\bedited\s+from\s+(?<old>\d+)\s+to\s+(?<new>\d+)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return match.Success &&
+            int.TryParse(match.Groups["old"].Value, out var oldQuantity) &&
+            int.TryParse(match.Groups["new"].Value, out var newQuantity)
+            ? (oldQuantity, newQuantity)
+            : null;
+    }
+
+    private static int ApplyHistoricalEvent(HistoricalLedgerEvent ledgerEvent, int previousQuantity)
+    {
+        if (ledgerEvent.Type.Equals(InitialStock, StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals(StockIn, StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals("Adjustment Increase", StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals(VoidStockOut, StringComparison.OrdinalIgnoreCase))
+            return checked(previousQuantity + ledgerEvent.Quantity);
+
+        if (ledgerEvent.Type.Equals(StockOut, StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals("Adjustment Decrease", StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals(VoidStockIn, StringComparison.OrdinalIgnoreCase))
+            return Math.Max(0, previousQuantity - ledgerEvent.Quantity);
+
+        if (ledgerEvent.Type.Equals("Exact Quantity Adjustment", StringComparison.OrdinalIgnoreCase) ||
+            ledgerEvent.Type.Equals("Inventory Edited", StringComparison.OrdinalIgnoreCase))
+        {
+            var storedNewQuantity = TryReadQuantityFromRemarks(ledgerEvent.Remarks, "New");
+            return storedNewQuantity ?? ledgerEvent.BalanceAfter;
+        }
+
+        var editQuantities = TryReadEditQuantities(ledgerEvent.Remarks);
+        if (ledgerEvent.Type.Equals(EditStockIn, StringComparison.OrdinalIgnoreCase) && editQuantities.HasValue)
+            return checked(previousQuantity + editQuantities.Value.NewQuantity - editQuantities.Value.OldQuantity);
+
+        if (ledgerEvent.Type.Equals(EditStockOut, StringComparison.OrdinalIgnoreCase) && editQuantities.HasValue)
+            return checked(previousQuantity - (editQuantities.Value.NewQuantity - editQuantities.Value.OldQuantity));
+
+        return ledgerEvent.BalanceAfter;
+    }
+
+    private static int CalculatePreviousQuantity(string type, int quantity, int balanceAfter, string remarks)
+    {
+        var storedPreviousQuantity = TryReadQuantityFromRemarks(remarks, "Previous");
+        if (storedPreviousQuantity.HasValue) return storedPreviousQuantity.Value;
+
         if (type.Equals(StockOut, StringComparison.OrdinalIgnoreCase) ||
-            type.Equals("Adjustment Decrease", StringComparison.OrdinalIgnoreCase))
+            type.Equals("Adjustment Decrease", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals(VoidStockIn, StringComparison.OrdinalIgnoreCase))
             return balanceAfter + quantity;
 
-        if (type.Equals("Adjustment Increase", StringComparison.OrdinalIgnoreCase))
+        if (type.Equals("Adjustment Increase", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals(VoidStockOut, StringComparison.OrdinalIgnoreCase))
             return Math.Max(0, balanceAfter - quantity);
 
         return balanceAfter;
     }
+
+    private static DateTime? GetEndOfDayCutoff(DateTime? deliveryDate) =>
+        deliveryDate.HasValue ? deliveryDate.Value.Date.AddDays(1) : null;
 
     private static string DisplayTransactionType(string type) =>
         type.Contains("Adjustment", StringComparison.OrdinalIgnoreCase) ? "Adjust Stock" : type;
@@ -633,4 +878,18 @@ public sealed class StockReportService : IStockReportService
     private static StockReportMutationResult Failure(string message) => new(false, message);
     private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+
+    private sealed record HistoricalLedgerEvent(
+        string SourceKind,
+        long SourceId,
+        string InventoryItemId,
+        string Type,
+        int Quantity,
+        int BalanceAfter,
+        string Remarks,
+        DateTime EffectiveDate,
+        DateTime CreatedDate,
+        long SortId);
+
+    private sealed record HistoricalBalance(int PreviousQuantity, int NewQuantity);
 }

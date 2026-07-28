@@ -117,6 +117,7 @@ public class ApplicationDbContext : DbContext
         stockInHeader.Property(item => item.Remarks).HasMaxLength(500).IsRequired();
         stockInHeader.Property(item => item.CreatedBy).HasMaxLength(100).IsRequired();
         stockInHeader.Property(item => item.Status).HasMaxLength(30).IsRequired();
+        stockInHeader.Property(item => item.VoidedBy).HasMaxLength(100).IsRequired();
         stockInHeader.HasIndex(item => item.StockNumber).IsUnique();
 
         var stockInItem = modelBuilder.Entity<StockInItem>();

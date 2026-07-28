@@ -15,7 +15,7 @@
     .filter-select, .filter-input { min-height: 46px; border-radius: 14px; border: 1px solid #dbe4f0; }
     .table-shell { overflow: hidden; }
     .reports-table { table-layout: fixed; width: 100%; min-width: 980px; }
-    .reports-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0 0.75rem 1rem; white-space: nowrap; }
+    .reports-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0.9rem 0.75rem 0.85rem; vertical-align: middle; white-space: nowrap; }
     .reports-table tbody td { padding: 1rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: #2563eb; } .action-delete:hover { color: #dc2626; }
     .section-heading { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-bottom: 0.85rem; letter-spacing: 0.03em; }
@@ -255,7 +255,7 @@
         });
 
         function openDeliveryDetails(deliveryReference, transactionType) {
-            fetch('?handler=DeliveryDetails&deliveryReference=' + encodeURIComponent(deliveryReference) + '&transactionType=' + encodeURIComponent(transactionType))
+            fetch(deliveryDetailsUrl(deliveryReference, transactionType))
                 .then(function (response) {
                     if (!response.ok) throw new Error('details');
                     return response.json();
@@ -280,7 +280,7 @@
 
         function openEditDelivery(deliveryReference, transactionType) {
             setEditDeliveryError('');
-            fetch('?handler=DeliveryDetails&deliveryReference=' + encodeURIComponent(deliveryReference) + '&transactionType=' + encodeURIComponent(transactionType))
+            fetch(deliveryDetailsUrl(deliveryReference, transactionType))
                 .then(function (response) {
                     if (!response.ok) throw new Error('details');
                     return response.json();
@@ -307,6 +307,13 @@
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('editDeliveryModal')).show();
                 })
                 .catch(function () { alert('Delivery details could not be loaded. Please refresh and try again.'); });
+        }
+
+        function deliveryDetailsUrl(deliveryReference, transactionType) {
+            var url = '?handler=DeliveryDetails&deliveryReference=' + encodeURIComponent(deliveryReference) + '&transactionType=' + encodeURIComponent(transactionType);
+            var reportDateInput = document.getElementById('DeliveryDate');
+            if (reportDateInput && reportDateInput.value) url += '&asOfDate=' + encodeURIComponent(reportDateInput.value);
+            return url;
         }
 
         function openDeleteDelivery(button) {

@@ -31,9 +31,9 @@ public class IndexModel : PageModel
 
     public async Task OnGet() => await LoadReportAsync();
 
-    public async Task<IActionResult> OnGetDeliveryDetails(string deliveryReference, string transactionType)
+    public async Task<IActionResult> OnGetDeliveryDetails(string deliveryReference, string transactionType, DateTime? asOfDate)
     {
-        var details = await _stockReportService.GetDeliveryDetailsAsync(deliveryReference, transactionType);
+        var details = await _stockReportService.GetDeliveryDetailsAsync(deliveryReference, transactionType, asOfDate);
         return details is null
             ? NotFound(new { success = false, message = "The selected delivery could not be found." })
             : new JsonResult(new { success = true, delivery = details });

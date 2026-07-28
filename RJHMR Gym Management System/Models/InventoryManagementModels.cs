@@ -132,6 +132,11 @@ namespace RJHMR_Gym_Management_System.Models
         [StringLength(30)]
         public string Status { get; set; } = StockInStatuses.Completed;
 
+        public DateTime? VoidedAt { get; set; }
+
+        [StringLength(100)]
+        public string VoidedBy { get; set; } = string.Empty;
+
         public ICollection<StockInItem> Items { get; set; } = new List<StockInItem>();
     }
 
