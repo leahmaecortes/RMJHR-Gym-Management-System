@@ -442,16 +442,18 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Broken,
-            EquipmentStatuses.UnderRepair,
+            EquipmentStatuses.Damaged,
             EquipmentStatuses.Broken,
             remarks,
             createdBy,
-            equipment => equipment.UnderRepairQuantity >= quantity
+            equipment => equipment.DamagedQuantity == 0
+                ? "Only damaged equipment can be marked as broken."
+                : equipment.DamagedQuantity >= quantity
                 ? null
-                : "Quantity cannot exceed the Under Repair Quantity.",
+                : "The quantity to mark as broken cannot exceed the damaged quantity.",
             equipment =>
             {
-                equipment.UnderRepairQuantity -= quantity;
+                equipment.DamagedQuantity -= quantity;
                 equipment.TotalQuantity -= quantity;
                 equipment.BrokenQuantity += quantity;
                 SyncInventoryQuantity(equipment);
