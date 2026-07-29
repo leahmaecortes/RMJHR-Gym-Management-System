@@ -3,18 +3,40 @@ html {
 }
 
 :root {
-  --rjhmr-primary: #8F5732;
-  --rjhmr-primary-hover: #7A4728;
-  --rjhmr-primary-dark: #4A2A1A;
-  --rjhmr-primary-deep: #2E1A11;
-  --rjhmr-primary-soft: #F5E9DF;
-  --rjhmr-primary-soft-hover: #EAD7C7;
-  --rjhmr-page-bg: #FBF7F3;
-  --rjhmr-page-bg-accent: #F1E3D6;
-  --rjhmr-border: #E6D5C8;
-  --rjhmr-text: #2F241D;
-  --rjhmr-muted: #8A7567;
-  --rjhmr-shadow: rgba(143, 87, 50, 0.18);
+  --app-primary: #8F5832;
+  --app-primary-hover: #75472A;
+  --app-primary-active: #663B24;
+  --app-primary-light: #A86C46;
+  --app-primary-soft: #F3E8DF;
+
+  --app-sidebar-bg: #8F5832;
+  --app-sidebar-hover-bg: #9C6340;
+  --app-sidebar-active-bg: #A86C46;
+  --app-sidebar-text: #FFFFFF;
+
+  --app-navbar-bg: #8F5832;
+  --app-navbar-text: #FFFFFF;
+
+  --app-page-bg: #F7F1EC;
+  --app-card-bg: #FFFFFF;
+  --app-input-bg: #FFFFFF;
+
+  --app-text-primary: #2F211A;
+  --app-text-secondary: #76685F;
+  --app-border: #E3D7CE;
+
+  --rjhmr-primary: var(--app-primary);
+  --rjhmr-primary-hover: var(--app-primary-hover);
+  --rjhmr-primary-dark: var(--app-primary-active);
+  --rjhmr-primary-deep: var(--app-primary-active);
+  --rjhmr-primary-soft: var(--app-primary-soft);
+  --rjhmr-primary-soft-hover: #E8D8CC;
+  --rjhmr-page-bg: var(--app-page-bg);
+  --rjhmr-page-bg-accent: #EFE1D7;
+  --rjhmr-border: var(--app-border);
+  --rjhmr-text: var(--app-text-primary);
+  --rjhmr-muted: var(--app-text-secondary);
+  --rjhmr-shadow: rgba(143, 88, 50, 0.18);
 }
 
 @media (min-width: 768px) {
@@ -24,7 +46,7 @@ html {
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem rgba(143, 87, 50, 0.32);
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem rgba(143, 88, 50, 0.32);
 }
 
 html {
