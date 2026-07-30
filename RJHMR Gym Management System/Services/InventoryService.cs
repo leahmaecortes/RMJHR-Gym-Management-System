@@ -342,6 +342,9 @@ public sealed class InventoryService : IInventoryService
         }
     }
 
+    public AdministratorPinResult AuthorizeAdjustment(AdjustmentAuthorizationContext authorization) =>
+        VerifyAdjustmentAuthorization(authorization);
+
     private InventoryOperationResult ChangeQuantity(
         string itemId,
         int delta,

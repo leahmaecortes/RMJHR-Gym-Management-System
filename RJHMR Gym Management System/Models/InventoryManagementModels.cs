@@ -239,19 +239,35 @@ namespace RJHMR_Gym_Management_System.Models
         [StringLength(120)]
         public string StockNumber { get; set; } = string.Empty;
 
-        [Required]
+        [StringLength(40)]
+        public string TransactionType { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Delivery date is required.")]
+        public DateTime DeliveryDate { get; set; } = DateTime.Today;
+
+        [StringLength(120)]
+        public string Supplier { get; set; } = string.Empty;
+
+        public List<InventoryAdjustmentItemForm> Items { get; set; } = new();
+
         public string ItemId { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Select an adjustment type.")]
-        [RegularExpression("^(Increase|Decrease|SetExactQuantity)$", ErrorMessage = "Select a valid adjustment type.")]
         public string AdjustmentType { get; set; } = "SetExactQuantity";
 
-        [Required]
-        [Range(0, int.MaxValue, ErrorMessage = "Adjustment quantity cannot be negative")]
         public int AdjustmentQuantity { get; set; }
 
         [StringLength(32)]
         public string AdministratorPin { get; set; } = string.Empty;
+    }
+
+    public class InventoryAdjustmentItemForm
+    {
+        [Required]
+        public string InventoryItemId { get; set; } = string.Empty;
+
+        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1.")]
+        public int Quantity { get; set; }
     }
 
     public sealed record AdjustmentStockItemOption(

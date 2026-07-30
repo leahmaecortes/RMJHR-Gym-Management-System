@@ -374,13 +374,13 @@ public sealed class StockReportService : IStockReportService
             item.Equipment == null ? item.Quantity : item.Equipment.AvailableQuantity))
         .ToListAsync();
 
-    public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName)
+    public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null)
     {
         var type = Normalize(request.TransactionType);
         return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
-            ? await UpdateStockInAsync(request, userName)
+            ? await UpdateStockInAsync(request, userName, authorisedBy)
             : type.Equals(StockOut, StringComparison.OrdinalIgnoreCase)
-                ? await UpdateStockOutAsync(request, userName)
+                ? await UpdateStockOutAsync(request, userName, authorisedBy)
                 : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be edited.");
     }
 
@@ -394,7 +394,7 @@ public sealed class StockReportService : IStockReportService
                 : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be deleted.");
     }
 
-    private async Task<StockReportMutationResult> UpdateStockInAsync(StockReportEditRequest request, string? userName)
+    private async Task<StockReportMutationResult> UpdateStockInAsync(StockReportEditRequest request, string? userName, string? authorisedBy)
     {
         var validation = ValidateEditRequest(request);
         if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
@@ -453,7 +453,7 @@ public sealed class StockReportService : IStockReportService
                     });
                 }
 
-                AddAudit(inventoryItem, EditStockIn, Math.Abs(delta), adjustedQuantity, reference, userName,
+                AddAudit(inventoryItem, EditStockIn, Math.Abs(delta), adjustedQuantity, reference, userName, authorisedBy,
                     $"Stock-in item edited from {oldQuantity} to {newQuantity}.");
             }
 
@@ -471,7 +471,7 @@ public sealed class StockReportService : IStockReportService
         }
     }
 
-    private async Task<StockReportMutationResult> UpdateStockOutAsync(StockReportEditRequest request, string? userName)
+    private async Task<StockReportMutationResult> UpdateStockOutAsync(StockReportEditRequest request, string? userName, string? authorisedBy)
     {
         var validation = ValidateEditRequest(request);
         if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
@@ -536,7 +536,7 @@ public sealed class StockReportService : IStockReportService
                     });
                 }
 
-                AddAudit(inventoryItem, EditStockOut, Math.Abs(delta), adjustedQuantity, reference, userName,
+                AddAudit(inventoryItem, EditStockOut, Math.Abs(delta), adjustedQuantity, reference, userName, authorisedBy,
                     $"Stock-out item edited from {oldQuantity} to {newQuantity}.");
             }
 
@@ -572,7 +572,7 @@ public sealed class StockReportService : IStockReportService
                 if (adjustedQuantity < 0)
                     return Failure($"Stock In {reference} cannot be deleted because it would make {inventoryItem.Equipment.EquipmentName} negative.");
                 ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
-                AddAudit(inventoryItem, VoidStockIn, stockInItem.Quantity, adjustedQuantity, reference, userName,
+                AddAudit(inventoryItem, VoidStockIn, stockInItem.Quantity, adjustedQuantity, reference, userName, null,
                     "Stock-in transaction voided and inventory effect reversed.");
             }
 
@@ -613,7 +613,7 @@ public sealed class StockReportService : IStockReportService
                 movement.IsVoided = true;
                 movement.VoidedAt = DateTime.UtcNow;
                 movement.VoidedBy = UserName(userName);
-                AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName,
+                AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName, null,
                     "Stock-out transaction voided and inventory effect reversed.");
             }
 
@@ -690,8 +690,14 @@ public sealed class StockReportService : IStockReportService
         int balanceAfter,
         string reference,
         string? userName,
+        string? authorisedBy,
         string remarks)
     {
+        var initiator = UserName(userName);
+        var authorizer = string.IsNullOrWhiteSpace(authorisedBy) ? initiator : authorisedBy.Trim();
+        var auditRemarks = authorizer.Equals(initiator, StringComparison.OrdinalIgnoreCase)
+            ? remarks
+            : $"{remarks} Authorised by: {authorizer}.";
         _db.InventoryTransactions.Add(new Models.InventoryTransaction
         {
             InventoryItemId = item.Id,
@@ -699,11 +705,11 @@ public sealed class StockReportService : IStockReportService
             Type = type,
             Quantity = Math.Max(0, quantity),
             TransactionDate = DateTime.UtcNow,
-            UserName = UserName(userName),
+            UserName = initiator,
             ReferenceNumber = reference,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
-            Remarks = remarks,
+            Remarks = auditRemarks,
             BalanceAfter = balanceAfter
         });
     }

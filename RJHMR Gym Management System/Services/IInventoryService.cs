@@ -17,4 +17,5 @@ public interface IInventoryService
     InventoryOperationResult Delete(string id);
     InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName);
     InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization);
+    AdministratorPinResult AuthorizeAdjustment(AdjustmentAuthorizationContext authorization);
 }

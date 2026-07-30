@@ -11,15 +11,18 @@ public class InventoryManagementModel : PageModel
     private readonly IInventoryService _inventoryService;
     private readonly IStockInService _stockInService;
     private readonly IAdministratorPinService _administratorPinService;
+    private readonly IStockReportService _stockReportService;
 
     public InventoryManagementModel(
         IInventoryService inventoryService,
         IStockInService stockInService,
-        IAdministratorPinService administratorPinService)
+        IAdministratorPinService administratorPinService,
+        IStockReportService stockReportService)
     {
         _inventoryService = inventoryService;
         _stockInService = stockInService;
         _administratorPinService = administratorPinService;
+        _stockReportService = stockReportService;
     }
 
     [BindProperty(SupportsGet = true)]
@@ -160,26 +163,45 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
-    public IActionResult OnPostAdjustStock()
+    public async Task<IActionResult> OnPostAdjustStock()
     {
-        if (!CanManageAccess()) return Forbid();
+        if (!CanInitiateAdjustment) return Forbid();
         RemoveUnrelatedModelStateErrors("Adjustment");
         var isAjax = IsAjaxRequest();
+        ValidateAdjustmentTransaction();
         if (!ModelState.IsValid)
             return InvalidSubmission("adjustStock", isAjax);
 
-        var result = _inventoryService.Adjust(Adjustment, new AdjustmentAuthorizationContext(
+        var authorizationResult = _inventoryService.AuthorizeAdjustment(new AdjustmentAuthorizationContext(
             User.IsInRole("Admin"),
             AdjustmentRequiresAdministratorPin,
             User.Identity?.Name ?? string.Empty,
             Adjustment.AdministratorPin));
-        if (!result.Success)
+        if (!authorizationResult.Success)
         {
-            ModelState.AddModelError("Adjustment.AdjustmentQuantity", result.Message);
+            ModelState.AddModelError("Adjustment.AdministratorPin", authorizationResult.Message);
             return InvalidSubmission("adjustStock", isAjax);
         }
 
-        if (isAjax) return OperationResponse(result);
+        var result = await _stockReportService.UpdateDeliveryAsync(new StockReportEditRequest
+        {
+            DeliveryReference = Adjustment.StockNumber,
+            TransactionType = Adjustment.TransactionType,
+            DeliveryDate = Adjustment.DeliveryDate,
+            Supplier = Adjustment.Supplier,
+            Items = Adjustment.Items.Select(item => new StockReportEditItemRequest
+            {
+                InventoryItemId = item.InventoryItemId,
+                Quantity = item.Quantity
+            }).ToList()
+        }, User.Identity?.Name, authorizationResult.AuthorisedBy);
+        if (!result.Success)
+        {
+            ModelState.AddModelError(string.Empty, result.Message);
+            return InvalidSubmission("adjustStock", isAjax);
+        }
+
+        if (isAjax) return AdjustmentOperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -231,6 +253,16 @@ public class InventoryManagementModel : PageModel
                 message = "Stock number could not be generated. Please close and reopen Stock In."
             });
         }
+    }
+
+    public async Task<IActionResult> OnGetDeliveryDetails(string deliveryReference, string transactionType)
+    {
+        if (!CanInitiateAdjustment) return Forbid();
+
+        var details = await _stockReportService.GetDeliveryDetailsAsync(deliveryReference, transactionType);
+        return details is null
+            ? NotFound(new { success = false, message = "The selected stock transaction could not be found." })
+            : new JsonResult(new { success = true, delivery = details });
     }
 
     private void ResolvePageState()
@@ -317,6 +349,16 @@ public class InventoryManagementModel : PageModel
         activity = GetRecentActivityDetails()
     });
 
+    private JsonResult AdjustmentOperationResponse(StockReportMutationResult result) => new(new
+    {
+        success = true,
+        message = result.Message,
+        items = GetInventorySnapshot().Select(item => ToItemDetails(item)).ToArray(),
+        statistics = GetStatistics(),
+        activity = GetRecentActivityDetails(),
+        adjustmentStockNumbers = _inventoryService.GetAdjustmentStockNumbers()
+    });
+
     private object[] GetRecentActivityDetails() => _inventoryService.GetTransactions()
         .Take(8)
         .Select(transaction => new
@@ -386,6 +428,44 @@ public class InventoryManagementModel : PageModel
             .FirstOrDefault(group => group.Count() > 1);
         if (duplicateItem is not null)
             ModelState.AddModelError("StockIn.Items", "Duplicate equipment rows are not allowed in the same delivery.");
+    }
+
+    private void ValidateAdjustmentTransaction()
+    {
+        Adjustment.Items = Adjustment.Items
+            .Where(item => !string.IsNullOrWhiteSpace(item.InventoryItemId) || item.Quantity > 0)
+            .ToList();
+
+        var matchingTransaction = _inventoryService.GetAdjustmentStockNumbers()
+            .SingleOrDefault(item =>
+                item.StockNumber.Equals(Adjustment.StockNumber?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                item.TransactionType.Equals(Adjustment.TransactionType?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+        if (matchingTransaction is null)
+            ModelState.AddModelError("Adjustment.StockNumber", "Select a valid stock number.");
+
+        if (Adjustment.DeliveryDate == default)
+            ModelState.AddModelError("Adjustment.DeliveryDate", "Delivery date is required.");
+
+        if (Adjustment.DeliveryDate.Date > LocalToday)
+            ModelState.AddModelError("Adjustment.DeliveryDate", "Delivery Date cannot be in the future.");
+
+        if (Adjustment.Items.Count == 0)
+            ModelState.AddModelError("Adjustment.Items", "Add at least one equipment item before confirming.");
+
+        if (Adjustment.Items.Any(item => string.IsNullOrWhiteSpace(item.InventoryItemId)))
+            ModelState.AddModelError("Adjustment.Items", "Select an inventory item for every row.");
+
+        if (Adjustment.Items.Any(item => item.Quantity < 1))
+            ModelState.AddModelError("Adjustment.Items", "Quantity must be at least 1.");
+
+        var duplicateItem = Adjustment.Items
+            .Select(item => item.InventoryItemId?.Trim() ?? string.Empty)
+            .Where(itemId => !string.IsNullOrWhiteSpace(itemId))
+            .GroupBy(itemId => itemId, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicateItem is not null)
+            ModelState.AddModelError("Adjustment.Items", "Duplicate equipment rows are not allowed in the same transaction.");
     }
 
     private bool CanManageAccess() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager");
