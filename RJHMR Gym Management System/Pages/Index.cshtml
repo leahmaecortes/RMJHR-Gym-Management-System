@@ -132,7 +132,7 @@
                                     </td>
                                     <td class="text-end fw-bold text-dark">&#8369;@payment.Amount.ToString("N2")</td>
                                     <td class="text-end pe-0">
-                                        <span class="status-badge @(payment.Status == "Verified" ? "status-verified" : "status-pending")">
+                                        <span class="status-badge @(payment.Status == "Paid" ? "status-verified" : "status-pending")">
                                             @payment.Status
                                         </span>
                                     </td>
@@ -209,9 +209,9 @@
     new Chart(ctxStatus, {
         type: 'pie',
         data: {
-            labels: ['Active: 2', 'Near Expiry: 2', 'Expired: 2'],
+            labels: ['Active: ' + @Model.ActiveMembers, 'Near Expiry: ' + @Model.NearExpiryMembers, 'Expired: ' + @Model.ExpiredMembers],
             datasets: [{
-                data: [@Model.ActiveMembers, @Model.ExpiredMembers, 2],
+                data: [@Model.ActiveMembers, @Model.NearExpiryMembers, @Model.ExpiredMembers],
                 backgroundColor: [themePrimary, themeAmber, themeDanger]
             }]
         },
@@ -224,3 +224,5 @@
         }
     });
 </script>
+
+

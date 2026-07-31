@@ -25,6 +25,14 @@ namespace RJHMR_Gym_Management_System.Models
 
         public string MembershipType { get; set; } = "";
 
+        public int? MembershipTypeId { get; set; }
+
+        public MembershipType? CurrentMembershipType { get; set; }
+
+        public long? CurrentMembershipId { get; set; }
+
+        public MemberMembership? CurrentMembership { get; set; }
+
         public DateTime StartDate { get; set; }
 
         public DateTime ExpirationDate { get; set; }
@@ -32,5 +40,8 @@ namespace RJHMR_Gym_Management_System.Models
         public bool IsActive { get; set; }
 
         public string? Photo { get; set; }
+
+        public ICollection<MemberMembership> MembershipHistory { get; set; } = new List<MemberMembership>();
     }
 }
+

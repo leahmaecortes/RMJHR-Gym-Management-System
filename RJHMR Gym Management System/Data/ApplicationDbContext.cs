@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RJHMR_Gym_Management_System.Models;
 
 namespace RJHMR_Gym_Management_System.Data;
@@ -16,6 +16,11 @@ public class ApplicationDbContext : DbContext
     public DbSet<StockInItem> StockInItems => Set<StockInItem>();
     public DbSet<User> Users => Set<User>();
     public DbSet<AdministratorSecurityPin> AdministratorSecurityPins => Set<AdministratorSecurityPin>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Attendance> Attendance => Set<Attendance>();
+    public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
+    public DbSet<MemberMembership> MemberMemberships => Set<MemberMembership>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -152,6 +157,104 @@ public class ApplicationDbContext : DbContext
         user.Property(item => item.IsActive).HasDefaultValue(true);
         user.HasIndex(item => item.Username).IsUnique();
 
+
+        var member = modelBuilder.Entity<Member>();
+        member.ToTable("Members");
+        member.HasKey(item => item.Id);
+        member.Property(item => item.MemberCode).HasMaxLength(30).IsRequired();
+        member.Property(item => item.FirstName).HasMaxLength(100).IsRequired();
+        member.Property(item => item.LastName).HasMaxLength(100).IsRequired();
+        member.Property(item => item.Gender).HasMaxLength(30).IsRequired();
+        member.Property(item => item.ContactNumber).HasMaxLength(30).IsRequired();
+        member.Property(item => item.Address).HasMaxLength(250).IsRequired();
+        member.Property(item => item.MembershipType).HasMaxLength(100).IsRequired();
+        member.Property(item => item.IsActive).HasDefaultValue(true);
+        member.HasIndex(item => item.MemberCode).IsUnique();
+        member.HasOne(item => item.CurrentMembershipType)
+            .WithMany()
+            .HasForeignKey(item => item.MembershipTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        member.HasOne(item => item.CurrentMembership)
+            .WithMany()
+            .HasForeignKey(item => item.CurrentMembershipId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        var membershipType = modelBuilder.Entity<MembershipType>();
+        membershipType.ToTable("MembershipTypes", table => table.HasCheckConstraint(
+            "CK_MembershipTypes_ValidValues",
+            "[Price] >= 0 AND [DurationValue] > 0 AND [PlanCategory] IN (N'WalkIn', N'Subscription') AND [DurationUnit] IN (N'Day', N'Week', N'Month', N'Year')"));
+        membershipType.HasKey(item => item.Id);
+        membershipType.Property(item => item.Name).HasMaxLength(100).IsRequired();
+        membershipType.Property(item => item.Description).HasMaxLength(500);
+        membershipType.Property(item => item.PlanCategory).HasMaxLength(30).IsRequired();
+        membershipType.Property(item => item.Price).HasPrecision(18, 2);
+        membershipType.Property(item => item.DurationUnit).HasMaxLength(20).IsRequired();
+        membershipType.Property(item => item.IsActive).HasDefaultValue(true);
+        membershipType.Property(item => item.CreatedByUserId).HasMaxLength(100);
+        membershipType.Property(item => item.UpdatedByUserId).HasMaxLength(100);
+        membershipType.Property(item => item.RowVersion).IsRowVersion();
+        membershipType.HasIndex(item => item.Name).IsUnique();
+        membershipType.HasIndex(item => new { item.IsActive, item.PlanCategory });
+        membershipType.HasData(
+            new MembershipType { Id = 1, Name = "Walk-in", Description = "Single-day gym access", PlanCategory = MembershipPlanCategories.WalkIn, Price = 0m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Day, IsSubscription = false, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" },
+            new MembershipType { Id = 2, Name = "Monthly", Description = "One-month gym membership", PlanCategory = MembershipPlanCategories.Subscription, Price = 0m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Month, IsSubscription = true, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" });
+
+        var memberMembership = modelBuilder.Entity<MemberMembership>();
+        memberMembership.ToTable("MemberMemberships", table => table.HasCheckConstraint(
+            "CK_MemberMemberships_NonNegativeAmounts",
+            "[PriceSnapshot] >= 0 AND [AmountPaid] >= 0"));
+        memberMembership.HasKey(item => item.Id);
+        memberMembership.Property(item => item.MembershipTypeNameSnapshot).HasMaxLength(100).IsRequired();
+        memberMembership.Property(item => item.PriceSnapshot).HasPrecision(18, 2);
+        memberMembership.Property(item => item.AmountPaid).HasPrecision(18, 2);
+        memberMembership.Property(item => item.Status).HasMaxLength(40).IsRequired();
+        memberMembership.Property(item => item.PaymentStatus).HasMaxLength(40).IsRequired();
+        memberMembership.Property(item => item.CreatedByUserId).HasMaxLength(100);
+        memberMembership.Property(item => item.CancellationReason).HasMaxLength(500);
+        memberMembership.Property(item => item.IsActive).HasDefaultValue(true);
+        memberMembership.HasOne(item => item.Member)
+            .WithMany(item => item.MembershipHistory)
+            .HasForeignKey(item => item.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+        memberMembership.HasOne(item => item.MembershipType)
+            .WithMany(item => item.MemberMemberships)
+            .HasForeignKey(item => item.MembershipTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        memberMembership.HasIndex(item => new { item.MemberId, item.IsActive });
+        memberMembership.HasIndex(item => new { item.MembershipTypeId, item.Status });
+
+        var payment = modelBuilder.Entity<Payment>();
+        payment.ToTable("Payments");
+        payment.HasKey(item => item.Id);
+        payment.Property(item => item.Amount).HasPrecision(18, 2);
+        payment.Property(item => item.PaymentType).HasMaxLength(40).IsRequired();
+        payment.Property(item => item.Status).HasMaxLength(40).IsRequired();
+        payment.Property(item => item.MembershipTypeNameSnapshot).HasMaxLength(100).IsRequired();
+        payment.Property(item => item.PriceSnapshot).HasPrecision(18, 2);
+        payment.Property(item => item.ProcessedByUserId).HasMaxLength(100).IsRequired();
+        payment.HasOne(item => item.Member)
+            .WithMany()
+            .HasForeignKey(item => item.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+        payment.HasOne(item => item.MembershipType)
+            .WithMany()
+            .HasForeignKey(item => item.MembershipTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        payment.HasOne(item => item.MemberMembership)
+            .WithMany()
+            .HasForeignKey(item => item.MemberMembershipId)
+            .OnDelete(DeleteBehavior.NoAction);
+        payment.HasIndex(item => item.PaymentDate);
+        payment.HasIndex(item => item.MemberMembershipId).IsUnique().HasFilter("[MemberMembershipId] IS NOT NULL");
+
+        var attendance = modelBuilder.Entity<Attendance>();
+        attendance.ToTable("Attendance");
+        attendance.HasKey(item => item.Id);
+        attendance.HasOne(item => item.Member)
+            .WithMany()
+            .HasForeignKey(item => item.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+        attendance.HasIndex(item => new { item.MemberId, item.Date });
         var administratorPin = modelBuilder.Entity<AdministratorSecurityPin>();
         administratorPin.ToTable("AdministratorSecurityPins");
         administratorPin.HasKey(item => item.Id);
@@ -165,3 +268,4 @@ public class ApplicationDbContext : DbContext
             .HasFilter("[IsActive] = 1");
     }
 }
+

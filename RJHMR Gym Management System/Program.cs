@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RJHMR_Gym_Management_System.Data;
 using RJHMR_Gym_Management_System.Models;
 using RJHMR_Gym_Management_System.Services;
@@ -11,6 +11,7 @@ builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IStockInService, StockInService>();
 builder.Services.AddScoped<IStockReportService, StockReportService>();
 builder.Services.AddScoped<IAdministratorPinService, AdministratorPinService>();
+builder.Services.AddScoped<IMembershipService, MembershipService>();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
@@ -39,3 +40,4 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+

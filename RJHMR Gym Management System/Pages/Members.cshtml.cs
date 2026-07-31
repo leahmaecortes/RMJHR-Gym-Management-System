@@ -1,0 +1,180 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using RJHMR_Gym_Management_System.Models;
+using RJHMR_Gym_Management_System.Services;
+
+namespace RJHMR_Gym_Management_System.Pages;
+
+public class MembersModel : PageModel
+{
+    private readonly IMembershipService _membershipService;
+
+    public MembersModel(IMembershipService membershipService) => _membershipService = membershipService;
+
+    [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public int? MembershipTypeFilter { get; set; }
+    [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string TypeSearchTerm { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string TypeStatusFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string TypeCategoryFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string TypeSortBy { get; set; } = string.Empty;
+
+    [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new() { StartDate = DateTime.Today };
+    [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
+
+    public MembershipDashboard Dashboard { get; private set; } = null!;
+    public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
+    public bool CanManageMembershipTypes => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin");
+
+    [TempData] public string? StatusMessage { get; set; }
+
+    public void OnGet() => ResolvePageState();
+
+    public JsonResult OnGetData()
+    {
+        ResolvePageState();
+        return DataResponse();
+    }
+
+    public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
+
+    public IActionResult OnPostAddMember()
+    {
+        RemoveUnrelatedModelStateErrors(nameof(NewMember));
+        var result = _membershipService.EnrollMember(NewMember, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType)
+    {
+        var result = _membershipService.RenewMember(memberId, membershipTypeId, startDate, amountPaid, paymentStatus, paymentType, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostAddMembershipType()
+    {
+        if (!CanManageMembershipTypes) return Forbid();
+        var result = _membershipService.AddMembershipType(MembershipTypeForm, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostUpdateMembershipType()
+    {
+        if (!CanManageMembershipTypes) return Forbid();
+        var result = _membershipService.UpdateMembershipType(MembershipTypeForm, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostToggleMembershipType(int id, bool isActive, string? rowVersion)
+    {
+        if (!CanManageMembershipTypes) return Forbid();
+        var result = _membershipService.SetMembershipTypeActive(id, isActive, rowVersion, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostDeleteMembershipType(int id)
+    {
+        if (!CanManageMembershipTypes) return Forbid();
+        var result = _membershipService.DeleteMembershipType(id);
+        return ResultResponse(result);
+    }
+
+    public JsonResult OnGetPreviewExpiration(int membershipTypeId, DateTime startDate)
+    {
+        var type = _membershipService.GetMembershipType(membershipTypeId);
+        if (type is null) return new JsonResult(new { success = false, message = "Membership type not found." });
+        return new JsonResult(new
+        {
+            success = true,
+            price = type.Price,
+            duration = $"{type.DurationValue} {type.DurationUnit}{(type.DurationValue == 1 ? string.Empty : "s")}",
+            expirationDate = _membershipService.CalculateExpiration(startDate.Date, type.DurationValue, type.DurationUnit).ToString("yyyy-MM-dd"),
+            planCategory = type.PlanCategory
+        });
+    }
+
+    private IActionResult ResultResponse(MembershipOperationResult result)
+    {
+        var isAjax = Request.Headers.XRequestedWith == "XMLHttpRequest";
+        if (!result.Success)
+        {
+            if (isAjax) return new JsonResult(new { success = false, message = result.Message, errors = result.Errors ?? new Dictionary<string, string[]> { [string.Empty] = [result.Message] } });
+            StatusMessage = result.Message.Length > 0 ? result.Message : string.Join(" ", result.Errors?.Values.SelectMany(item => item) ?? []);
+            ResolvePageState();
+            return Page();
+        }
+
+        if (isAjax)
+        {
+            ResolvePageState();
+            return DataResponse(result.Message);
+        }
+
+        StatusMessage = result.Message;
+        return RedirectToPage();
+    }
+
+    private JsonResult DataResponse(string? message = null) => new(new
+    {
+        success = true,
+        message,
+        members = Dashboard.Members.Select(ToMember),
+        membershipTypes = Dashboard.MembershipTypes.Select(ToMembershipType),
+        activeMembershipTypes = ActiveMembershipTypes.Select(ToMembershipType),
+        statistics = new
+        {
+            totalMembers = Dashboard.TotalMembers,
+            activeMembers = Dashboard.ActiveMembers,
+            nearExpiryMembers = Dashboard.NearExpiryMembers,
+            expiredMembers = Dashboard.ExpiredMembers,
+            walkInMembers = Dashboard.WalkInMembers,
+            subscriptionMembers = Dashboard.SubscriptionMembers
+        }
+    });
+
+    private void ResolvePageState()
+    {
+        Dashboard = _membershipService.GetDashboard(SearchTerm, MembershipTypeFilter, StatusFilter);
+        ActiveMembershipTypes = _membershipService.GetActiveMembershipTypes();
+    }
+
+    private static object ToMember(MembershipMemberSummary item) => new
+    {
+        id = item.Id,
+        memberCode = item.MemberCode,
+        fullName = item.FullName,
+        membershipType = item.MembershipType,
+        planCategory = item.PlanCategory,
+        startDate = item.StartDate.ToString("yyyy-MM-dd"),
+        expirationDate = item.ExpirationDate.ToString("yyyy-MM-dd"),
+        status = item.Status,
+        price = item.Price,
+        amountPaid = item.AmountPaid,
+        paymentStatus = item.PaymentStatus
+    };
+
+    private static object ToMembershipType(MembershipTypeSummary item) => new
+    {
+        id = item.Id,
+        name = item.Name,
+        description = item.Description,
+        planCategory = item.PlanCategory,
+        price = item.Price,
+        durationValue = item.DurationValue,
+        durationUnit = item.DurationUnit,
+        isSubscription = item.IsSubscription,
+        isActive = item.IsActive,
+        activeMembers = item.ActiveMembers,
+        canDelete = item.CanDelete,
+        rowVersion = item.RowVersion is null ? string.Empty : Convert.ToBase64String(item.RowVersion)
+    };
+
+    private void RemoveUnrelatedModelStateErrors(string propertyPrefix)
+    {
+        foreach (var key in ModelState.Keys.Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase)).ToList())
+            ModelState.Remove(key);
+    }
+}
+
+
+

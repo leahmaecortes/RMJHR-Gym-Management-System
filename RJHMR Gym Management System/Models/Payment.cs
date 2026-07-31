@@ -12,8 +12,23 @@
 
         public string PaymentType { get; set; } = "";
 
+        public int? MembershipTypeId { get; set; }
+
+        public MembershipType? MembershipType { get; set; }
+
+        public long? MemberMembershipId { get; set; }
+
+        public MemberMembership? MemberMembership { get; set; }
+
+        public string MembershipTypeNameSnapshot { get; set; } = "";
+
+        public decimal PriceSnapshot { get; set; }
+
         public DateTime PaymentDate { get; set; } = DateTime.Now;
 
         public string Status { get; set; } = "Paid";
+
+        public string ProcessedByUserId { get; set; } = "";
     }
 }
+
