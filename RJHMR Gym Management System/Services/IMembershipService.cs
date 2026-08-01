@@ -32,6 +32,30 @@ public sealed record MembershipMemberSummary(
 
 public sealed record MembershipPaymentSummary(string MemberName, string Date, string Method, decimal Amount, string Status);
 
+public sealed record MemberDetailsSummary(
+    int Id,
+    string MemberCode,
+    string FirstName,
+    string LastName,
+    string FullName,
+    string Gender,
+    DateTime BirthDate,
+    string ContactNumber,
+    string Address,
+    string MembershipType,
+    string PlanCategory,
+    decimal MembershipPrice,
+    DateTime StartDate,
+    DateTime ExpirationDate,
+    string MembershipStatus,
+    decimal AmountPaid,
+    string PaymentStatus,
+    string PaymentMethod,
+    string CurrentMembership,
+    DateTime CreatedDate,
+    string CreatedBy,
+    bool IsActive);
+
 public sealed record MembershipDashboard(
     IReadOnlyList<MembershipMemberSummary> Members,
     IReadOnlyList<MembershipTypeSummary> MembershipTypes,
@@ -71,6 +95,28 @@ public sealed record MembershipTypeForm
     public bool IsActive { get; init; } = true;
 
     public string? RowVersion { get; init; }
+}
+
+public sealed record MemberEditForm
+{
+    public int Id { get; init; }
+
+    [Required, MaxLength(100)]
+    public string FirstName { get; init; } = string.Empty;
+
+    [Required, MaxLength(100)]
+    public string LastName { get; init; } = string.Empty;
+
+    [MaxLength(30)]
+    public string Gender { get; init; } = string.Empty;
+
+    public DateTime? BirthDate { get; init; }
+
+    [MaxLength(30)]
+    public string ContactNumber { get; init; } = string.Empty;
+
+    [MaxLength(250)]
+    public string Address { get; init; } = string.Empty;
 }
 
 public sealed record MemberEnrollmentForm
@@ -126,9 +172,13 @@ public interface IMembershipService
     MembershipOperationResult SetMembershipTypeActive(int id, bool isActive, string? rowVersion, string? userName);
     MembershipOperationResult DeleteMembershipType(int id);
     MembershipDashboard GetDashboard(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null);
+    MemberDetailsSummary? GetMemberDetails(int id);
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
+    MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
+    MembershipOperationResult DeleteMember(int id, string? userName);
     MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType, string? userName);
     DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit);
 }
+
 
 

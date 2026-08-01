@@ -162,6 +162,7 @@ public sealed class MembershipService : IMembershipService
             .AsNoTracking()
             .Include(member => member.CurrentMembership)
                 .ThenInclude(membership => membership!.MembershipType)
+            .Where(member => member.CurrentMembership == null || member.CurrentMembership.Status != MembershipStatuses.Cancelled)
             .AsQueryable();
 
         var normalizedSearch = memberSearch?.Trim();
@@ -204,12 +205,12 @@ public sealed class MembershipService : IMembershipService
         var today = DateTime.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var payments = _db.Payments.AsNoTracking().Include(payment => payment.Member).ToList();
-        var currentMemberships = _db.MemberMemberships.AsNoTracking().Include(item => item.MembershipType).ToList();
+        var currentMemberships = _db.MemberMemberships.AsNoTracking().Include(item => item.MembershipType).Where(item => item.Status != MembershipStatuses.Cancelled).ToList();
 
         return new MembershipDashboard(
             members,
             GetMembershipTypes(),
-            _db.Members.Count(),
+            _db.Members.Count(member => member.CurrentMembership == null || member.CurrentMembership.Status != MembershipStatuses.Cancelled),
             currentMemberships.Count(item => item.Status == MembershipStatuses.Active || item.Status == MembershipStatuses.NearExpiry),
             currentMemberships.Count(item => item.Status == MembershipStatuses.NearExpiry),
             currentMemberships.Count(item => item.Status == MembershipStatuses.Expired || item.Status == MembershipStatuses.WalkInCompleted),
@@ -226,6 +227,110 @@ public sealed class MembershipService : IMembershipService
             BuildWeeklyAttendance());
     }
 
+    public MemberDetailsSummary? GetMemberDetails(int id)
+    {
+        var member = _db.Members
+            .AsNoTracking()
+            .Include(item => item.CurrentMembership)
+                .ThenInclude(membership => membership!.MembershipType)
+            .SingleOrDefault(item => item.Id == id);
+        if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return null;
+
+        var current = member.CurrentMembership;
+        var payments = current is null
+            ? new List<Payment>()
+            : _db.Payments
+                .AsNoTracking()
+                .Where(payment => payment.MemberMembershipId == current.Id && payment.Status != "Voided")
+                .OrderByDescending(payment => payment.PaymentDate)
+                .ToList();
+        var latestPayment = payments.FirstOrDefault();
+        var amountPaid = payments.Sum(payment => payment.Amount);
+
+        return new MemberDetailsSummary(
+            member.Id,
+            member.MemberCode,
+            member.FirstName,
+            member.LastName,
+            $"{member.FirstName} {member.LastName}".Trim(),
+            member.Gender,
+            member.BirthDate,
+            member.ContactNumber,
+            member.Address,
+            current?.MembershipTypeNameSnapshot ?? member.MembershipType,
+            current?.MembershipType?.PlanCategory ?? string.Empty,
+            current?.PriceSnapshot ?? 0m,
+            current?.StartDate ?? member.StartDate,
+            current?.ExpirationDate ?? member.ExpirationDate,
+            current?.Status ?? (member.IsActive ? MembershipStatuses.Active : MembershipStatuses.Expired),
+            amountPaid,
+            current?.PaymentStatus ?? latestPayment?.Status ?? string.Empty,
+            latestPayment?.PaymentType ?? string.Empty,
+            current is null ? string.Empty : $"{current.MembershipTypeNameSnapshot} ({current.Status})",
+            current?.CreatedAt ?? member.StartDate,
+            current?.CreatedByUserId ?? string.Empty,
+            member.IsActive);
+    }
+
+    public MembershipOperationResult UpdateMember(MemberEditForm form, string? userName)
+    {
+        var errors = ValidateMemberEdit(form);
+        if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+
+        var member = _db.Members
+            .Include(item => item.CurrentMembership)
+            .SingleOrDefault(item => item.Id == form.Id);
+        if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return MembershipOperationResult.Fail("The selected member was not found.");
+
+        try
+        {
+            member.FirstName = form.FirstName.Trim();
+            member.LastName = form.LastName.Trim();
+            member.Gender = form.Gender.Trim();
+            member.BirthDate = form.BirthDate?.Date ?? member.BirthDate;
+            member.ContactNumber = form.ContactNumber.Trim();
+            member.Address = form.Address.Trim();
+            _db.SaveChanges();
+            return MembershipOperationResult.Ok("Member details updated successfully.", ToMemberSummary(member));
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogError(ex, "Failed to update member {MemberId} by {UserName}.", form.Id, UserName(userName));
+            return MembershipOperationResult.Fail("The member could not be updated. Please try again.");
+        }
+    }
+
+    public MembershipOperationResult DeleteMember(int id, string? userName)
+    {
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var member = _db.Members
+                .Include(item => item.CurrentMembership)
+                .SingleOrDefault(item => item.Id == id);
+            if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return MembershipOperationResult.Fail("The selected member was not found.");
+
+            member.IsActive = false;
+            if (member.CurrentMembership is not null)
+            {
+                member.CurrentMembership.IsActive = false;
+                member.CurrentMembership.Status = MembershipStatuses.Cancelled;
+                member.CurrentMembership.UpdatedAt = DateTime.UtcNow;
+                member.CurrentMembership.CancelledAt = DateTime.UtcNow;
+                member.CurrentMembership.CancellationReason = $"Member deactivated by {UserName(userName)}.";
+            }
+
+            _db.SaveChanges();
+            transaction.Commit();
+            return MembershipOperationResult.Ok("Member deactivated successfully. Membership, payment, and attendance history were preserved.");
+        }
+        catch (DbUpdateException ex)
+        {
+            transaction.Rollback();
+            _logger.LogError(ex, "Failed to deactivate member {MemberId} by {UserName}.", id, UserName(userName));
+            return MembershipOperationResult.Fail("The member could not be deleted safely. Please try again.");
+        }
+    }
     public MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName)
     {
         var errors = ValidateEnrollment(form, false);
@@ -403,6 +508,19 @@ public sealed class MembershipService : IMembershipService
         return errors;
     }
 
+    private Dictionary<string, string[]> ValidateMemberEdit(MemberEditForm form)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (form.Id <= 0) errors["Id"] = ["Member is required."];
+        if (string.IsNullOrWhiteSpace(form.FirstName)) errors["FirstName"] = ["First name is required."];
+        else if (form.FirstName.Trim().Length > 100) errors["FirstName"] = ["First name cannot exceed 100 characters."];
+        if (string.IsNullOrWhiteSpace(form.LastName)) errors["LastName"] = ["Last name is required."];
+        else if (form.LastName.Trim().Length > 100) errors["LastName"] = ["Last name cannot exceed 100 characters."];
+        if (form.Gender.Trim().Length > 30) errors["Gender"] = ["Gender cannot exceed 30 characters."];
+        if (form.ContactNumber.Trim().Length > 30) errors["ContactNumber"] = ["Contact number cannot exceed 30 characters."];
+        if (form.Address.Trim().Length > 250) errors["Address"] = ["Address cannot exceed 250 characters."];
+        return errors;
+    }
     private void ApplyMemberFields(Member member, MemberEnrollmentForm form)
     {
         member.FirstName = form.FirstName.Trim();
@@ -484,6 +602,8 @@ public sealed class MembershipService : IMembershipService
 
     private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
 }
+
+
 
 
 

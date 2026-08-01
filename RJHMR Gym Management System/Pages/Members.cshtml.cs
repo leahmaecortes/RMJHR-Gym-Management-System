@@ -20,6 +20,7 @@ public class MembersModel : PageModel
     [BindProperty(SupportsGet = true)] public string TypeSortBy { get; set; } = string.Empty;
 
     [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new() { StartDate = DateTime.Today };
+    [BindProperty] public MemberEditForm EditMember { get; set; } = new();
     [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
 
     public MembershipDashboard Dashboard { get; private set; } = null!;
@@ -36,7 +37,14 @@ public class MembersModel : PageModel
         return DataResponse();
     }
 
-    public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
+        public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
+
+    public IActionResult OnGetMember(int id)
+    {
+        var member = _membershipService.GetMemberDetails(id);
+        if (member is null) return NotFound(new { success = false, message = "The selected member was not found." });
+        return new JsonResult(new { success = true, member = ToMemberDetails(member) });
+    }
 
     public IActionResult OnPostAddMember()
     {
@@ -48,6 +56,19 @@ public class MembersModel : PageModel
     public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType)
     {
         var result = _membershipService.RenewMember(memberId, membershipTypeId, startDate, amountPaid, paymentStatus, paymentType, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostUpdateMember()
+    {
+        RemoveUnrelatedModelStateErrors(nameof(EditMember));
+        var result = _membershipService.UpdateMember(EditMember, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostDeleteMember(int id)
+    {
+        var result = _membershipService.DeleteMember(id, User.Identity?.Name);
         return ResultResponse(result);
     }
 
@@ -153,6 +174,34 @@ public class MembersModel : PageModel
         paymentStatus = item.PaymentStatus
     };
 
+    private static object ToMemberDetails(MemberDetailsSummary item) => new
+    {
+        id = item.Id,
+        memberCode = item.MemberCode,
+        firstName = item.FirstName,
+        lastName = item.LastName,
+        fullName = item.FullName,
+        gender = item.Gender,
+        birthDate = item.BirthDate.ToString("yyyy-MM-dd"),
+        birthDateDisplay = item.BirthDate.ToString("MMM d, yyyy"),
+        contactNumber = item.ContactNumber,
+        address = item.Address,
+        membershipType = item.MembershipType,
+        planCategory = item.PlanCategory,
+        membershipPrice = item.MembershipPrice,
+        startDate = item.StartDate.ToString("yyyy-MM-dd"),
+        startDateDisplay = item.StartDate.ToString("MMM d, yyyy"),
+        expirationDate = item.ExpirationDate.ToString("yyyy-MM-dd"),
+        expirationDateDisplay = item.ExpirationDate.ToString("MMM d, yyyy"),
+        membershipStatus = item.MembershipStatus,
+        amountPaid = item.AmountPaid,
+        paymentStatus = item.PaymentStatus,
+        paymentMethod = item.PaymentMethod,
+        currentMembership = item.CurrentMembership,
+        createdDate = item.CreatedDate.ToString("MMM d, yyyy"),
+        createdBy = item.CreatedBy,
+        isActive = item.IsActive
+    };
     private static object ToMembershipType(MembershipTypeSummary item) => new
     {
         id = item.Id,
@@ -175,6 +224,8 @@ public class MembersModel : PageModel
             ModelState.Remove(key);
     }
 }
+
+
 
 
 
