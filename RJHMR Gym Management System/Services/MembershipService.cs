@@ -181,10 +181,24 @@ public sealed class MembershipService : IMembershipService
             };
         }
 
-        var members = query
+        var memberRows = query
             .OrderByDescending(member => member.Id)
-            .ToList()
-            .Select(member => ToMemberSummary(member))
+            .ToList();
+        var currentMembershipIds = memberRows
+            .Select(member => member.CurrentMembership?.Id)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .ToList();
+        var paidByMembership = currentMembershipIds.Count == 0
+            ? new Dictionary<long, decimal>()
+            : _db.Payments
+                .AsNoTracking()
+                .Where(payment => payment.MemberMembershipId.HasValue && currentMembershipIds.Contains(payment.MemberMembershipId.Value) && payment.Status != "Voided")
+                .GroupBy(payment => payment.MemberMembershipId!.Value)
+                .Select(group => new { MemberMembershipId = group.Key, TotalPaid = group.Sum(payment => payment.Amount) })
+                .ToDictionary(item => item.MemberMembershipId, item => item.TotalPaid);
+        var members = memberRows
+            .Select(member => ToMemberSummary(member, paidByMembership))
             .ToList();
 
         var today = DateTime.Today;
@@ -437,9 +451,15 @@ public sealed class MembershipService : IMembershipService
         !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
 
-    private static MembershipMemberSummary ToMemberSummary(Member member)
+    private static MembershipMemberSummary ToMemberSummary(Member member, IReadOnlyDictionary<long, decimal>? paidByMembership = null)
     {
         var current = member.CurrentMembership;
+        var amountPaid = current is null
+            ? 0m
+            : paidByMembership is null
+                ? current.AmountPaid
+                : paidByMembership.TryGetValue(current.Id, out var totalPaid) ? totalPaid : 0m;
+
         return new MembershipMemberSummary(
             member.Id,
             member.MemberCode,
@@ -450,7 +470,7 @@ public sealed class MembershipService : IMembershipService
             current?.ExpirationDate ?? member.ExpirationDate,
             current?.Status ?? (member.IsActive ? MembershipStatuses.Active : MembershipStatuses.Expired),
             current?.PriceSnapshot ?? 0m,
-            current?.AmountPaid ?? 0m,
+            amountPaid,
             current?.PaymentStatus ?? string.Empty);
     }
 
@@ -464,6 +484,7 @@ public sealed class MembershipService : IMembershipService
 
     private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
 }
+
 
 
 

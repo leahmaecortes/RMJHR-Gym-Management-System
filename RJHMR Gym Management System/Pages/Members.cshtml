@@ -31,9 +31,9 @@
             <div class="col-sm-6 col-lg-3"><select asp-for="StatusFilter" class="form-select"><option value="">All Statuses</option><option>Active</option><option>Near Expiry</option><option>Expired</option><option>Pending Payment</option><option>Walk-in Completed</option><option value="WalkIn">Walk-in</option><option value="Subscription">Subscription</option></select></div>
             <div class="col-lg-1"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-search"></i></button></div>
         </form>
-        <div class="table-responsive"><table class="table members-table align-middle mb-0"><thead><tr><th>Member ID</th><th>Member Name</th><th>Membership Type</th><th>Start Date</th><th>Expiration Date</th><th>Status</th><th class="text-end">Price / Paid</th><th class="text-end">Actions</th></tr></thead><tbody>
-        @if (!Model.Dashboard.Members.Any()) { <tr><td colspan="8"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>No members match the current filters.</div></div></td></tr> }
-        @foreach (var member in Model.Dashboard.Members) { <tr><td class="fw-semibold text-secondary">@member.MemberCode</td><td class="fw-semibold">@member.FullName</td><td>@member.MembershipType</td><td>@member.StartDate.ToString("MMM d, yyyy")</td><td>@member.ExpirationDate.ToString("MMM d, yyyy")</td><td><span class="status-pill @StatusClass(member.Status)">@member.Status</span></td><td class="text-end">&#8369;@member.Price.ToString("N2") / &#8369;@member.AmountPaid.ToString("N2")</td><td class="text-end"><button type="button" class="action-btn" title="Renew" data-bs-toggle="modal" data-bs-target="#renewMemberModal" data-member-id="@member.Id"><i class="bi bi-arrow-repeat"></i></button></td></tr> }
+        <div class="table-responsive"><table class="table members-table align-middle mb-0"><thead><tr><th>Member ID</th><th>Member Name</th><th>Membership Type</th><th>Start Date</th><th>Expiration Date</th><th>Status</th><th class="text-end">Price</th><th class="text-end">Paid</th><th class="text-end pe-2">Actions</th></tr></thead><tbody>
+        @if (!Model.Dashboard.Members.Any()) { <tr><td colspan="9"><div class="empty-state"><i class="bi bi-inbox fs-1"></i><div>No members match the current filters.</div></div></td></tr> }
+        @foreach (var member in Model.Dashboard.Members) { <tr><td class="fw-semibold text-secondary">@member.MemberCode</td><td class="fw-semibold">@member.FullName</td><td>@member.MembershipType</td><td>@member.StartDate.ToString("MMM d, yyyy")</td><td>@member.ExpirationDate.ToString("MMM d, yyyy")</td><td><span class="status-pill @StatusClass(member.Status)">@member.Status</span></td><td class="text-end text-nowrap">&#8369;@member.Price.ToString("N2")</td><td class="text-end text-nowrap">&#8369;@member.AmountPaid.ToString("N2")</td><td class="text-end pe-2"><button type="button" class="action-btn" title="Renew" data-bs-toggle="modal" data-bs-target="#renewMemberModal" data-member-id="@member.Id"><i class="bi bi-arrow-repeat"></i></button></td></tr> }
         </tbody></table></div>
     </div>
     <div id="membershipTypesSection" class="members-panel p-3 p-md-4">
@@ -102,4 +102,5 @@ document.getElementById('renewMemberModal').addEventListener('show.bs.modal',eve
 const forms=document.querySelectorAll('form[data-prevent-double-submit="true"]');forms.forEach(form=>form.addEventListener('submit',()=>{const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;}));
 </script>
 }
+
 
