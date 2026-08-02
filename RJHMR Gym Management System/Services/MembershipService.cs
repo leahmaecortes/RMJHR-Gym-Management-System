@@ -202,20 +202,26 @@ public sealed class MembershipService : IMembershipService
             .Select(member => ToMemberSummary(member, paidByMembership))
             .ToList();
 
+        var totalMembers = members.Count;
+        var activeMembers = members.Count(member => member.Status == MembershipStatuses.Active);
+        var nearExpiryMembers = members.Count(member => member.Status == MembershipStatuses.NearExpiry);
+        var expiredMembers = members.Count(member => member.Status == MembershipStatuses.Expired || member.Status == MembershipStatuses.WalkInCompleted);
+        var walkInMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.WalkIn);
+        var subscriptionMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.Subscription);
+
         var today = DateTime.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var payments = _db.Payments.AsNoTracking().Include(payment => payment.Member).ToList();
-        var currentMemberships = _db.MemberMemberships.AsNoTracking().Include(item => item.MembershipType).Where(item => item.Status != MembershipStatuses.Cancelled).ToList();
 
         return new MembershipDashboard(
             members,
             GetMembershipTypes(),
-            _db.Members.Count(member => member.CurrentMembership == null || member.CurrentMembership.Status != MembershipStatuses.Cancelled),
-            currentMemberships.Count(item => item.Status == MembershipStatuses.Active || item.Status == MembershipStatuses.NearExpiry),
-            currentMemberships.Count(item => item.Status == MembershipStatuses.NearExpiry),
-            currentMemberships.Count(item => item.Status == MembershipStatuses.Expired || item.Status == MembershipStatuses.WalkInCompleted),
-            currentMemberships.Count(item => item.MembershipType != null && item.MembershipType.PlanCategory == MembershipPlanCategories.WalkIn),
-            currentMemberships.Count(item => item.MembershipType != null && item.MembershipType.PlanCategory == MembershipPlanCategories.Subscription),
+            totalMembers,
+            activeMembers,
+            nearExpiryMembers,
+            expiredMembers,
+            walkInMembers,
+            subscriptionMembers,
             payments.Where(payment => payment.PaymentDate.Date == today && payment.Status != "Voided").Sum(payment => payment.Amount),
             payments.Where(payment => payment.PaymentDate >= monthStart && payment.Status != "Voided").Sum(payment => payment.Amount),
             payments.OrderByDescending(payment => payment.PaymentDate).Take(5).Select(payment => new MembershipPaymentSummary(
@@ -602,6 +608,7 @@ public sealed class MembershipService : IMembershipService
 
     private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
 }
+
 
 
 
