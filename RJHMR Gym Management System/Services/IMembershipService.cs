@@ -176,9 +176,10 @@ public interface IMembershipService
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
     MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
     MembershipOperationResult DeleteMember(int id, string? userName);
-    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType, string? userName);
+    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName);
     DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit);
 }
+
 
 
 

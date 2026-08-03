@@ -290,12 +290,12 @@ public sealed class MembershipService : IMembershipService
 
         try
         {
-            member.FirstName = form.FirstName.Trim();
-            member.LastName = form.LastName.Trim();
-            member.Gender = form.Gender.Trim();
+            member.FirstName = Clean(form.FirstName);
+            member.LastName = Clean(form.LastName);
+            member.Gender = Clean(form.Gender);
             member.BirthDate = form.BirthDate?.Date ?? member.BirthDate;
-            member.ContactNumber = form.ContactNumber.Trim();
-            member.Address = form.Address.Trim();
+            member.ContactNumber = Clean(form.ContactNumber);
+            member.Address = Clean(form.Address);
             _db.SaveChanges();
             return MembershipOperationResult.Ok("Member details updated successfully.", ToMemberSummary(member));
         }
@@ -351,7 +351,7 @@ public sealed class MembershipService : IMembershipService
             var member = form.MemberId > 0 ? _db.Members.Include(item => item.CurrentMembership).SingleOrDefault(item => item.Id == form.MemberId) : null;
             member ??= new Member { MemberCode = GenerateNextMemberCode() };
             ApplyMemberFields(member, form);
-            var membership = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, form.AmountPaid, form.PaymentStatus.Trim(), form.PaymentType.Trim(), userName);
+            var membership = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, form.AmountPaid, PaymentStatus(form.PaymentStatus), PaymentType(form.PaymentType), userName);
 
             if (member.Id == 0) _db.Members.Add(member);
             _db.SaveChanges();
@@ -374,7 +374,7 @@ public sealed class MembershipService : IMembershipService
         }
     }
 
-    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType, string? userName)
+    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
     {
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -385,7 +385,7 @@ public sealed class MembershipService : IMembershipService
             if (membershipType is null) return MembershipOperationResult.Fail("The selected membership type is no longer available.");
             if (amountPaid < 0) return MembershipOperationResult.Fail("Amount paid must be zero or greater.");
 
-            var membership = CreateMembershipAndPayment(member, membershipType, startDate.Date, amountPaid, paymentStatus.Trim(), paymentType.Trim(), userName);
+            var membership = CreateMembershipAndPayment(member, membershipType, startDate.Date, amountPaid, PaymentStatus(paymentStatus), PaymentType(paymentType), userName);
             _db.SaveChanges();
             member.CurrentMembershipId = membership.Id;
             member.CurrentMembership = membership;
@@ -410,7 +410,7 @@ public sealed class MembershipService : IMembershipService
         _ => startDate
     };
 
-    private MemberMembership CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType, string? userName)
+    private MemberMembership CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
     {
         if (member.CurrentMembership is not null)
         {
@@ -432,7 +432,7 @@ public sealed class MembershipService : IMembershipService
             ExpirationDate = expiration,
             Status = status,
             AmountPaid = decimal.Round(amountPaid, 2),
-            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "Paid" : paymentStatus,
+            PaymentStatus = PaymentStatus(paymentStatus),
             CreatedAt = DateTime.UtcNow,
             CreatedByUserId = UserName(userName),
             IsActive = true,
@@ -448,8 +448,8 @@ public sealed class MembershipService : IMembershipService
             PriceSnapshot = price,
             Amount = decimal.Round(amountPaid, 2),
             PaymentDate = DateTime.Now,
-            PaymentType = string.IsNullOrWhiteSpace(paymentType) ? "Cash" : paymentType,
-            Status = string.IsNullOrWhiteSpace(paymentStatus) ? "Paid" : paymentStatus,
+            PaymentType = PaymentType(paymentType),
+            Status = PaymentStatus(paymentStatus),
             ProcessedByUserId = UserName(userName)
         };
         member.MembershipTypeId = membershipType.Id;
@@ -465,9 +465,9 @@ public sealed class MembershipService : IMembershipService
         return membership;
     }
 
-    private string ResolveStatus(MembershipType type, DateTime startDate, DateTime expiration, decimal amountPaid, string paymentStatus)
+    private string ResolveStatus(MembershipType type, DateTime startDate, DateTime expiration, decimal amountPaid, string? paymentStatus)
     {
-        if (!paymentStatus.Equals("Paid", StringComparison.OrdinalIgnoreCase) && amountPaid < type.Price) return MembershipStatuses.PendingPayment;
+        if (!PaymentStatus(paymentStatus).Equals("Paid", StringComparison.OrdinalIgnoreCase) && amountPaid < type.Price) return MembershipStatuses.PendingPayment;
         var today = DateTime.Today;
         if (type.PlanCategory == MembershipPlanCategories.WalkIn) return expiration.Date <= today ? MembershipStatuses.WalkInCompleted : MembershipStatuses.Active;
         if (expiration.Date < today) return MembershipStatuses.Expired;
@@ -522,19 +522,19 @@ public sealed class MembershipService : IMembershipService
         else if (form.FirstName.Trim().Length > 100) errors["FirstName"] = ["First name cannot exceed 100 characters."];
         if (string.IsNullOrWhiteSpace(form.LastName)) errors["LastName"] = ["Last name is required."];
         else if (form.LastName.Trim().Length > 100) errors["LastName"] = ["Last name cannot exceed 100 characters."];
-        if (form.Gender.Trim().Length > 30) errors["Gender"] = ["Gender cannot exceed 30 characters."];
-        if (form.ContactNumber.Trim().Length > 30) errors["ContactNumber"] = ["Contact number cannot exceed 30 characters."];
-        if (form.Address.Trim().Length > 250) errors["Address"] = ["Address cannot exceed 250 characters."];
+        if (Clean(form.Gender).Length > 30) errors["Gender"] = ["Gender cannot exceed 30 characters."];
+        if (Clean(form.ContactNumber).Length > 30) errors["ContactNumber"] = ["Contact number cannot exceed 30 characters."];
+        if (Clean(form.Address).Length > 250) errors["Address"] = ["Address cannot exceed 250 characters."];
         return errors;
     }
     private void ApplyMemberFields(Member member, MemberEnrollmentForm form)
     {
-        member.FirstName = form.FirstName.Trim();
-        member.LastName = form.LastName.Trim();
-        member.Gender = form.Gender.Trim();
+        member.FirstName = Clean(form.FirstName);
+        member.LastName = Clean(form.LastName);
+        member.Gender = Clean(form.Gender);
         member.BirthDate = form.BirthDate?.Date ?? DateTime.Today;
-        member.ContactNumber = form.ContactNumber.Trim();
-        member.Address = form.Address.Trim();
+        member.ContactNumber = Clean(form.ContactNumber);
+        member.Address = Clean(form.Address);
     }
 
     private string GenerateNextMemberCode()
@@ -598,6 +598,11 @@ public sealed class MembershipService : IMembershipService
             current?.PaymentStatus ?? string.Empty);
     }
 
+    private static string Clean(string? value) => value?.Trim() ?? string.Empty;
+
+    private static string PaymentStatus(string? value) => string.IsNullOrWhiteSpace(value) ? "Paid" : value.Trim();
+
+    private static string PaymentType(string? value) => string.IsNullOrWhiteSpace(value) ? "Cash" : value.Trim();
     private static string? NormalizeOptional(string? value)
     {
         var trimmed = value?.Trim();
@@ -608,6 +613,7 @@ public sealed class MembershipService : IMembershipService
 
     private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
 }
+
 
 
 
