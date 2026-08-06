@@ -182,7 +182,7 @@ public class ApplicationDbContext : DbContext
         var membershipType = modelBuilder.Entity<MembershipType>();
         membershipType.ToTable("MembershipTypes", table => table.HasCheckConstraint(
             "CK_MembershipTypes_ValidValues",
-            "[Price] >= 0 AND [DurationValue] > 0 AND [PlanCategory] IN (N'WalkIn', N'Subscription') AND [DurationUnit] IN (N'Day', N'Week', N'Month', N'Year')"));
+            "[Price] > 0 AND [DurationValue] > 0 AND [PlanCategory] IN (N'WalkIn', N'Subscription') AND [DurationUnit] IN (N'Day', N'Week', N'Month', N'Year') AND ([PlanCategory] <> N'WalkIn' OR ([Name] = N'Walk-In' AND ISNULL([Description], N'') = N'Single-day gym access' AND [DurationValue] = 1 AND [DurationUnit] = N'Day' AND [IsSubscription] = 0)) AND ([PlanCategory] <> N'Subscription' OR [IsSubscription] = 1)"));
         membershipType.HasKey(item => item.Id);
         membershipType.Property(item => item.Name).HasMaxLength(100).IsRequired();
         membershipType.Property(item => item.Description).HasMaxLength(500);
@@ -195,9 +195,10 @@ public class ApplicationDbContext : DbContext
         membershipType.Property(item => item.RowVersion).IsRowVersion();
         membershipType.HasIndex(item => item.Name).IsUnique();
         membershipType.HasIndex(item => new { item.IsActive, item.PlanCategory });
+        membershipType.HasIndex(item => item.PlanCategory).IsUnique().HasDatabaseName("IX_MembershipTypes_SingleWalkIn").HasFilter("[PlanCategory] = N'WalkIn'");
         membershipType.HasData(
-            new MembershipType { Id = 1, Name = "Walk-in", Description = "Single-day gym access", PlanCategory = MembershipPlanCategories.WalkIn, Price = 0m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Day, IsSubscription = false, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" },
-            new MembershipType { Id = 2, Name = "Monthly", Description = "One-month gym membership", PlanCategory = MembershipPlanCategories.Subscription, Price = 0m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Month, IsSubscription = true, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" });
+            new MembershipType { Id = 1, Name = "Walk-In", Description = "Single-day gym access", PlanCategory = MembershipPlanCategories.WalkIn, Price = 150m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Day, IsSubscription = false, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" },
+            new MembershipType { Id = 2, Name = "Monthly", Description = "One-month gym membership", PlanCategory = MembershipPlanCategories.Subscription, Price = 500m, DurationValue = 1, DurationUnit = MembershipDurationUnits.Month, IsSubscription = true, IsActive = true, CreatedAt = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = "System" });
 
         var memberMembership = modelBuilder.Entity<MemberMembership>();
         memberMembership.ToTable("MemberMemberships", table => table.HasCheckConstraint(

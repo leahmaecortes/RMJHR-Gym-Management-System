@@ -22,9 +22,11 @@ public class MembersModel : PageModel
     [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new() { StartDate = DateTime.Today };
     [BindProperty] public MemberEditForm EditMember { get; set; } = new();
     [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
+    [BindProperty] public WalkInRateForm WalkInRateForm { get; set; } = new();
 
     public MembershipDashboard Dashboard { get; private set; } = null!;
     public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
+    public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public bool CanManageMembershipTypes => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin");
 
     [TempData] public string? StatusMessage { get; set; }
@@ -37,7 +39,7 @@ public class MembersModel : PageModel
         return DataResponse();
     }
 
-        public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
+    public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
 
     public IActionResult OnGetMember(int id)
     {
@@ -86,6 +88,13 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
+    public IActionResult OnPostUpdateWalkInRate()
+    {
+        if (!CanManageMembershipTypes) return Forbid();
+        var result = _membershipService.UpdateWalkInRate(WalkInRateForm, User.Identity?.Name);
+        return ResultResponse(result);
+    }
+
     public IActionResult OnPostToggleMembershipType(int id, bool isActive, string? rowVersion)
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -110,7 +119,7 @@ public class MembersModel : PageModel
             price = type.Price,
             duration = $"{type.DurationValue} {type.DurationUnit}{(type.DurationValue == 1 ? string.Empty : "s")}",
             expirationDate = _membershipService.CalculateExpiration(startDate.Date, type.DurationValue, type.DurationUnit).ToString("yyyy-MM-dd"),
-            planCategory = type.PlanCategory
+            planCategory = MembershipPlanCategories.Display(type.PlanCategory)
         });
     }
 
@@ -128,20 +137,22 @@ public class MembersModel : PageModel
         if (isAjax)
         {
             ResolvePageState();
-            return DataResponse(result.Message);
+            return DataResponse(result.Message, result.Payload);
         }
 
         StatusMessage = result.Message;
         return RedirectToPage();
     }
 
-    private JsonResult DataResponse(string? message = null) => new(new
+    private JsonResult DataResponse(string? message = null, object? payload = null) => new(new
     {
         success = true,
         message,
         members = Dashboard.Members.Select(ToMember),
         membershipTypes = Dashboard.MembershipTypes.Select(ToMembershipType),
         activeMembershipTypes = ActiveMembershipTypes.Select(ToMembershipType),
+        activeSubscriptionMembershipTypes = ActiveSubscriptionMembershipTypes.Select(ToMembershipType),
+        receipt = payload is MembershipReceiptSummary receipt ? ToReceipt(receipt) : null,
         statistics = new
         {
             totalMembers = Dashboard.TotalMembers,
@@ -157,6 +168,7 @@ public class MembersModel : PageModel
     {
         Dashboard = _membershipService.GetDashboard(SearchTerm, MembershipTypeFilter, StatusFilter);
         ActiveMembershipTypes = _membershipService.GetActiveMembershipTypes();
+        ActiveSubscriptionMembershipTypes = _membershipService.GetActiveSubscriptionMembershipTypes();
     }
 
     private static object ToMember(MembershipMemberSummary item) => new
@@ -166,6 +178,7 @@ public class MembersModel : PageModel
         fullName = item.FullName,
         membershipType = item.MembershipType,
         planCategory = item.PlanCategory,
+        planCategoryDisplay = MembershipPlanCategories.Display(item.PlanCategory),
         startDate = item.StartDate.ToString("yyyy-MM-dd"),
         expirationDate = item.ExpirationDate.ToString("yyyy-MM-dd"),
         status = item.Status,
@@ -188,6 +201,7 @@ public class MembersModel : PageModel
         address = item.Address,
         membershipType = item.MembershipType,
         planCategory = item.PlanCategory,
+        planCategoryDisplay = MembershipPlanCategories.Display(item.PlanCategory),
         membershipPrice = item.MembershipPrice,
         startDate = item.StartDate.ToString("yyyy-MM-dd"),
         startDateDisplay = item.StartDate.ToString("MMM d, yyyy"),
@@ -208,6 +222,7 @@ public class MembersModel : PageModel
         name = item.Name,
         description = item.Description,
         planCategory = item.PlanCategory,
+        planCategoryDisplay = MembershipPlanCategories.Display(item.PlanCategory),
         price = item.Price,
         durationValue = item.DurationValue,
         durationUnit = item.DurationUnit,
@@ -216,6 +231,25 @@ public class MembersModel : PageModel
         activeMembers = item.ActiveMembers,
         canDelete = item.CanDelete,
         rowVersion = item.RowVersion is null ? string.Empty : Convert.ToBase64String(item.RowVersion)
+    };
+
+    private static object ToReceipt(MembershipReceiptSummary item) => new
+    {
+        gymName = item.GymName,
+        receiptNumber = item.ReceiptNumber,
+        transactionDate = item.TransactionDate.ToString("MM/dd/yyyy hh:mm tt"),
+        memberCode = item.MemberCode,
+        memberName = item.MemberName,
+        membershipType = item.MembershipType,
+        startDate = item.StartDate.ToString("MM/dd/yyyy"),
+        expirationDate = item.ExpirationDate.ToString("MM/dd/yyyy"),
+        membershipPrice = item.MembershipPrice,
+        amountPaid = item.AmountPaid,
+        change = item.Change,
+        paymentStatus = item.PaymentStatus,
+        paymentMethod = item.PaymentMethod,
+        cashierName = item.CashierName,
+        thankYouMessage = item.ThankYouMessage
     };
 
     private void RemoveUnrelatedModelStateErrors(string propertyPrefix)

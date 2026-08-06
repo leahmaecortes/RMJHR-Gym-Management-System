@@ -8,6 +8,9 @@ namespace RJHMR_Gym_Management_System.Services;
 
 public sealed class MembershipService : IMembershipService
 {
+    private const string GymName = "RJHMR GYM MANAGEMENT";
+    private const string DefaultPaymentStatus = "Paid";
+    private const string DefaultPaymentType = "Cash";
     private const int NearExpiryDays = 7;
     private readonly ApplicationDbContext _db;
     private readonly ILogger<MembershipService> _logger;
@@ -35,7 +38,7 @@ public sealed class MembershipService : IMembershipService
         {
             "price" => query.OrderBy(item => item.Price).ThenBy(item => item.Name),
             "duration" => query.OrderBy(item => item.DurationUnit).ThenBy(item => item.DurationValue).ThenBy(item => item.Name),
-            _ => query.OrderBy(item => item.Name)
+            _ => query.OrderBy(item => item.PlanCategory == MembershipPlanCategories.WalkIn ? 0 : 1).ThenBy(item => item.Name)
         };
 
         return query.Select(item => new MembershipTypeSummary(
@@ -56,12 +59,16 @@ public sealed class MembershipService : IMembershipService
 
     public IReadOnlyList<MembershipTypeSummary> GetActiveMembershipTypes() => GetMembershipTypes(statusFilter: "Active");
 
+    public IReadOnlyList<MembershipTypeSummary> GetActiveSubscriptionMembershipTypes() => GetMembershipTypes(statusFilter: "Active").Where(item => item.PlanCategory == MembershipPlanCategories.Subscription).ToList();
+
     public MembershipTypeSummary? GetMembershipType(int id) => GetMembershipTypes().SingleOrDefault(item => item.Id == id);
 
     public MembershipOperationResult AddMembershipType(MembershipTypeForm form, string? userName)
     {
         var validation = ValidateMembershipType(form);
         if (validation.Count > 0) return MembershipOperationResult.Fail(validation);
+        if (!string.Equals(form.PlanCategory, MembershipPlanCategories.Subscription, StringComparison.OrdinalIgnoreCase))
+            return MembershipOperationResult.Fail("Only subscription membership types can be created here.", "PlanCategory");
 
         var normalizedName = form.Name.Trim();
         if (NameExists(normalizedName)) return MembershipOperationResult.Fail("A membership type with this name already exists.", "Name");
@@ -70,11 +77,11 @@ public sealed class MembershipService : IMembershipService
         {
             Name = normalizedName,
             Description = NormalizeOptional(form.Description),
-            PlanCategory = form.PlanCategory,
+            PlanCategory = MembershipPlanCategories.Subscription,
             Price = decimal.Round(form.Price, 2),
             DurationValue = form.DurationValue,
             DurationUnit = form.DurationUnit,
-            IsSubscription = form.PlanCategory == MembershipPlanCategories.Subscription,
+            IsSubscription = true,
             IsActive = form.IsActive,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -94,6 +101,9 @@ public sealed class MembershipService : IMembershipService
 
         var item = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.Id);
         if (item is null) return MembershipOperationResult.Fail("The selected membership type was not found.");
+        if (item.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
+        if (!string.Equals(form.PlanCategory, MembershipPlanCategories.Subscription, StringComparison.OrdinalIgnoreCase))
+            return MembershipOperationResult.Fail("Only subscription membership types can be updated here.", "PlanCategory");
         if (!string.IsNullOrWhiteSpace(form.RowVersion)) _db.Entry(item).Property(type => type.RowVersion).OriginalValue = Convert.FromBase64String(form.RowVersion);
 
         var normalizedName = form.Name.Trim();
@@ -101,11 +111,11 @@ public sealed class MembershipService : IMembershipService
 
         item.Name = normalizedName;
         item.Description = NormalizeOptional(form.Description);
-        item.PlanCategory = form.PlanCategory;
+        item.PlanCategory = MembershipPlanCategories.Subscription;
         item.Price = decimal.Round(form.Price, 2);
         item.DurationValue = form.DurationValue;
         item.DurationUnit = form.DurationUnit;
-        item.IsSubscription = form.PlanCategory == MembershipPlanCategories.Subscription;
+        item.IsSubscription = true;
         item.IsActive = form.IsActive;
         item.UpdatedAt = DateTime.UtcNow;
         item.UpdatedByUserId = UserName(userName);
@@ -118,6 +128,41 @@ public sealed class MembershipService : IMembershipService
         catch (DbUpdateConcurrencyException)
         {
             return MembershipOperationResult.Fail("The selected membership type was updated. Review the current price and try again.");
+        }
+    }
+
+    public MembershipOperationResult UpdateWalkInRate(WalkInRateForm form, string? userName)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (form.Id <= 0) errors["Id"] = ["The fixed Walk-In membership was not found."]; 
+        if (form.Price <= 0) errors["Price"] = ["Price must be greater than zero."];
+        if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+
+        var item = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.Id);
+        if (item is null) return MembershipOperationResult.Fail("The fixed Walk-In membership was not found.");
+        if (!string.Equals(item.PlanCategory, MembershipPlanCategories.WalkIn, StringComparison.OrdinalIgnoreCase))
+            return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
+        if (!string.IsNullOrWhiteSpace(form.RowVersion)) _db.Entry(item).Property(type => type.RowVersion).OriginalValue = Convert.FromBase64String(form.RowVersion);
+
+        item.Name = "Walk-In";
+        item.Description = "Single-day gym access";
+        item.PlanCategory = MembershipPlanCategories.WalkIn;
+        item.Price = decimal.Round(form.Price, 2);
+        item.DurationValue = 1;
+        item.DurationUnit = MembershipDurationUnits.Day;
+        item.IsSubscription = false;
+        item.IsActive = form.IsActive;
+        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedByUserId = UserName(userName);
+
+        try
+        {
+            _db.SaveChanges();
+            return MembershipOperationResult.Ok("Walk-In rate updated successfully.", ToSummary(item));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return MembershipOperationResult.Fail("The Walk-In rate was updated. Review the current rate and try again.");
         }
     }
 
@@ -146,6 +191,7 @@ public sealed class MembershipService : IMembershipService
     {
         var item = _db.MembershipTypes.SingleOrDefault(type => type.Id == id);
         if (item is null) return MembershipOperationResult.Fail("The selected membership type was not found.");
+        if (item.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
         if (_db.MemberMemberships.Any(membership => membership.MembershipTypeId == id) || _db.Members.Any(member => member.MembershipTypeId == id) || _db.Payments.Any(payment => payment.MembershipTypeId == id))
             return MembershipOperationResult.Fail("This membership type is already in use and cannot be deleted. Deactivate it instead.");
 
@@ -176,8 +222,8 @@ public sealed class MembershipService : IMembershipService
         {
             query = statusFilter switch
             {
-                "WalkIn" => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.WalkIn),
-                "Subscription" => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.Subscription),
+                MembershipPlanCategories.WalkIn => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.WalkIn),
+                MembershipPlanCategories.Subscription => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.Subscription),
                 _ => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.Status == statusFilter)
             };
         }
@@ -347,19 +393,21 @@ public sealed class MembershipService : IMembershipService
         {
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.MembershipTypeId);
             if (membershipType is null || !membershipType.IsActive) return MembershipOperationResult.Fail("The selected membership type is no longer available.", "MembershipTypeId");
+            if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
+            if (form.AmountPaid < membershipType.Price) return MembershipOperationResult.Fail("Amount paid must be greater than or equal to the membership price.", "AmountPaid");
 
             var member = form.MemberId > 0 ? _db.Members.Include(item => item.CurrentMembership).SingleOrDefault(item => item.Id == form.MemberId) : null;
             member ??= new Member { MemberCode = GenerateNextMemberCode() };
             ApplyMemberFields(member, form);
-            var membership = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, form.AmountPaid, PaymentStatus(form.PaymentStatus), PaymentType(form.PaymentType), userName);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, form.AmountPaid, DefaultPaymentStatus, DefaultPaymentType, userName);
 
             if (member.Id == 0) _db.Members.Add(member);
             _db.SaveChanges();
-            member.CurrentMembershipId = membership.Id;
-            member.CurrentMembership = membership;
+            member.CurrentMembershipId = transactionRows.Membership.Id;
+            member.CurrentMembership = transactionRows.Membership;
             _db.SaveChanges();
             transaction.Commit();
-            return MembershipOperationResult.Ok("Member saved and membership payment recorded.", ToMemberSummary(member));
+            return MembershipOperationResult.Ok("Member saved and membership payment recorded.", ToReceipt(member, transactionRows.Membership, transactionRows.Payment));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -383,12 +431,13 @@ public sealed class MembershipService : IMembershipService
             if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == membershipTypeId && type.IsActive);
             if (membershipType is null) return MembershipOperationResult.Fail("The selected membership type is no longer available.");
+            if (membershipType.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
             if (amountPaid < 0) return MembershipOperationResult.Fail("Amount paid must be zero or greater.");
 
-            var membership = CreateMembershipAndPayment(member, membershipType, startDate.Date, amountPaid, PaymentStatus(paymentStatus), PaymentType(paymentType), userName);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, startDate.Date, amountPaid, PaymentStatus(paymentStatus), PaymentType(paymentType), userName);
             _db.SaveChanges();
-            member.CurrentMembershipId = membership.Id;
-            member.CurrentMembership = membership;
+            member.CurrentMembershipId = transactionRows.Membership.Id;
+            member.CurrentMembership = transactionRows.Membership;
             _db.SaveChanges();
             transaction.Commit();
             return MembershipOperationResult.Ok("Membership renewed and payment recorded.", ToMemberSummary(member));
@@ -410,7 +459,7 @@ public sealed class MembershipService : IMembershipService
         _ => startDate
     };
 
-    private MemberMembership CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
+    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
     {
         if (member.CurrentMembership is not null)
         {
@@ -420,7 +469,9 @@ public sealed class MembershipService : IMembershipService
 
         var expiration = CalculateExpiration(startDate, membershipType.DurationValue, membershipType.DurationUnit);
         var price = decimal.Round(membershipType.Price, 2);
-        var status = ResolveStatus(membershipType, startDate, expiration, amountPaid, paymentStatus);
+        var finalAmountPaid = decimal.Round(amountPaid, 2);
+        var finalPaymentStatus = PaymentStatus(paymentStatus);
+        var status = ResolveStatus(membershipType, startDate, expiration, finalAmountPaid, finalPaymentStatus);
         var membership = new MemberMembership
         {
             Member = member,
@@ -431,8 +482,8 @@ public sealed class MembershipService : IMembershipService
             StartDate = startDate,
             ExpirationDate = expiration,
             Status = status,
-            AmountPaid = decimal.Round(amountPaid, 2),
-            PaymentStatus = PaymentStatus(paymentStatus),
+            AmountPaid = finalAmountPaid,
+            PaymentStatus = finalPaymentStatus,
             CreatedAt = DateTime.UtcNow,
             CreatedByUserId = UserName(userName),
             IsActive = true,
@@ -446,10 +497,10 @@ public sealed class MembershipService : IMembershipService
             MemberMembership = membership,
             MembershipTypeNameSnapshot = membershipType.Name,
             PriceSnapshot = price,
-            Amount = decimal.Round(amountPaid, 2),
+            Amount = finalAmountPaid,
             PaymentDate = DateTime.Now,
             PaymentType = PaymentType(paymentType),
-            Status = PaymentStatus(paymentStatus),
+            Status = finalPaymentStatus,
             ProcessedByUserId = UserName(userName)
         };
         member.MembershipTypeId = membershipType.Id;
@@ -462,7 +513,7 @@ public sealed class MembershipService : IMembershipService
         member.IsActive = status is MembershipStatuses.Active or MembershipStatuses.NearExpiry;
         _db.MemberMemberships.Add(membership);
         _db.Payments.Add(payment);
-        return membership;
+        return (membership, payment);
     }
 
     private string ResolveStatus(MembershipType type, DateTime startDate, DateTime expiration, decimal amountPaid, string? paymentStatus)
@@ -498,7 +549,8 @@ public sealed class MembershipService : IMembershipService
         else if (form.Name.Trim().Length > 100) errors["Name"] = ["Name cannot exceed 100 characters."];
         if (!MembershipPlanCategories.All.Contains(form.PlanCategory)) errors["PlanCategory"] = ["Plan category is invalid."];
         if (!MembershipDurationUnits.All.Contains(form.DurationUnit)) errors["DurationUnit"] = ["Duration unit is invalid."];
-        if (form.Price < 0) errors["Price"] = ["Price must be zero or greater."];
+        if (!string.Equals(form.PlanCategory, MembershipPlanCategories.Subscription, StringComparison.OrdinalIgnoreCase)) errors["PlanCategory"] = ["Only subscription membership types can be created here."];
+        if (form.Price <= 0) errors["Price"] = ["Price must be greater than zero."];
         if (form.DurationValue <= 0) errors["DurationValue"] = ["Duration must be greater than zero."];
         return errors;
     }
@@ -510,7 +562,7 @@ public sealed class MembershipService : IMembershipService
         if (!isRenewal && string.IsNullOrWhiteSpace(form.LastName)) errors["LastName"] = ["Last name is required."];
         if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Membership Type is required."];
         if (form.StartDate is null) errors["StartDate"] = ["Start Date is required."];
-        if (form.AmountPaid < 0) errors["AmountPaid"] = ["Amount paid must be zero or greater."];
+        if (form.AmountPaid <= 0) errors["AmountPaid"] = ["Amount paid must be greater than zero."];
         return errors;
     }
 
@@ -558,7 +610,7 @@ public sealed class MembershipService : IMembershipService
     private bool NameExists(string name, int? excludingId = null)
     {
         var normalized = name.Trim().ToUpperInvariant();
-        return _db.MembershipTypes.Any(item => item.Name.ToUpper() == normalized && (excludingId == null || item.Id != excludingId));
+        return _db.MembershipTypes.Any(item => item.Name.Trim().ToUpper() == normalized && (excludingId == null || item.Id != excludingId));
     }
 
     private MembershipTypeSummary ToSummary(MembershipType item) => new(
@@ -572,8 +624,30 @@ public sealed class MembershipService : IMembershipService
         item.IsSubscription,
         item.IsActive,
         _db.MemberMemberships.Count(membership => membership.MembershipTypeId == item.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled),
-        !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
+        item.PlanCategory != MembershipPlanCategories.WalkIn && !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
+
+    private static MembershipReceiptSummary ToReceipt(Member member, MemberMembership membership, Payment payment)
+    {
+        var membershipPrice = decimal.Round(membership.PriceSnapshot, 2);
+        var amountPaid = decimal.Round(payment.Amount, 2);
+        return new MembershipReceiptSummary(
+            GymName,
+            $"RCP-{payment.Id:D6}",
+            payment.PaymentDate,
+            member.MemberCode,
+            $"{member.FirstName} {member.LastName}".Trim(),
+            membership.MembershipTypeNameSnapshot,
+            membership.StartDate,
+            membership.ExpirationDate,
+            membershipPrice,
+            amountPaid,
+            decimal.Round(amountPaid - membershipPrice, 2),
+            DefaultPaymentStatus,
+            DefaultPaymentType,
+            payment.ProcessedByUserId,
+            "Thank you for choosing RJHMR Gym!");
+    }
 
     private static MembershipMemberSummary ToMemberSummary(Member member, IReadOnlyDictionary<long, decimal>? paidByMembership = null)
     {

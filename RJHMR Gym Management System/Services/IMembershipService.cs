@@ -32,6 +32,23 @@ public sealed record MembershipMemberSummary(
 
 public sealed record MembershipPaymentSummary(string MemberName, string Date, string Method, decimal Amount, string Status);
 
+public sealed record MembershipReceiptSummary(
+    string GymName,
+    string ReceiptNumber,
+    DateTime TransactionDate,
+    string MemberCode,
+    string MemberName,
+    string MembershipType,
+    DateTime StartDate,
+    DateTime ExpirationDate,
+    decimal MembershipPrice,
+    decimal AmountPaid,
+    decimal Change,
+    string PaymentStatus,
+    string PaymentMethod,
+    string CashierName,
+    string ThankYouMessage);
+
 public sealed record MemberDetailsSummary(
     int Id,
     string MemberCode,
@@ -83,14 +100,26 @@ public sealed record MembershipTypeForm
     [Required]
     public string PlanCategory { get; init; } = MembershipPlanCategories.Subscription;
 
-    [Range(0, 999999999)]
+    [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Price must be greater than zero.")]
     public decimal Price { get; init; }
 
-    [Range(1, 1000)]
+    [Range(1, 1000, ErrorMessage = "Duration must be greater than zero.")]
     public int DurationValue { get; init; } = 1;
 
     [Required]
     public string DurationUnit { get; init; } = MembershipDurationUnits.Month;
+
+    public bool IsActive { get; init; } = true;
+
+    public string? RowVersion { get; init; }
+}
+
+public sealed record WalkInRateForm
+{
+    public int Id { get; init; }
+
+    [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Price must be greater than zero.")]
+    public decimal Price { get; init; }
 
     public bool IsActive { get; init; } = true;
 
@@ -148,10 +177,8 @@ public sealed record MemberEnrollmentForm
     [Range(0, 999999999)]
     public decimal AmountPaid { get; init; }
 
-    [Required, MaxLength(40)]
     public string PaymentStatus { get; init; } = "Paid";
 
-    [Required, MaxLength(40)]
     public string PaymentType { get; init; } = "Cash";
 }
 
@@ -166,9 +193,11 @@ public interface IMembershipService
 {
     IReadOnlyList<MembershipTypeSummary> GetMembershipTypes(string? searchTerm = null, string? statusFilter = null, string? categoryFilter = null, string? sortBy = null);
     IReadOnlyList<MembershipTypeSummary> GetActiveMembershipTypes();
+    IReadOnlyList<MembershipTypeSummary> GetActiveSubscriptionMembershipTypes();
     MembershipTypeSummary? GetMembershipType(int id);
     MembershipOperationResult AddMembershipType(MembershipTypeForm form, string? userName);
     MembershipOperationResult UpdateMembershipType(MembershipTypeForm form, string? userName);
+    MembershipOperationResult UpdateWalkInRate(WalkInRateForm form, string? userName);
     MembershipOperationResult SetMembershipTypeActive(int id, bool isActive, string? rowVersion, string? userName);
     MembershipOperationResult DeleteMembershipType(int id);
     MembershipDashboard GetDashboard(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null);

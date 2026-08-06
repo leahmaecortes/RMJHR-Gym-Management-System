@@ -8,6 +8,13 @@ public static class MembershipPlanCategories
     public const string Subscription = "Subscription";
 
     public static readonly string[] All = [WalkIn, Subscription];
+
+    public static string Display(string planCategory) => planCategory switch
+    {
+        WalkIn => "Walk-In",
+        Subscription => "Subscription",
+        _ => planCategory
+    };
 }
 
 public static class MembershipDurationUnits
