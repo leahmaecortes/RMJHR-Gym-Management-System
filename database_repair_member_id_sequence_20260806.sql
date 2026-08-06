@@ -82,4 +82,8 @@ SELECT SequenceName, NextValue
 FROM dbo.MemberNumberSequence
 WHERE SequenceName = N'MemberCode';
 
+SELECT Id, MemberCode, FirstName, LastName, IsActive
+FROM dbo.Members
+WHERE Id = @PreserveMemberId;
+
 COMMIT TRANSACTION;

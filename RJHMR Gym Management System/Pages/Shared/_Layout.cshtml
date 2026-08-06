@@ -207,7 +207,7 @@
                         <i class="bi bi-grid-1x2-fill"></i> Dashboard
                     </a>
                     <a class="nav-link" asp-page="/Members"><i class="bi bi-people"></i> Members</a>
-                    <a class="nav-link" href="#"><i class="bi bi-clipboard-check"></i> Attendance</a>
+                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Attendance") ? "active" : "")" asp-page="/Attendance"><i class="bi bi-clipboard-check"></i> Attendance</a>
                     <a class="nav-link" href="#"><i class="bi bi-credit-card"></i> Payments</a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Equipment") ? "active" : "")" asp-page="/Equipment">
                         <i class="bi bi-box-seam"></i> Equipment Management

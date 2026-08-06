@@ -7,8 +7,13 @@ namespace RJHMR_Gym_Management_System.Pages.Reports;
 public class IndexModel : PageModel
 {
     private readonly IStockReportService _stockReportService;
+    private readonly IAttendanceService _attendanceService;
 
-    public IndexModel(IStockReportService stockReportService) => _stockReportService = stockReportService;
+    public IndexModel(IStockReportService stockReportService, IAttendanceService attendanceService)
+    {
+        _stockReportService = stockReportService;
+        _attendanceService = attendanceService;
+    }
 
     [BindProperty(SupportsGet = true)]
     public DateTime? DeliveryDate { get; set; }
@@ -22,8 +27,18 @@ public class IndexModel : PageModel
     [BindProperty(SupportsGet = true)]
     public int PageIndex { get; set; } = 1;
 
+    [BindProperty(SupportsGet = true)]
+    public DateTime AttendanceDate { get; set; } = DateTime.Today;
+
+    [BindProperty(SupportsGet = true)]
+    public string AttendanceSearchTerm { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public string AttendanceType { get; set; } = string.Empty;
+
     public int PageSize { get; } = 10;
     public StockReportResult Report { get; private set; } = new(Array.Empty<StockReportDeliverySummary>(), 0, 1, 10);
+    public AttendanceReportResult AttendanceReport { get; private set; } = new(DateTime.Today, 0, 0, 0, Array.Empty<AttendanceReportRow>());
 
     public async Task OnGet() => await LoadReportAsync();
 
@@ -46,5 +61,6 @@ public class IndexModel : PageModel
             PageSize = PageSize
         });
         PageIndex = Report.PageIndex;
+        AttendanceReport = _attendanceService.GetReport(AttendanceDate, AttendanceSearchTerm, AttendanceType);
     }
 }

@@ -250,13 +250,22 @@ public class ApplicationDbContext : DbContext
         payment.HasIndex(item => item.MemberMembershipId).IsUnique().HasFilter("[MemberMembershipId] IS NOT NULL");
 
         var attendance = modelBuilder.Entity<Attendance>();
-        attendance.ToTable("Attendance");
+        attendance.ToTable("Attendance", table => table.HasCheckConstraint(
+            "CK_Attendance_ValidType",
+            "([AttendanceType] = N'Member' AND [MemberId] IS NOT NULL AND [WalkInName] IS NULL) OR ([AttendanceType] = N'WalkIn' AND [MemberId] IS NULL AND [WalkInName] IS NOT NULL)"));
         attendance.HasKey(item => item.Id);
+        attendance.Property(item => item.AttendanceType).HasMaxLength(20).IsRequired();
+        attendance.Property(item => item.WalkInName).HasMaxLength(120);
+        attendance.Property(item => item.RecordedByUserId).HasMaxLength(100);
+        attendance.Property(item => item.CreatedAt).HasDefaultValueSql("sysutcdatetime()");
+        attendance.Property(item => item.CheckInDateTime).HasDefaultValueSql("getdate()");
         attendance.HasOne(item => item.Member)
             .WithMany()
             .HasForeignKey(item => item.MemberId)
             .OnDelete(DeleteBehavior.Restrict);
         attendance.HasIndex(item => new { item.MemberId, item.Date });
+        attendance.HasIndex(item => item.CheckInDateTime);
+        attendance.HasIndex(item => new { item.AttendanceType, item.Date });
         var administratorPin = modelBuilder.Entity<AdministratorSecurityPin>();
         administratorPin.ToTable("AdministratorSecurityPins");
         administratorPin.HasKey(item => item.Id);

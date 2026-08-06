@@ -1,0 +1,8 @@
+Id|MemberCode|FirstName|LastName|IsActive|CurrentMembershipId
+--|----------|---------|--------|--------|-------------------
+1026|MBR-0001|Leah|Cortes|0|10021
+1028|MBR-0002|Sequence|Test2|0|10023
+1029|MBR-0003|Sequence|Test3|0|10024
+1030|MBR-0004|Peter|Cortes|0|10025
+1031|MBR-0005|Leah|Cortes|0|10026
+1032|MBR-0006|Leah|Cortes|1|10027

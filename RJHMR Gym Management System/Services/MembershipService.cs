@@ -361,26 +361,30 @@ public sealed class MembershipService : IMembershipService
             var member = _db.Members
                 .Include(item => item.CurrentMembership)
                 .SingleOrDefault(item => item.Id == id);
-            if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
 
-            member.IsActive = false;
-            if (member.CurrentMembership is not null)
-            {
-                member.CurrentMembership.IsActive = false;
-                member.CurrentMembership.Status = MembershipStatuses.Cancelled;
-                member.CurrentMembership.UpdatedAt = DateTime.UtcNow;
-                member.CurrentMembership.CancelledAt = DateTime.UtcNow;
-                member.CurrentMembership.CancellationReason = $"Member deactivated by {UserName(userName)}.";
-            }
-
+            member.CurrentMembershipId = null;
             _db.SaveChanges();
+
+            var payments = _db.Payments.Where(item => item.MemberId == id).ToList();
+            if (payments.Count > 0) _db.Payments.RemoveRange(payments);
+
+            var attendance = _db.Attendance.Where(item => item.MemberId == id).ToList();
+            if (attendance.Count > 0) _db.Attendance.RemoveRange(attendance);
+
+            var memberships = _db.MemberMemberships.Where(item => item.MemberId == id).ToList();
+            if (memberships.Count > 0) _db.MemberMemberships.RemoveRange(memberships);
+
+            _db.Members.Remove(member);
+            _db.SaveChanges();
+            SyncMemberNumberSequenceToCurrentMembers();
             transaction.Commit();
-            return MembershipOperationResult.Ok("Member deactivated successfully. Membership, payment, and attendance history were preserved.");
+            return MembershipOperationResult.Ok("Member permanently deleted. Related member history was removed.");
         }
         catch (DbUpdateException ex)
         {
             transaction.Rollback();
-            _logger.LogError(ex, "Failed to deactivate member {MemberId} by {UserName}.", id, UserName(userName));
+            _logger.LogError(ex, "Failed to permanently delete member {MemberId} by {UserName}.", id, UserName(userName));
             return MembershipOperationResult.Fail("The member could not be deleted safely. Please try again.");
         }
     }
@@ -676,18 +680,33 @@ public sealed class MembershipService : IMembershipService
     private string GenerateNextMemberCode()
     {
         LogInvalidMemberCodes();
-        var next = ReserveNextMemberNumber();
+        var next = GetNextMemberNumberFromCurrentMembers();
+        SyncMemberNumberSequence(next + 1);
         var candidate = FormatMemberCode(next);
         while (_db.Members.Any(item => item.MemberCode == candidate))
         {
-            next = ReserveNextMemberNumber();
+            next++;
+            SyncMemberNumberSequence(next + 1);
             candidate = FormatMemberCode(next);
         }
 
         return candidate;
     }
 
-    private int ReserveNextMemberNumber()
+    private int GetNextMemberNumberFromCurrentMembers()
+    {
+        var highestCurrentMemberNumber = _db.Members
+            .AsNoTracking()
+            .Select(item => item.MemberCode)
+            .AsEnumerable()
+            .Select(MemberNumber)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return highestCurrentMemberNumber > 0 ? highestCurrentMemberNumber + 1 : 1;
+    }
+
+    private void SyncMemberNumberSequence(int nextAvailableValue)
     {
         var connection = _db.Database.GetDbConnection();
         var shouldClose = connection.State != ConnectionState.Open;
@@ -708,27 +727,28 @@ public sealed class MembershipService : IMembershipService
                     );
                 END;
 
-                DECLARE @reserved table (SequenceNumber int NOT NULL);
+                DECLARE @currentNextValue int = @nextValue;
 
-                UPDATE dbo.MemberNumberSequence WITH (UPDLOCK, HOLDLOCK)
-                SET NextValue = NextValue + 1
-                OUTPUT deleted.NextValue INTO @reserved
-                WHERE SequenceName = N'MemberCode';
-
-                IF @@ROWCOUNT = 0
+                IF EXISTS (SELECT 1 FROM dbo.MemberNumberSequence WITH (UPDLOCK, HOLDLOCK) WHERE SequenceName = N'MemberCode')
                 BEGIN
-                    INSERT dbo.MemberNumberSequence (SequenceName, NextValue)
-                    VALUES (N'MemberCode', 2);
-
-                    SELECT 1;
+                    UPDATE dbo.MemberNumberSequence
+                    SET NextValue = @currentNextValue
+                    WHERE SequenceName = N'MemberCode';
                 END
                 ELSE
                 BEGIN
-                    SELECT SequenceNumber FROM @reserved;
+                    INSERT dbo.MemberNumberSequence (SequenceName, NextValue)
+                    VALUES (N'MemberCode', @currentNextValue);
                 END;
+
+                SELECT @currentNextValue;
                 """;
 
-            return Convert.ToInt32(command.ExecuteScalar());
+            var nextValueParameter = command.CreateParameter();
+            nextValueParameter.ParameterName = "@nextValue";
+            nextValueParameter.Value = nextAvailableValue;
+            command.Parameters.Add(nextValueParameter);
+            command.ExecuteScalar();
         }
         finally
         {
@@ -783,6 +803,8 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
     }
 
     private static string FormatMemberCode(int sequenceNumber) => $"MBR-{sequenceNumber:D4}";
+
+    private void SyncMemberNumberSequenceToCurrentMembers() => SyncMemberNumberSequence(GetNextMemberNumberFromCurrentMembers());
 
     private int[] BuildWeeklyAttendance()
     {

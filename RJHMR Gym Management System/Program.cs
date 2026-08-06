@@ -12,6 +12,7 @@ builder.Services.AddScoped<IStockInService, StockInService>();
 builder.Services.AddScoped<IStockReportService, StockReportService>();
 builder.Services.AddScoped<IAdministratorPinService, AdministratorPinService>();
 builder.Services.AddScoped<IMembershipService, MembershipService>();
+builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
