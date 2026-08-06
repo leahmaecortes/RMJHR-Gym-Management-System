@@ -55,9 +55,9 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
-    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string paymentStatus, string paymentType)
+    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid)
     {
-        var result = _membershipService.RenewMember(memberId, membershipTypeId, startDate, amountPaid, paymentStatus, paymentType, User.Identity?.Name);
+        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, User.Identity?.Name);
         return ResultResponse(result);
     }
 
@@ -109,16 +109,18 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
-    public JsonResult OnGetPreviewExpiration(int membershipTypeId, DateTime startDate)
+    public JsonResult OnGetPreviewExpiration(int membershipTypeId, DateTime startDate, int? memberId = null)
     {
         var type = _membershipService.GetMembershipType(membershipTypeId);
         if (type is null) return new JsonResult(new { success = false, message = "Membership type not found." });
+        var effectiveStartDate = memberId is > 0 ? _membershipService.CalculateRenewalStartDate(memberId.Value) : startDate.Date;
         return new JsonResult(new
         {
             success = true,
             price = type.Price,
             duration = $"{type.DurationValue} {type.DurationUnit}{(type.DurationValue == 1 ? string.Empty : "s")}",
-            expirationDate = _membershipService.CalculateExpiration(startDate.Date, type.DurationValue, type.DurationUnit).ToString("yyyy-MM-dd"),
+            startDate = effectiveStartDate.ToString("yyyy-MM-dd"),
+            expirationDate = _membershipService.CalculateExpiration(effectiveStartDate, type.DurationValue, type.DurationUnit).ToString("yyyy-MM-dd"),
             planCategory = MembershipPlanCategories.Display(type.PlanCategory)
         });
     }
@@ -240,6 +242,7 @@ public class MembersModel : PageModel
         transactionDate = item.TransactionDate.ToString("MM/dd/yyyy hh:mm tt"),
         memberCode = item.MemberCode,
         memberName = item.MemberName,
+        previousMembershipType = item.PreviousMembershipType,
         membershipType = item.MembershipType,
         startDate = item.StartDate.ToString("MM/dd/yyyy"),
         expirationDate = item.ExpirationDate.ToString("MM/dd/yyyy"),

@@ -9,6 +9,7 @@ public static class MembershipStatuses
     public const string Expired = "Expired";
     public const string Cancelled = "Cancelled";
     public const string PendingPayment = "Pending Payment";
+    public const string Scheduled = "Scheduled";
     public const string WalkInCompleted = "Walk-in Completed";
 }
 

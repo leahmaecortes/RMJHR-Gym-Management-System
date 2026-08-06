@@ -38,6 +38,7 @@ public sealed record MembershipReceiptSummary(
     DateTime TransactionDate,
     string MemberCode,
     string MemberName,
+    string PreviousMembershipType,
     string MembershipType,
     DateTime StartDate,
     DateTime ExpirationDate,
@@ -205,8 +206,9 @@ public interface IMembershipService
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
     MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
     MembershipOperationResult DeleteMember(int id, string? userName);
-    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName);
+    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName);
     DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit);
+    DateTime CalculateRenewalStartDate(int memberId);
 }
 
 

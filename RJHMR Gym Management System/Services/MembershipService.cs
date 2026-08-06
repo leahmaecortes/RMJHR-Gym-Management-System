@@ -1,5 +1,6 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using RJHMR_Gym_Management_System.Data;
 using RJHMR_Gym_Management_System.Models;
@@ -51,7 +52,7 @@ public sealed class MembershipService : IMembershipService
                 item.DurationUnit,
                 item.IsSubscription,
                 item.IsActive,
-                item.MemberMemberships.Count(membership => membership.IsActive && membership.Status != MembershipStatuses.Cancelled),
+                item.MemberMemberships.Count(membership => membership.IsActive && (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry)),
                 !item.MemberMemberships.Any() && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
                 item.RowVersion ?? Array.Empty<byte>()))
             .ToList();
@@ -391,6 +392,7 @@ public sealed class MembershipService : IMembershipService
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
+            AcquireMemberCodeGenerationLock();
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.MembershipTypeId);
             if (membershipType is null || !membershipType.IsActive) return MembershipOperationResult.Fail("The selected membership type is no longer available.", "MembershipTypeId");
             if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
@@ -418,50 +420,87 @@ public sealed class MembershipService : IMembershipService
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to enroll member with membership type {MembershipTypeId}.", form.MembershipTypeId);
-            return MembershipOperationResult.Fail($"The member and payment could not be saved: {DatabaseError(ex)}");
+            return MembershipOperationResult.Fail(MemberRegistrationError(ex));
         }
     }
 
-    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
+    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName)
     {
+        var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid);
+        if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
+            AcquireRenewalLock(memberId);
             var member = _db.Members.Include(item => item.CurrentMembership).SingleOrDefault(item => item.Id == memberId);
             if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (member.CurrentMembership is null) return MembershipOperationResult.Fail("Only subscription memberships can be renewed.");
+            if (member.CurrentMembership.MembershipType?.PlanCategory == MembershipPlanCategories.WalkIn)
+                return MembershipOperationResult.Fail("Walk-In access cannot be renewed. Create a new one-day Walk-In transaction instead.");
+            if (member.CurrentMembership.MembershipType?.PlanCategory != MembershipPlanCategories.Subscription)
+                return MembershipOperationResult.Fail("Only subscription memberships can be renewed.");
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == membershipTypeId && type.IsActive);
-            if (membershipType is null) return MembershipOperationResult.Fail("The selected membership type is no longer available.");
+            if (membershipType is null) return MembershipOperationResult.Fail("The selected membership type is unavailable.");
+            if (membershipType.PlanCategory != MembershipPlanCategories.Subscription)
+                return MembershipOperationResult.Fail("The selected membership type is not available for renewal.");
+            if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.");
+            if (membershipType.DurationValue <= 0 || !MembershipDurationUnits.All.Contains(membershipType.DurationUnit)) return MembershipOperationResult.Fail("The selected membership duration is invalid.");
             if (membershipType.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
-            if (amountPaid < 0) return MembershipOperationResult.Fail("Amount paid must be zero or greater.");
+            if (amountPaid < membershipType.Price) return MembershipOperationResult.Fail("Amount paid is insufficient.", "amountPaid");
 
-            var transactionRows = CreateMembershipAndPayment(member, membershipType, startDate.Date, amountPaid, PaymentStatus(paymentStatus), PaymentType(paymentType), userName);
+            var previousMembershipType = member.CurrentMembership?.MembershipTypeNameSnapshot ?? member.MembershipType;
+            var renewalStartDate = CalculateRenewalStartDate(member.Id);
+            var renewalExpirationDate = CalculateExpiration(renewalStartDate, membershipType.DurationValue, membershipType.DurationUnit);
+            if (MembershipPeriodOverlaps(member.Id, renewalStartDate, renewalExpirationDate))
+                return MembershipOperationResult.Fail("The renewal period overlaps an existing membership period.");
+
+            var replaceCurrentMembership = member.CurrentMembership is null || member.CurrentMembership.ExpirationDate.Date < DateTime.Today;
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, amountPaid, DefaultPaymentStatus, DefaultPaymentType, userName, replaceCurrentMembership);
             _db.SaveChanges();
-            member.CurrentMembershipId = transactionRows.Membership.Id;
-            member.CurrentMembership = transactionRows.Membership;
-            _db.SaveChanges();
+            if (replaceCurrentMembership)
+            {
+                member.CurrentMembershipId = transactionRows.Membership.Id;
+                member.CurrentMembership = transactionRows.Membership;
+                _db.SaveChanges();
+            }
             transaction.Commit();
-            return MembershipOperationResult.Ok("Membership renewed and payment recorded.", ToMemberSummary(member));
+            return MembershipOperationResult.Ok("Membership renewed and payment recorded.", ToReceipt(member, transactionRows.Membership, transactionRows.Payment, previousMembershipType));
         }
         catch (DbUpdateException ex)
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to renew member {MemberId} with membership type {MembershipTypeId}.", memberId, membershipTypeId);
-            return MembershipOperationResult.Fail($"The renewal could not be saved: {DatabaseError(ex)}");
+            return MembershipOperationResult.Fail("The renewal could not be completed. Please try again.");
         }
     }
 
     public DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit) => durationUnit switch
     {
-        MembershipDurationUnits.Day => startDate.AddDays(durationValue),
-        MembershipDurationUnits.Week => startDate.AddDays(durationValue * 7),
-        MembershipDurationUnits.Month => startDate.AddMonths(durationValue),
-        MembershipDurationUnits.Year => startDate.AddYears(durationValue),
+        MembershipDurationUnits.Day => startDate.AddDays(durationValue).AddDays(-1),
+        MembershipDurationUnits.Week => startDate.AddDays(durationValue * 7).AddDays(-1),
+        MembershipDurationUnits.Month => startDate.AddMonths(durationValue).AddDays(-1),
+        MembershipDurationUnits.Year => startDate.AddYears(durationValue).AddDays(-1),
         _ => startDate
     };
 
-    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName)
+    public DateTime CalculateRenewalStartDate(int memberId)
     {
-        if (member.CurrentMembership is not null)
+        var today = DateTime.Today;
+        var latestExpiration = _db.MemberMemberships
+            .AsNoTracking()
+            .Where(membership => membership.MemberId == memberId && membership.Status != MembershipStatuses.Cancelled)
+            .Select(membership => (DateTime?)membership.ExpirationDate)
+            .Max();
+
+        return latestExpiration.HasValue && latestExpiration.Value.Date >= today
+            ? latestExpiration.Value.Date.AddDays(1)
+            : today;
+    }
+
+    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName, bool replaceCurrentMembership = true)
+    {
+        if (replaceCurrentMembership && member.CurrentMembership is not null)
         {
             member.CurrentMembership.IsActive = false;
             member.CurrentMembership.UpdatedAt = DateTime.UtcNow;
@@ -503,14 +542,17 @@ public sealed class MembershipService : IMembershipService
             Status = finalPaymentStatus,
             ProcessedByUserId = UserName(userName)
         };
-        member.MembershipTypeId = membershipType.Id;
-        member.CurrentMembershipType = membershipType;
-        member.CurrentMembershipId = null;
-        member.CurrentMembership = null;
-        member.MembershipType = membershipType.Name;
-        member.StartDate = startDate;
-        member.ExpirationDate = expiration;
-        member.IsActive = status is MembershipStatuses.Active or MembershipStatuses.NearExpiry;
+        if (replaceCurrentMembership)
+        {
+            member.MembershipTypeId = membershipType.Id;
+            member.CurrentMembershipType = membershipType;
+            member.CurrentMembershipId = null;
+            member.CurrentMembership = null;
+            member.MembershipType = membershipType.Name;
+            member.StartDate = startDate;
+            member.ExpirationDate = expiration;
+            member.IsActive = IsCurrentMembershipStatus(status);
+        }
         _db.MemberMemberships.Add(membership);
         _db.Payments.Add(payment);
         return (membership, payment);
@@ -520,7 +562,8 @@ public sealed class MembershipService : IMembershipService
     {
         if (!PaymentStatus(paymentStatus).Equals("Paid", StringComparison.OrdinalIgnoreCase) && amountPaid < type.Price) return MembershipStatuses.PendingPayment;
         var today = DateTime.Today;
-        if (type.PlanCategory == MembershipPlanCategories.WalkIn) return expiration.Date <= today ? MembershipStatuses.WalkInCompleted : MembershipStatuses.Active;
+        if (startDate.Date > today) return MembershipStatuses.Scheduled;
+        if (type.PlanCategory == MembershipPlanCategories.WalkIn) return expiration.Date < today ? MembershipStatuses.WalkInCompleted : MembershipStatuses.Active;
         if (expiration.Date < today) return MembershipStatuses.Expired;
         return expiration.Date <= today.AddDays(NearExpiryDays) ? MembershipStatuses.NearExpiry : MembershipStatuses.Active;
     }
@@ -536,6 +579,31 @@ public sealed class MembershipService : IMembershipService
             if (membership.Status == status) continue;
             membership.Status = status;
             membership.UpdatedAt = DateTime.UtcNow;
+            changed = true;
+        }
+
+        var activeMembers = _db.Members
+            .Include(member => member.CurrentMembership)
+            .Where(member => member.CurrentMembership != null)
+            .ToList();
+        foreach (var member in activeMembers)
+        {
+            if (member.CurrentMembership is not null && member.CurrentMembership.ExpirationDate.Date >= DateTime.Today) continue;
+            var nextMembership = _db.MemberMemberships
+                .Include(membership => membership.MembershipType)
+                .Where(membership => membership.MemberId == member.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled && membership.ExpirationDate.Date >= DateTime.Today)
+                .OrderBy(membership => membership.StartDate)
+                .FirstOrDefault();
+            if (nextMembership is null) continue;
+
+            member.CurrentMembershipId = nextMembership.Id;
+            member.CurrentMembership = nextMembership;
+            member.MembershipTypeId = nextMembership.MembershipTypeId;
+            member.CurrentMembershipType = nextMembership.MembershipType;
+            member.MembershipType = nextMembership.MembershipTypeNameSnapshot;
+            member.StartDate = nextMembership.StartDate;
+            member.ExpirationDate = nextMembership.ExpirationDate;
+            member.IsActive = IsCurrentMembershipStatus(nextMembership.Status);
             changed = true;
         }
 
@@ -566,6 +634,22 @@ public sealed class MembershipService : IMembershipService
         return errors;
     }
 
+    private static Dictionary<string, string[]> ValidateRenewal(int memberId, int membershipTypeId, decimal amountPaid)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (memberId <= 0) errors["memberId"] = ["Member is required."];
+        if (membershipTypeId <= 0) errors["membershipTypeId"] = ["Membership type is required."];
+        if (amountPaid <= 0) errors["amountPaid"] = ["Amount paid must be greater than zero."];
+        return errors;
+    }
+
+    private bool MembershipPeriodOverlaps(int memberId, DateTime startDate, DateTime expirationDate) =>
+        _db.MemberMemberships.Any(membership =>
+            membership.MemberId == memberId &&
+            membership.Status != MembershipStatuses.Cancelled &&
+            membership.StartDate.Date <= expirationDate.Date &&
+            startDate.Date <= membership.ExpirationDate.Date);
+
     private Dictionary<string, string[]> ValidateMemberEdit(MemberEditForm form)
     {
         var errors = new Dictionary<string, string[]>();
@@ -591,13 +675,114 @@ public sealed class MembershipService : IMembershipService
 
     private string GenerateNextMemberCode()
     {
-        var next = _db.Members.AsNoTracking().Select(item => item.MemberCode).AsEnumerable().Select(MemberNumber).DefaultIfEmpty(0).Max() + 1;
-        var candidate = $"MBR-{next:D4}";
-        while (_db.Members.Any(item => item.MemberCode == candidate)) candidate = $"MBR-{++next:D4}";
+        LogInvalidMemberCodes();
+        var next = ReserveNextMemberNumber();
+        var candidate = FormatMemberCode(next);
+        while (_db.Members.Any(item => item.MemberCode == candidate))
+        {
+            next = ReserveNextMemberNumber();
+            candidate = FormatMemberCode(next);
+        }
+
         return candidate;
     }
 
-    private static int MemberNumber(string value) => value.StartsWith("MBR-", StringComparison.OrdinalIgnoreCase) && int.TryParse(value[4..], out var number) ? number : 0;
+    private int ReserveNextMemberNumber()
+    {
+        var connection = _db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose) connection.Open();
+        try
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = _db.Database.CurrentTransaction?.GetDbTransaction();
+            command.CommandText = """
+                SET NOCOUNT ON;
+
+                IF OBJECT_ID(N'dbo.MemberNumberSequence', N'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.MemberNumberSequence
+                    (
+                        SequenceName nvarchar(50) NOT NULL CONSTRAINT PK_MemberNumberSequence PRIMARY KEY,
+                        NextValue int NOT NULL
+                    );
+                END;
+
+                DECLARE @reserved table (SequenceNumber int NOT NULL);
+
+                UPDATE dbo.MemberNumberSequence WITH (UPDLOCK, HOLDLOCK)
+                SET NextValue = NextValue + 1
+                OUTPUT deleted.NextValue INTO @reserved
+                WHERE SequenceName = N'MemberCode';
+
+                IF @@ROWCOUNT = 0
+                BEGIN
+                    INSERT dbo.MemberNumberSequence (SequenceName, NextValue)
+                    VALUES (N'MemberCode', 2);
+
+                    SELECT 1;
+                END
+                ELSE
+                BEGIN
+                    SELECT SequenceNumber FROM @reserved;
+                END;
+                """;
+
+            return Convert.ToInt32(command.ExecuteScalar());
+        }
+        finally
+        {
+            if (shouldClose) connection.Close();
+        }
+    }
+
+    private void LogInvalidMemberCodes()
+    {
+        var invalidCodes = _db.Members
+            .AsNoTracking()
+            .Select(item => item.MemberCode)
+            .AsEnumerable()
+            .Where(code => !string.IsNullOrWhiteSpace(code) && MemberNumber(code) == 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (invalidCodes.Count > 0) _logger.LogWarning("Ignored invalid member codes while generating the next Member ID: {MemberCodes}", string.Join(", ", invalidCodes));
+    }
+
+    private void AcquireMemberCodeGenerationLock() => _db.Database.ExecuteSqlRaw(@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = N'RJHMR.MemberCodeGeneration',
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51002, 'Member ID generation is busy.', 1;");
+
+    private void AcquireRenewalLock(int memberId)
+    {
+        var lockName = $"RJHMR.MemberRenewal.{memberId}";
+        _db.Database.ExecuteSqlInterpolated($@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = {lockName},
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
+    }
+
+    private static int MemberNumber(string? value)
+    {
+        var code = value?.Trim();
+        return code is { Length: 8 } &&
+            code.StartsWith("MBR-", StringComparison.OrdinalIgnoreCase) &&
+            code[4..].All(char.IsDigit) &&
+            int.TryParse(code[4..], out var number)
+            ? number
+            : 0;
+    }
+
+    private static string FormatMemberCode(int sequenceNumber) => $"MBR-{sequenceNumber:D4}";
 
     private int[] BuildWeeklyAttendance()
     {
@@ -623,11 +808,11 @@ public sealed class MembershipService : IMembershipService
         item.DurationUnit,
         item.IsSubscription,
         item.IsActive,
-        _db.MemberMemberships.Count(membership => membership.MembershipTypeId == item.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled),
+        _db.MemberMemberships.Count(membership => membership.MembershipTypeId == item.Id && membership.IsActive && (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry)),
         item.PlanCategory != MembershipPlanCategories.WalkIn && !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
 
-    private static MembershipReceiptSummary ToReceipt(Member member, MemberMembership membership, Payment payment)
+    private static MembershipReceiptSummary ToReceipt(Member member, MemberMembership membership, Payment payment, string previousMembershipType = "")
     {
         var membershipPrice = decimal.Round(membership.PriceSnapshot, 2);
         var amountPaid = decimal.Round(payment.Amount, 2);
@@ -637,14 +822,15 @@ public sealed class MembershipService : IMembershipService
             payment.PaymentDate,
             member.MemberCode,
             $"{member.FirstName} {member.LastName}".Trim(),
+            previousMembershipType,
             membership.MembershipTypeNameSnapshot,
             membership.StartDate,
             membership.ExpirationDate,
             membershipPrice,
             amountPaid,
             decimal.Round(amountPaid - membershipPrice, 2),
-            DefaultPaymentStatus,
-            DefaultPaymentType,
+            payment.Status,
+            payment.PaymentType,
             payment.ProcessedByUserId,
             "Thank you for choosing RJHMR Gym!");
     }
@@ -677,10 +863,30 @@ public sealed class MembershipService : IMembershipService
     private static string PaymentStatus(string? value) => string.IsNullOrWhiteSpace(value) ? "Paid" : value.Trim();
 
     private static string PaymentType(string? value) => string.IsNullOrWhiteSpace(value) ? "Cash" : value.Trim();
+
+    private static bool IsCurrentMembershipStatus(string status) => status is MembershipStatuses.Active or MembershipStatuses.NearExpiry;
+
     private static string? NormalizeOptional(string? value)
     {
         var trimmed = value?.Trim();
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
+
+    private static string MemberRegistrationError(Exception exception)
+    {
+        var message = exception.GetBaseException().Message;
+        if (message.Contains("IX_Members_MemberCode", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("CK_Members_MemberCode_Format", StringComparison.OrdinalIgnoreCase))
+        {
+            return "The generated Member ID already exists. Member registration could not be completed. Please try again.";
+        }
+
+        if (message.Contains("Member ID generation is busy", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Unable to generate a unique Member ID. Please try again.";
+        }
+
+        return "Member registration could not be completed. Please try again.";
     }
 
     private static string DatabaseError(Exception exception) => exception.GetBaseException().Message;
