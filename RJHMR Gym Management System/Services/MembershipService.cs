@@ -413,7 +413,7 @@ public sealed class MembershipService : IMembershipService
             member.CurrentMembership = transactionRows.Membership;
             _db.SaveChanges();
             transaction.Commit();
-            return MembershipOperationResult.Ok("Member saved and membership payment recorded.", ToReceipt(member, transactionRows.Membership, transactionRows.Payment));
+            return MembershipOperationResult.Ok("Payment confirmed. Member saved and sales receipt generated.", ToReceipt(member, transactionRows.Membership, transactionRows.Payment));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -841,13 +841,19 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         return new MembershipReceiptSummary(
             GymName,
             $"RCP-{payment.Id:D6}",
+            $"TXN-{payment.Id:D6}",
             payment.PaymentDate,
             member.MemberCode,
             $"{member.FirstName} {member.LastName}".Trim(),
             previousMembershipType,
             membership.MembershipTypeNameSnapshot,
+            MembershipDurationLabel(membership),
             membership.StartDate,
             membership.ExpirationDate,
+            membershipPrice,
+            0m,
+            0m,
+            membershipPrice,
             membershipPrice,
             amountPaid,
             decimal.Round(amountPaid - membershipPrice, 2),
@@ -855,6 +861,12 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             payment.PaymentType,
             payment.ProcessedByUserId,
             "Thank you for choosing RJHMR Gym!");
+    }
+
+    private static string MembershipDurationLabel(MemberMembership membership)
+    {
+        var totalDays = (membership.ExpirationDate.Date - membership.StartDate.Date).Days + 1;
+        return totalDays == 1 ? "1 Day" : $"{totalDays} Days";
     }
 
     private static MembershipMemberSummary ToMemberSummary(Member member, IReadOnlyDictionary<long, decimal>? paidByMembership = null)
