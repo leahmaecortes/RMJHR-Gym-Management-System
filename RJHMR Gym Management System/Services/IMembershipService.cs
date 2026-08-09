@@ -32,6 +32,47 @@ public sealed record MembershipMemberSummary(
 
 public sealed record MembershipPaymentSummary(string MemberName, string Date, string Method, decimal Amount, string Status);
 
+public sealed record SalesReportRow(
+    int PaymentId,
+    string ReceiptNumber,
+    DateTime TransactionDate,
+    string PaymentType,
+    string CustomerName,
+    string MemberCode,
+    string MembershipPlan,
+    decimal Amount,
+    decimal AmountPaid,
+    decimal CashReceived,
+    decimal ChangeAmount,
+    string PaymentMethod,
+    string PaymentStatus,
+    string ProcessedBy);
+
+public sealed record SalesReportResult(
+    IReadOnlyList<SalesReportRow> Rows,
+    decimal TotalSales,
+    int CompletedTransactions,
+    decimal RegistrationSales,
+    decimal RenewalSales,
+    decimal WalkInSales);
+
+public sealed record SalesReportFilter(
+    DateTime? DateFrom,
+    DateTime? DateTo,
+    string PaymentType,
+    int? MembershipTypeId,
+    string PaymentMethod,
+    string Status,
+    string SearchTerm);
+
+public sealed record MembershipHistorySummary(
+    string MembershipType,
+    DateTime StartDate,
+    DateTime ExpirationDate,
+    string Status,
+    decimal AmountPaid,
+    string PaymentStatus);
+
 public sealed record MembershipReceiptSummary(
     string GymName,
     string ReceiptNumber,
@@ -39,6 +80,7 @@ public sealed record MembershipReceiptSummary(
     DateTime TransactionDate,
     string MemberCode,
     string MemberName,
+    string ContactNumber,
     string PreviousMembershipType,
     string MembershipType,
     string MembershipDuration,
@@ -50,6 +92,7 @@ public sealed record MembershipReceiptSummary(
     decimal Subtotal,
     decimal TotalAmount,
     decimal AmountPaid,
+    decimal CashReceived,
     decimal Change,
     string PaymentStatus,
     string PaymentMethod,
@@ -78,7 +121,8 @@ public sealed record MemberDetailsSummary(
     string CurrentMembership,
     DateTime CreatedDate,
     string CreatedBy,
-    bool IsActive);
+    bool IsActive,
+    IReadOnlyList<MembershipHistorySummary> MembershipHistory);
 
 public sealed record MembershipDashboard(
     IReadOnlyList<MembershipMemberSummary> Members,
@@ -189,6 +233,23 @@ public sealed record MemberEnrollmentForm
     public string PaymentType { get; init; } = "Cash";
 }
 
+public sealed record WalkInPaymentForm
+{
+    [Required, MaxLength(100)]
+    public string CustomerName { get; init; } = string.Empty;
+
+    [MaxLength(30)]
+    public string? ContactNumber { get; init; }
+
+    public DateTime? WalkInDate { get; init; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "Walk-In plan is required.")]
+    public int MembershipTypeId { get; init; }
+
+    [Range(0.01, 999999999)]
+    public decimal AmountPaid { get; init; }
+}
+
 public sealed record MembershipOperationResult(bool Success, string Message, object? Payload = null, Dictionary<string, string[]>? Errors = null)
 {
     public static MembershipOperationResult Ok(string message, object? payload = null) => new(true, message, payload);
@@ -210,9 +271,12 @@ public interface IMembershipService
     MembershipDashboard GetDashboard(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null);
     MemberDetailsSummary? GetMemberDetails(int id);
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
+    MembershipOperationResult ProcessWalkInPayment(WalkInPaymentForm form, string? userName);
     MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
     MembershipOperationResult DeleteMember(int id, string? userName);
     MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName);
+    SalesReportResult GetSalesReport(SalesReportFilter filter);
+    MembershipReceiptSummary? GetReceipt(int paymentId);
     DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit);
     DateTime CalculateRenewalStartDate(int memberId);
 }

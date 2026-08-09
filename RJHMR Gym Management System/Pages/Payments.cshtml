@@ -1,0 +1,199 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.PaymentsModel
+@{
+    ViewData["Title"] = "Payments";
+}
+
+<style>
+    .payments-shell { width: 100%; padding: 2rem clamp(1rem,3vw,2.5rem); }
+    .payments-hero { background: #8F5832; color: #fff; border-radius: 1rem; padding: 1.75rem 2rem; box-shadow: 0 12px 30px var(--rjhmr-shadow); }
+    .panel-card { border: 0; border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(15,23,42,.06); }
+    .search-box { position: relative; }
+    .search-box i { position: absolute; left: 1rem; top: .75rem; color: #94a3b8; }
+    .search-box input { padding-left: 2.7rem; border-radius: .75rem; }
+    .member-result { width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: .85rem; padding: .85rem 1rem; text-align: left; margin-bottom: .5rem; }
+    .member-result:hover, .member-result.active { border-color: var(--rjhmr-primary); background: var(--rjhmr-primary-soft); }
+    .receipt-paper { max-width: 420px; margin: 0 auto; background: #fff; color: #111; font-family: Consolas,'Courier New',monospace; font-size: .9rem; line-height: 1.35; }
+    .receipt-line { border-top: 1px dashed #555; margin: .9rem 0; }
+    .receipt-row { display: flex; justify-content: space-between; gap: 1rem; }
+    .receipt-row span:last-child { text-align: right; font-weight: 700; }
+    @@media (max-width: 575.98px) { .payments-shell { padding: 1rem; } .payments-hero { padding: 1.25rem; } }
+</style>
+
+<div class="payments-shell">
+    <div class="payments-hero mb-4">
+        <div class="small text-white-50 fw-semibold text-uppercase mb-1">Payments</div>
+        <h1 class="h3 fw-bold mb-1">Payments</h1>
+        <p class="mb-0 text-white-50">Process walk-in sales and member renewals from one checkout station.</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="alert alert-info border-0 shadow-sm">@Model.StatusMessage</div>
+    }
+
+    <ul class="nav nav-pills gap-2 mb-3" id="paymentTabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#walkInPane" type="button">Walk-In Payment</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#memberPane" type="button">Member Payment</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="walkInPane">
+            <div class="panel-card p-4">
+                <form id="walkInPaymentForm" method="post" asp-page-handler="WalkInPayment">
+                    <input asp-for="WalkInPayment.MembershipTypeId" type="hidden" value="@(Model.WalkInMembershipType?.Id ?? 0)" />
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label fw-semibold">Customer Name *</label><input asp-for="WalkInPayment.CustomerName" class="form-control" maxlength="100" required /></div>
+                        <div class="col-md-6"><label class="form-label fw-semibold">Contact Number</label><input asp-for="WalkInPayment.ContactNumber" class="form-control" maxlength="30" /></div>
+                        <div class="col-md-4"><label class="form-label fw-semibold">Walk-In Date *</label><input asp-for="WalkInPayment.WalkInDate" type="date" class="form-control" required /></div>
+                        <div class="col-md-4"><label class="form-label fw-semibold">Walk-In Plan</label><input class="form-control" value="@(Model.WalkInMembershipType?.Name ?? "Walk-In")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label fw-semibold">Walk-In Rate</label><input id="walkInPrice" class="form-control" readonly /></div>
+                        <div class="col-md-4"><label class="form-label fw-semibold">Cash Received *</label><input asp-for="WalkInPayment.AmountPaid" id="walkInAmountPaid" type="number" min="0.01" step="0.01" class="form-control" required /></div>
+                        <div class="col-md-4"><label class="form-label fw-semibold">Change</label><input id="walkInChange" class="form-control" readonly /></div>
+                        <div class="col-md-4 d-flex align-items-end gap-2"><button type="button" class="btn btn-primary px-4" id="reviewWalkInPayment">Review Summary</button><button type="button" class="btn btn-light px-4" id="clearWalkInPayment">Cancel Payment</button></div>
+                    </div>
+                    <div id="walkInValidationMessage" class="text-danger small mt-3"></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="memberPane">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <div class="panel-card p-4 mb-4">
+                        <label class="form-label fw-semibold">Search Member</label>
+                        <div class="search-box mb-3"><i class="bi bi-search"></i><input id="memberSearch" class="form-control" placeholder="Search by member name or Member ID" autocomplete="off" /></div>
+                        <div id="memberSearchEmpty" class="text-muted small">Start typing a member name or Member ID.</div>
+                        <div id="memberSearchResults" class="mt-3 d-none"></div>
+                    </div>
+                    <div class="panel-card p-4">
+                        <div class="fw-bold mb-3">Selected Member</div>
+                        <div class="row g-2 small">
+                            <div class="col-5 text-muted">Member ID</div><div class="col-7 fw-semibold" data-member-detail="memberCode"></div>
+                            <div class="col-5 text-muted">Name</div><div class="col-7 fw-semibold" data-member-detail="fullName"></div>
+                            <div class="col-5 text-muted">Contact</div><div class="col-7 fw-semibold" data-member-detail="contactNumber"></div>
+                            <div class="col-5 text-muted">Current Membership</div><div class="col-7 fw-semibold" data-member-detail="membershipType"></div>
+                            <div class="col-5 text-muted">Status</div><div class="col-7 fw-semibold" data-member-detail="membershipStatus"></div>
+                            <div class="col-5 text-muted">Expiration</div><div class="col-7 fw-semibold" data-member-detail="expirationDateDisplay"></div>
+                        </div>
+                        <div class="fw-bold mt-4 mb-2">Previous Membership History</div>
+                        <div id="memberHistoryList" class="small text-muted">Select a member to view history.</div>
+                    </div>
+                </div>
+
+                <div class="col-lg-7">
+                    <div class="panel-card p-4">
+                        <form id="memberPaymentForm" method="post" asp-page-handler="RenewMember">
+                            <input id="selectedMemberId" name="memberId" type="hidden" />
+                            <div class="row g-3">
+                                <div class="col-md-6"><label class="form-label fw-semibold">Membership Plan *</label><select id="memberMembershipTypeId" name="membershipTypeId" class="form-select" required><option value="">Select membership plan</option>@foreach (var type in Model.ActiveSubscriptionMembershipTypes) { <option value="@type.Id" data-price="@type.Price" data-duration-value="@type.DurationValue" data-duration-unit="@type.DurationUnit">@type.Name (@type.DurationValue @type.DurationUnit@(type.DurationValue == 1 ? "" : "s")) - &#8369;@type.Price.ToString("N2")</option> }</select></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">Start Date</label><input id="memberStartDate" class="form-control" readonly /></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">Expiration Date</label><input id="memberExpirationDate" class="form-control" readonly /></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">Membership Price</label><input id="memberPrice" class="form-control" readonly /></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">Cash Received *</label><input id="memberAmountPaid" name="amountPaid" type="number" min="0.01" step="0.01" class="form-control" required /></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">Change</label><input id="memberChange" class="form-control" readonly /></div>
+                                <div class="col-12 d-flex gap-2"><button type="button" class="btn btn-primary px-4" id="reviewMemberPayment">Review Summary</button><button type="button" class="btn btn-light px-4" id="clearMemberPayment">Cancel Payment</button></div>
+                            </div>
+                            <div id="memberValidationMessage" class="text-danger small mt-3"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="paymentSummaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 px-4 pt-4"><div><h5 class="modal-title fw-bold">Payment Summary</h5><small class="text-muted">Review the transaction before confirmation.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body px-4">
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">Customer Information</div><div class="receipt-row"><span>Name:</span><span data-summary="customerName"></span></div><div class="receipt-row"><span>Contact:</span><span data-summary="contactNumber"></span></div></div></div>
+                    <div class="col-md-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">Membership Information</div><div class="receipt-row"><span>Plan:</span><span data-summary="membershipType"></span></div><div class="receipt-row"><span>Duration:</span><span data-summary="duration"></span></div><div class="receipt-row"><span>Start:</span><span data-summary="startDate"></span></div><div class="receipt-row"><span>Expiration:</span><span data-summary="expirationDate"></span></div></div></div>
+                    <div class="col-md-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">Payment Information</div><div class="receipt-row"><span>Price:</span><span data-summary-money="price"></span></div><div class="receipt-row"><span>Tax:</span><span data-summary-money="tax"></span></div><div class="receipt-row"><span>Discount:</span><span data-summary-money="discount"></span></div><div class="receipt-row"><span>Subtotal:</span><span data-summary-money="subtotal"></span></div><div class="receipt-row"><span>Total:</span><span data-summary-money="totalAmount"></span></div><div class="receipt-row"><span>Amount Paid:</span><span data-summary-money="amountPaid"></span></div><div class="receipt-row"><span>Cash Received:</span><span data-summary-money="cashReceived"></span></div><div class="receipt-row"><span>Change:</span><span data-summary-money="change"></span></div></div></div>
+                    <div class="col-md-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">Cashier Information</div><div class="receipt-row"><span>Cashier:</span><span data-summary="cashierName"></span></div><div class="receipt-row"><span>Date:</span><span data-summary="transactionDate"></span></div></div></div>
+                </div>
+                <div id="summaryValidationMessage" class="text-danger small mt-3"></div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" id="summaryBack">Back</button><button type="button" class="btn btn-primary px-4" id="summaryConfirm">Confirm Payment</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 px-4 pt-4"><div><h5 class="modal-title fw-bold">Sales Receipt</h5><small class="text-muted">Payment confirmed by the server.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body px-4">
+                <div id="receiptPaper" class="receipt-paper border rounded-3 p-3">
+                    <div class="text-center fw-bold" data-receipt="gymName"></div>
+                    <div class="text-center">Sales Receipt</div>
+                    <div class="receipt-line"></div>
+                    <div class="receipt-row"><span>Receipt No:</span><span data-receipt="receiptNumber"></span></div>
+                    <div class="receipt-row"><span>Transaction No:</span><span data-receipt="transactionNumber"></span></div>
+                    <div class="receipt-row"><span>Date:</span><span data-receipt="transactionDate"></span></div>
+                    <div class="receipt-line"></div>
+                    <div class="receipt-row"><span>Customer:</span><span data-receipt="memberName"></span></div>
+                    <div class="receipt-row" data-receipt-row="contactNumber"><span>Contact:</span><span data-receipt="contactNumber"></span></div>
+                    <div class="receipt-row" data-receipt-row="memberCode"><span>Member ID:</span><span data-receipt="memberCode"></span></div>
+                    <div class="receipt-row" data-receipt-row="previousMembershipType"><span>Previous Membership:</span><span data-receipt="previousMembershipType"></span></div>
+                    <div class="receipt-row"><span>Membership:</span><span data-receipt="membershipType"></span></div>
+                    <div class="receipt-row"><span>Duration:</span><span data-receipt="membershipDuration"></span></div>
+                    <div class="receipt-row"><span>Start Date:</span><span data-receipt="startDate"></span></div>
+                    <div class="receipt-row"><span>Expiration:</span><span data-receipt="expirationDate"></span></div>
+                    <div class="receipt-line"></div>
+                    <div class="receipt-row"><span>Price:</span><span data-receipt-money="membershipPrice"></span></div>
+                    <div class="receipt-row"><span>Tax:</span><span data-receipt-money="tax"></span></div>
+                    <div class="receipt-row"><span>Discount:</span><span data-receipt-money="discount"></span></div>
+                    <div class="receipt-row"><span>Subtotal:</span><span data-receipt-money="subtotal"></span></div>
+                    <div class="receipt-row"><span>Total:</span><span data-receipt-money="totalAmount"></span></div>
+                    <div class="receipt-row"><span>Amount Paid:</span><span data-receipt-money="amountPaid"></span></div>
+                    <div class="receipt-row"><span>Cash Received:</span><span data-receipt-money="cashReceived"></span></div>
+                    <div class="receipt-row"><span>Change:</span><span data-receipt-money="change"></span></div>
+                    <div class="receipt-row"><span>Payment Status:</span><span data-receipt="paymentStatus"></span></div>
+                    <div class="receipt-row"><span>Payment Method:</span><span data-receipt="paymentMethod"></span></div>
+                    <div class="receipt-line"></div>
+                    <div class="receipt-row"><span>Processed By:</span><span data-receipt="cashierName"></span></div>
+                    <div class="text-center mt-3" data-receipt="thankYouMessage"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary px-4" onclick="window.print()">Print</button></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<script>
+const walkInTypeId = @(Model.WalkInMembershipType?.Id ?? 0);
+const walkInPriceValue = @(Model.WalkInMembershipType?.Price.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0");
+const walkInPlanName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WalkInMembershipType?.Name ?? "Walk-In"));
+let pendingPayment = null;
+function money(value){return '\u20B1' + Number(value||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function parseMoney(value){return Number(String(value||'').replace(/[^0-9.]/g,''));}
+function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+function setSummary(data){document.querySelectorAll('[data-summary]').forEach(el=>el.textContent=data[el.dataset.summary]||'');document.querySelectorAll('[data-summary-money]').forEach(el=>el.textContent=money(data[el.dataset.summaryMoney]));}
+function showReceipt(receipt){if(!receipt)return;document.querySelectorAll('[data-receipt]').forEach(el=>el.textContent=receipt[el.dataset.receipt]||'');document.querySelectorAll('[data-receipt-money]').forEach(el=>el.textContent=money(receipt[el.dataset.receiptMoney]));document.querySelectorAll('[data-receipt-row]').forEach(el=>{const value=receipt[el.dataset.receiptRow];el.classList.toggle('d-none',!value);});bootstrap.Modal.getOrCreateInstance(document.getElementById('receiptModal')).show();}
+function openSummary(data){pendingPayment=data;setSummary(data);document.getElementById('summaryValidationMessage').textContent='';bootstrap.Modal.getOrCreateInstance(document.getElementById('paymentSummaryModal')).show();}
+function collectWalkIn(){const customerName=document.querySelector('#walkInPaymentForm [name="WalkInPayment.CustomerName"]').value.trim();const contactNumber=document.querySelector('#walkInPaymentForm [name="WalkInPayment.ContactNumber"]').value.trim();const walkInDate=document.querySelector('#walkInPaymentForm [name="WalkInPayment.WalkInDate"]').value;const cashReceived=Number(document.getElementById('walkInAmountPaid').value||0);const price=Number(walkInPriceValue||0);document.getElementById('walkInValidationMessage').textContent='';if(walkInTypeId<=0)throw new Error('The fixed Walk-In plan is unavailable.');if(!customerName)throw new Error('Walk-In name is required.');if(!walkInDate)throw new Error('Walk-In date is required.');if(cashReceived<=0)throw new Error('Cash received must be greater than zero.');if(cashReceived<price)throw new Error('Cash received is insufficient for this payment.');return {mode:'walkin',customerName,contactNumber,walkInDate,memberId:null,membershipTypeId:walkInTypeId,membershipType:walkInPlanName,duration:'1 Day',startDate:walkInDate,expirationDate:walkInDate,price,tax:0,discount:0,subtotal:price,totalAmount:price,amountPaid:price,cashReceived,change:cashReceived-price,cashierName:'@System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(User.Identity?.Name ?? "System")',transactionDate:new Date().toLocaleString()};}
+function collectMember(){const memberId=Number(document.getElementById('selectedMemberId').value||0);const membershipTypeId=Number(document.getElementById('memberMembershipTypeId').value||0);const cashReceived=Number(document.getElementById('memberAmountPaid').value||0);const price=parseMoney(document.getElementById('memberPrice').value);document.getElementById('memberValidationMessage').textContent='';if(memberId<=0)throw new Error('Select a member before continuing.');if(membershipTypeId<=0)throw new Error('Membership plan is required.');if(cashReceived<=0)throw new Error('Cash received must be greater than zero.');if(cashReceived<price)throw new Error('Cash received is insufficient for this payment.');return {mode:'member',memberId,membershipTypeId,cashReceived,amountPaid:price};}
+function resetForms(){pendingPayment=null;document.getElementById('walkInPaymentForm').reset();document.getElementById('memberPaymentForm').reset();document.getElementById('walkInPrice').value=money(walkInPriceValue);document.getElementById('walkInChange').value='';document.getElementById('memberPrice').value='';document.getElementById('memberChange').value='';document.getElementById('memberStartDate').value='';document.getElementById('memberExpirationDate').value='';document.getElementById('selectedMemberId').value='';document.querySelectorAll('[data-member-detail]').forEach(el=>el.textContent='');document.getElementById('memberHistoryList').textContent='Select a member to view history.';document.getElementById('walkInValidationMessage').textContent='';document.getElementById('memberValidationMessage').textContent='';document.getElementById('summaryValidationMessage').textContent='';}
+function renderMemberHistory(history){const list=document.getElementById('memberHistoryList');if(!history||history.length===0){list.textContent='No membership history found.';return;}list.innerHTML=history.map(item=>`<div class="border-top py-2"><div class="fw-semibold text-body">${escapeHtml(item.membershipType)} · ${escapeHtml(item.status)}</div><div>${escapeHtml(item.startDateDisplay)} to ${escapeHtml(item.expirationDateDisplay)} · Paid ${money(item.amountPaid)}</div></div>`).join('');}
+function searchMembers(term){fetch(`?handler=SearchMembers&searchTerm=${encodeURIComponent(term)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>{const results=document.getElementById('memberSearchResults');const empty=document.getElementById('memberSearchEmpty');if(!data.success||!data.members||data.members.length===0){results.innerHTML='';results.classList.add('d-none');empty.textContent='No matching members found.';empty.classList.remove('d-none');return;}empty.classList.add('d-none');results.classList.remove('d-none');results.innerHTML=data.members.map(member=>`<button type="button" class="member-result" data-id="${member.id}"><div class="fw-bold">${escapeHtml(member.memberCode)} &middot; ${escapeHtml(member.fullName)}</div><div class="small text-muted">${escapeHtml(member.membershipType)} &middot; ${escapeHtml(member.status)} &middot; expires ${escapeHtml(member.expirationDate)}</div></button>`).join('');results.querySelectorAll('.member-result').forEach(button=>button.addEventListener('click',()=>selectMember(button.dataset.id)));});}
+function selectMember(id){fetch(`?handler=Member&id=${encodeURIComponent(id)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>{if(!r.ok)throw new Error('The selected member was not found.');return r.json();}).then(data=>{const member=data.member;document.getElementById('selectedMemberId').value=member.id;document.querySelector('[data-member-detail="memberCode"]').textContent=member.memberCode||'';document.querySelector('[data-member-detail="fullName"]').textContent=member.fullName||'';document.querySelector('[data-member-detail="contactNumber"]').textContent=member.contactNumber||'';document.querySelector('[data-member-detail="membershipType"]').textContent=member.membershipType||'';document.querySelector('[data-member-detail="membershipStatus"]').textContent=member.membershipStatus||'';document.querySelector('[data-member-detail="expirationDateDisplay"]').textContent=member.expirationDateDisplay||'';renderMemberHistory(member.membershipHistory);document.getElementById('memberSearch').value=member.fullName;document.getElementById('memberSearchResults').innerHTML='';document.getElementById('memberSearchResults').classList.add('d-none');document.getElementById('memberSearchEmpty').classList.add('d-none');loadMemberPlan();}).catch(error=>{document.getElementById('memberValidationMessage').textContent=error.message;});}
+function loadMemberPlan(){const select=document.getElementById('memberMembershipTypeId');const memberId=document.getElementById('selectedMemberId').value;if(!select.value){document.getElementById('memberPrice').value='';document.getElementById('memberExpirationDate').value='';return;}fetch(`?handler=PreviewExpiration&membershipTypeId=${encodeURIComponent(select.value)}&startDate=${encodeURIComponent(new Date().toISOString().slice(0,10))}&memberId=${encodeURIComponent(memberId)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>{if(!data.success){document.getElementById('memberValidationMessage').textContent=data.message||'The selected membership plan is unavailable.';return;}document.getElementById('memberStartDate').value=data.startDate;document.getElementById('memberExpirationDate').value=data.expirationDate;document.getElementById('memberPrice').value=money(data.price);document.getElementById('memberValidationMessage').textContent='';});}
+function postPayment(endpoint, formData){const button=document.getElementById('summaryConfirm');button.disabled=true;fetch(endpoint,{method:'POST',body:formData,headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>{if(!data.success){document.getElementById('summaryValidationMessage').textContent=data.message||'The payment could not be completed. Please try again.';return;}bootstrap.Modal.getOrCreateInstance(document.getElementById('paymentSummaryModal')).hide();showReceipt(data.receipt);resetForms();}).catch(()=>{document.getElementById('summaryValidationMessage').textContent='The payment could not be completed. Please try again.';}).finally(()=>button.disabled=false);}
+document.getElementById('walkInPrice').value=money(walkInPriceValue);
+document.getElementById('walkInAmountPaid').addEventListener('input',()=>{const amount=Number(document.getElementById('walkInAmountPaid').value||0);document.getElementById('walkInChange').value=amount>=walkInPriceValue?money(amount-walkInPriceValue):'';document.getElementById('walkInValidationMessage').textContent='';});
+document.getElementById('memberAmountPaid').addEventListener('input',()=>{const price=parseMoney(document.getElementById('memberPrice').value);const amount=Number(document.getElementById('memberAmountPaid').value||0);document.getElementById('memberChange').value=amount>=price&&price>0?money(amount-price):'';document.getElementById('memberValidationMessage').textContent='';});
+document.getElementById('memberMembershipTypeId').addEventListener('change',loadMemberPlan);
+document.getElementById('clearWalkInPayment').addEventListener('click',resetForms);
+document.getElementById('clearMemberPayment').addEventListener('click',resetForms);
+document.getElementById('reviewWalkInPayment').addEventListener('click',()=>{try{openSummary(collectWalkIn());}catch(error){document.getElementById('walkInValidationMessage').textContent=error.message;}});
+document.getElementById('reviewMemberPayment').addEventListener('click',()=>{try{const data=collectMember();fetch(`?handler=PreviewExpiration&membershipTypeId=${encodeURIComponent(data.membershipTypeId)}&startDate=${encodeURIComponent(new Date().toISOString().slice(0,10))}&memberId=${encodeURIComponent(data.memberId)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(result=>{if(!result.success)throw new Error(result.message||'The selected membership plan is unavailable.');const option=document.getElementById('memberMembershipTypeId').selectedOptions[0];data.startDate=result.startDate;data.expirationDate=result.expirationDate;data.price=Number(result.price||0);data.duration=result.duration;data.membershipType=(option?.textContent||'').split(' - ')[0];data.customerName=document.querySelector('[data-member-detail="fullName"]').textContent;data.contactNumber=document.querySelector('[data-member-detail="contactNumber"]').textContent;data.tax=0;data.discount=0;data.subtotal=data.price;data.totalAmount=data.price;data.amountPaid=data.price;data.change=data.cashReceived-data.totalAmount;data.cashierName='@System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(User.Identity?.Name ?? "System")';data.transactionDate=new Date().toLocaleString();openSummary(data);}).catch(error=>{document.getElementById('memberValidationMessage').textContent=error.message;});}catch(error){document.getElementById('memberValidationMessage').textContent=error.message;}});
+document.getElementById('summaryBack').addEventListener('click',()=>{bootstrap.Modal.getOrCreateInstance(document.getElementById('paymentSummaryModal')).hide();});
+document.getElementById('summaryConfirm').addEventListener('click',()=>{if(!pendingPayment)return;const endpoint=pendingPayment.mode==='walkin'?'?handler=WalkInPayment':'?handler=RenewMember';const sourceForm=document.getElementById(pendingPayment.mode==='walkin'?'walkInPaymentForm':'memberPaymentForm');const formData=new FormData(sourceForm);if(pendingPayment.mode==='walkin'){formData.set('WalkInPayment.CustomerName',pendingPayment.customerName);formData.set('WalkInPayment.ContactNumber',pendingPayment.contactNumber||'');formData.set('WalkInPayment.WalkInDate',pendingPayment.walkInDate);formData.set('WalkInPayment.MembershipTypeId',String(pendingPayment.membershipTypeId));formData.set('WalkInPayment.AmountPaid',String(pendingPayment.cashReceived));}else{formData.set('memberId',String(pendingPayment.memberId));formData.set('membershipTypeId',String(pendingPayment.membershipTypeId));formData.set('amountPaid',String(pendingPayment.cashReceived));}postPayment(endpoint,formData);});
+document.getElementById('memberSearch').addEventListener('input',()=>{const term=document.getElementById('memberSearch').value.trim();window.clearTimeout(window.memberSearchTimer);window.memberSearchTimer=window.setTimeout(()=>{if(term.length===0){document.getElementById('memberSearchResults').innerHTML='';document.getElementById('memberSearchResults').classList.add('d-none');document.getElementById('memberSearchEmpty').textContent='Start typing a member name or Member ID.';document.getElementById('memberSearchEmpty').classList.remove('d-none');return;}searchMembers(term);},250);});
+</script>
+}

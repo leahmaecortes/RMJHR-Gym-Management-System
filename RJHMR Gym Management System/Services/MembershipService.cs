@@ -225,6 +225,8 @@ public sealed class MembershipService : IMembershipService
             {
                 MembershipPlanCategories.WalkIn => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.WalkIn),
                 MembershipPlanCategories.Subscription => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.PlanCategory == MembershipPlanCategories.Subscription),
+                MembershipStatuses.Expired => query.Where(member => member.CurrentMembership != null && (member.CurrentMembership.Status == MembershipStatuses.Expired || member.CurrentMembership.Status == MembershipStatuses.Inactive)),
+                MembershipStatuses.Inactive => query.Where(member => member.CurrentMembership != null && (member.CurrentMembership.Status == MembershipStatuses.Expired || member.CurrentMembership.Status == MembershipStatuses.Inactive)),
                 _ => query.Where(member => member.CurrentMembership != null && member.CurrentMembership.Status == statusFilter)
             };
         }
@@ -252,7 +254,7 @@ public sealed class MembershipService : IMembershipService
         var totalMembers = members.Count;
         var activeMembers = members.Count(member => member.Status == MembershipStatuses.Active);
         var nearExpiryMembers = members.Count(member => member.Status == MembershipStatuses.NearExpiry);
-        var expiredMembers = members.Count(member => member.Status == MembershipStatuses.Expired || member.Status == MembershipStatuses.WalkInCompleted);
+        var expiredMembers = members.Count(member => member.Status == MembershipStatuses.Expired || member.Status == MembershipStatuses.Inactive || member.Status == MembershipStatuses.WalkInCompleted);
         var walkInMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.WalkIn);
         var subscriptionMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.Subscription);
 
@@ -272,7 +274,7 @@ public sealed class MembershipService : IMembershipService
             payments.Where(payment => payment.PaymentDate.Date == today && payment.Status != "Voided").Sum(payment => payment.Amount),
             payments.Where(payment => payment.PaymentDate >= monthStart && payment.Status != "Voided").Sum(payment => payment.Amount),
             payments.OrderByDescending(payment => payment.PaymentDate).Take(5).Select(payment => new MembershipPaymentSummary(
-                payment.Member is null ? "Unknown Member" : $"{payment.Member.FirstName} {payment.Member.LastName}".Trim(),
+                payment.Member is null ? (payment.CustomerName ?? "Walk-In Customer") : $"{payment.Member.FirstName} {payment.Member.LastName}".Trim(),
                 payment.PaymentDate.ToString("MMM d, yyyy"),
                 payment.PaymentType,
                 payment.Amount,
@@ -282,6 +284,8 @@ public sealed class MembershipService : IMembershipService
 
     public MemberDetailsSummary? GetMemberDetails(int id)
     {
+        UpdateComputedStatuses();
+
         var member = _db.Members
             .AsNoTracking()
             .Include(item => item.CurrentMembership)
@@ -299,6 +303,19 @@ public sealed class MembershipService : IMembershipService
                 .ToList();
         var latestPayment = payments.FirstOrDefault();
         var amountPaid = payments.Sum(payment => payment.Amount);
+        var membershipHistory = _db.MemberMemberships
+            .AsNoTracking()
+            .Where(membership => membership.MemberId == member.Id && membership.Status != MembershipStatuses.Cancelled)
+            .OrderByDescending(membership => membership.StartDate)
+            .ThenByDescending(membership => membership.Id)
+            .Select(membership => new MembershipHistorySummary(
+                membership.MembershipTypeNameSnapshot,
+                membership.StartDate,
+                membership.ExpirationDate,
+                membership.Status,
+                membership.AmountPaid,
+                membership.PaymentStatus))
+            .ToList();
 
         return new MemberDetailsSummary(
             member.Id,
@@ -322,7 +339,8 @@ public sealed class MembershipService : IMembershipService
             current is null ? string.Empty : $"{current.MembershipTypeNameSnapshot} ({current.Status})",
             current?.CreatedAt ?? member.StartDate,
             current?.CreatedByUserId ?? string.Empty,
-            member.IsActive);
+            member.IsActive,
+            membershipHistory);
     }
 
     public MembershipOperationResult UpdateMember(MemberEditForm form, string? userName)
@@ -392,6 +410,7 @@ public sealed class MembershipService : IMembershipService
     {
         var errors = ValidateEnrollment(form, false);
         if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+        if (form.MemberId > 0) return MembershipOperationResult.Fail("Existing members must be renewed from Payments. Do not register the same member again.", "MemberId");
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -399,13 +418,17 @@ public sealed class MembershipService : IMembershipService
             AcquireMemberCodeGenerationLock();
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.MembershipTypeId);
             if (membershipType is null || !membershipType.IsActive) return MembershipOperationResult.Fail("The selected membership type is no longer available.", "MembershipTypeId");
+            if (membershipType.PlanCategory != MembershipPlanCategories.Subscription || !membershipType.IsSubscription)
+                return MembershipOperationResult.Fail("Walk-In cannot be selected during member registration. Use Payments for Walk-In transactions.", "MembershipTypeId");
             if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
-            if (form.AmountPaid < membershipType.Price) return MembershipOperationResult.Fail("Amount paid must be greater than or equal to the membership price.", "AmountPaid");
+            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, form.AmountPaid);
+            if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "AmountPaid");
+            if (PotentialDuplicateMemberExists(form))
+                return MembershipOperationResult.Fail("A matching member already exists. Search and renew the existing member from Payments instead of registering a duplicate.", "FirstName");
 
-            var member = form.MemberId > 0 ? _db.Members.Include(item => item.CurrentMembership).SingleOrDefault(item => item.Id == form.MemberId) : null;
-            member ??= new Member { MemberCode = GenerateNextMemberCode() };
+            var member = new Member { MemberCode = GenerateNextMemberCode() };
             ApplyMemberFields(member, form);
-            var transactionRows = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, form.AmountPaid, DefaultPaymentStatus, DefaultPaymentType, userName);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, DefaultPaymentType, userName);
 
             if (member.Id == 0) _db.Members.Add(member);
             _db.SaveChanges();
@@ -428,6 +451,69 @@ public sealed class MembershipService : IMembershipService
         }
     }
 
+    public MembershipOperationResult ProcessWalkInPayment(WalkInPaymentForm form, string? userName)
+    {
+        var errors = ValidateWalkInPayment(form);
+        if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+
+        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            AcquireMemberCodeGenerationLock();
+            var walkInType = _db.MembershipTypes.SingleOrDefault(type => type.Id == form.MembershipTypeId && type.IsActive);
+            if (walkInType is null || !string.Equals(walkInType.PlanCategory, MembershipPlanCategories.WalkIn, StringComparison.OrdinalIgnoreCase))
+                return MembershipOperationResult.Fail("The selected Walk-In plan is unavailable.", "MembershipTypeId");
+            if (walkInType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
+            var paymentAmounts = CalculatePaymentAmounts(walkInType.Price, form.AmountPaid);
+            if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "AmountPaid");
+
+            var paymentDate = (form.WalkInDate?.Date ?? DateTime.Today).Add(DateTime.Now.TimeOfDay);
+            var payment = new Payment
+            {
+                MemberId = null,
+                CustomerName = Clean(form.CustomerName),
+                ContactNumber = Clean(form.ContactNumber),
+                Amount = paymentAmounts.AmountPaid,
+                CashReceived = paymentAmounts.CashReceived,
+                ChangeAmount = paymentAmounts.ChangeAmount,
+                PaymentType = DefaultPaymentType,
+                MembershipTypeId = walkInType.Id,
+                MembershipType = walkInType,
+                MemberMembershipId = null,
+                MembershipTypeNameSnapshot = walkInType.Name,
+                PriceSnapshot = decimal.Round(walkInType.Price, 2),
+                PaymentDate = paymentDate,
+                Status = DefaultPaymentStatus,
+                ProcessedByUserId = UserName(userName)
+            };
+
+            _db.Payments.Add(payment);
+            _db.WalkInTransactions.Add(new WalkInTransaction
+            {
+                Payment = payment,
+                MembershipTypeId = walkInType.Id,
+                MembershipType = walkInType,
+                CustomerName = payment.CustomerName ?? string.Empty,
+                ContactNumber = payment.ContactNumber,
+                WalkInDate = paymentDate.Date,
+                WalkInPlanNameSnapshot = walkInType.Name,
+                PriceSnapshot = decimal.Round(walkInType.Price, 2),
+                AmountPaid = paymentAmounts.AmountPaid,
+                CreatedAt = DateTime.UtcNow,
+                ProcessedByUserId = UserName(userName)
+            });
+            _db.SaveChanges();
+            transaction.Commit();
+            return MembershipOperationResult.Ok("Walk-In payment confirmed and receipt generated.", ToReceipt(null, null, payment));
+        }
+        catch (DbUpdateException ex)
+        {
+            transaction.Rollback();
+            _logger.LogError(ex, "Failed to record walk-in payment for {CustomerName}.", Clean(form.CustomerName));
+            return MembershipOperationResult.Fail("The Walk-In payment could not be completed. Please try again.");
+        }
+    }
+
     public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName)
     {
         var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid);
@@ -437,12 +523,22 @@ public sealed class MembershipService : IMembershipService
         try
         {
             AcquireRenewalLock(memberId);
-            var member = _db.Members.Include(item => item.CurrentMembership).SingleOrDefault(item => item.Id == memberId);
+            UpdateComputedStatuses();
+            var member = _db.Members
+                .Include(item => item.CurrentMembership)
+                    .ThenInclude(membership => membership!.MembershipType)
+                .SingleOrDefault(item => item.Id == memberId);
             if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
-            if (member.CurrentMembership is null) return MembershipOperationResult.Fail("Only subscription memberships can be renewed.");
-            if (member.CurrentMembership.MembershipType?.PlanCategory == MembershipPlanCategories.WalkIn)
+            var renewalBaseMembership = member.CurrentMembership ?? _db.MemberMemberships
+                .Include(membership => membership.MembershipType)
+                .Where(membership => membership.MemberId == member.Id && membership.Status != MembershipStatuses.Cancelled)
+                .OrderByDescending(membership => membership.ExpirationDate)
+                .ThenByDescending(membership => membership.Id)
+                .FirstOrDefault();
+            if (renewalBaseMembership is null) return MembershipOperationResult.Fail("This member has no membership history to renew.");
+            if (renewalBaseMembership.MembershipType?.PlanCategory == MembershipPlanCategories.WalkIn)
                 return MembershipOperationResult.Fail("Walk-In access cannot be renewed. Create a new one-day Walk-In transaction instead.");
-            if (member.CurrentMembership.MembershipType?.PlanCategory != MembershipPlanCategories.Subscription)
+            if (renewalBaseMembership.MembershipType?.PlanCategory != MembershipPlanCategories.Subscription)
                 return MembershipOperationResult.Fail("Only subscription memberships can be renewed.");
             var membershipType = _db.MembershipTypes.SingleOrDefault(type => type.Id == membershipTypeId && type.IsActive);
             if (membershipType is null) return MembershipOperationResult.Fail("The selected membership type is unavailable.");
@@ -451,16 +547,17 @@ public sealed class MembershipService : IMembershipService
             if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.");
             if (membershipType.DurationValue <= 0 || !MembershipDurationUnits.All.Contains(membershipType.DurationUnit)) return MembershipOperationResult.Fail("The selected membership duration is invalid.");
             if (membershipType.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
-            if (amountPaid < membershipType.Price) return MembershipOperationResult.Fail("Amount paid is insufficient.", "amountPaid");
+            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, amountPaid);
+            if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "amountPaid");
 
-            var previousMembershipType = member.CurrentMembership?.MembershipTypeNameSnapshot ?? member.MembershipType;
+            var previousMembershipType = renewalBaseMembership.MembershipTypeNameSnapshot;
             var renewalStartDate = CalculateRenewalStartDate(member.Id);
             var renewalExpirationDate = CalculateExpiration(renewalStartDate, membershipType.DurationValue, membershipType.DurationUnit);
             if (MembershipPeriodOverlaps(member.Id, renewalStartDate, renewalExpirationDate))
                 return MembershipOperationResult.Fail("The renewal period overlaps an existing membership period.");
 
             var replaceCurrentMembership = member.CurrentMembership is null || member.CurrentMembership.ExpirationDate.Date < DateTime.Today;
-            var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, amountPaid, DefaultPaymentStatus, DefaultPaymentType, userName, replaceCurrentMembership);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, DefaultPaymentType, userName, replaceCurrentMembership);
             _db.SaveChanges();
             if (replaceCurrentMembership)
             {
@@ -502,7 +599,69 @@ public sealed class MembershipService : IMembershipService
             : today;
     }
 
-    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, string? paymentStatus, string? paymentType, string? userName, bool replaceCurrentMembership = true)
+    public SalesReportResult GetSalesReport(SalesReportFilter filter)
+    {
+        var query = _db.Payments
+            .AsNoTracking()
+            .Include(payment => payment.Member)
+            .Include(payment => payment.MembershipType)
+            .AsQueryable();
+
+        if (filter.DateFrom.HasValue) query = query.Where(payment => payment.PaymentDate.Date >= filter.DateFrom.Value.Date);
+        if (filter.DateTo.HasValue) query = query.Where(payment => payment.PaymentDate.Date <= filter.DateTo.Value.Date);
+        if (filter.MembershipTypeId is > 0) query = query.Where(payment => payment.MembershipTypeId == filter.MembershipTypeId);
+        if (!string.IsNullOrWhiteSpace(filter.PaymentMethod)) query = query.Where(payment => payment.PaymentType == filter.PaymentMethod);
+        if (!string.IsNullOrWhiteSpace(filter.Status)) query = query.Where(payment => payment.Status == filter.Status);
+        else query = query.Where(payment => payment.Status == DefaultPaymentStatus);
+
+        var rows = query
+            .OrderByDescending(payment => payment.PaymentDate)
+            .ToList()
+            .Select(ToSalesReportRow)
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(filter.PaymentType)) rows = rows.Where(row => row.PaymentType == filter.PaymentType).ToList();
+        var search = filter.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            rows = rows
+                .Where(row =>
+                    row.ReceiptNumber.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    row.CustomerName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    row.MemberCode.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    row.MembershipPlan.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        return new SalesReportResult(
+            rows,
+            rows.Sum(row => row.Amount),
+            rows.Count,
+            rows.Where(row => row.PaymentType == "Registration").Sum(row => row.Amount),
+            rows.Where(row => row.PaymentType == "Renewal").Sum(row => row.Amount),
+            rows.Where(row => row.PaymentType == "Walk-In").Sum(row => row.Amount));
+    }
+
+    public MembershipReceiptSummary? GetReceipt(int paymentId)
+    {
+        var payment = _db.Payments
+            .AsNoTracking()
+            .Include(item => item.Member)
+            .Include(item => item.MembershipType)
+            .Include(item => item.MemberMembership)
+            .SingleOrDefault(item => item.Id == paymentId);
+        if (payment is null) return null;
+
+        var previousMembershipType = payment.MemberId is null ? string.Empty : _db.MemberMemberships
+            .AsNoTracking()
+            .Where(membership => membership.MemberId == payment.MemberId && membership.Id != payment.MemberMembershipId && membership.CreatedAt <= (payment.MemberMembership == null ? payment.PaymentDate : payment.MemberMembership.CreatedAt))
+            .OrderByDescending(membership => membership.CreatedAt)
+            .Select(membership => membership.MembershipTypeNameSnapshot)
+            .FirstOrDefault() ?? string.Empty;
+
+        return ToReceipt(payment.Member, payment.MemberMembership, payment, previousMembershipType);
+    }
+
+    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, decimal cashReceived, decimal changeAmount, string? paymentStatus, string? paymentType, string? userName, bool replaceCurrentMembership = true)
     {
         if (replaceCurrentMembership && member.CurrentMembership is not null)
         {
@@ -540,7 +699,9 @@ public sealed class MembershipService : IMembershipService
             MemberMembership = membership,
             MembershipTypeNameSnapshot = membershipType.Name,
             PriceSnapshot = price,
-            Amount = finalAmountPaid,
+            Amount = price,
+            CashReceived = decimal.Round(cashReceived, 2),
+            ChangeAmount = decimal.Round(changeAmount, 2),
             PaymentDate = DateTime.Now,
             PaymentType = PaymentType(paymentType),
             Status = finalPaymentStatus,
@@ -568,7 +729,7 @@ public sealed class MembershipService : IMembershipService
         var today = DateTime.Today;
         if (startDate.Date > today) return MembershipStatuses.Scheduled;
         if (type.PlanCategory == MembershipPlanCategories.WalkIn) return expiration.Date < today ? MembershipStatuses.WalkInCompleted : MembershipStatuses.Active;
-        if (expiration.Date < today) return MembershipStatuses.Expired;
+        if (expiration.Date < today) return MembershipStatuses.Inactive;
         return expiration.Date <= today.AddDays(NearExpiryDays) ? MembershipStatuses.NearExpiry : MembershipStatuses.Active;
     }
 
@@ -592,13 +753,30 @@ public sealed class MembershipService : IMembershipService
             .ToList();
         foreach (var member in activeMembers)
         {
-            if (member.CurrentMembership is not null && member.CurrentMembership.ExpirationDate.Date >= DateTime.Today) continue;
+            if (member.CurrentMembership is not null && member.CurrentMembership.ExpirationDate.Date >= DateTime.Today)
+            {
+                var shouldBeActive = IsCurrentMembershipStatus(member.CurrentMembership.Status);
+                if (member.IsActive != shouldBeActive)
+                {
+                    member.IsActive = shouldBeActive;
+                    changed = true;
+                }
+                continue;
+            }
             var nextMembership = _db.MemberMemberships
                 .Include(membership => membership.MembershipType)
                 .Where(membership => membership.MemberId == member.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled && membership.ExpirationDate.Date >= DateTime.Today)
                 .OrderBy(membership => membership.StartDate)
                 .FirstOrDefault();
-            if (nextMembership is null) continue;
+            if (nextMembership is null)
+            {
+                if (member.IsActive)
+                {
+                    member.IsActive = false;
+                    changed = true;
+                }
+                continue;
+            }
 
             member.CurrentMembershipId = nextMembership.Id;
             member.CurrentMembership = nextMembership;
@@ -834,39 +1012,114 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         item.PlanCategory != MembershipPlanCategories.WalkIn && !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
 
-    private static MembershipReceiptSummary ToReceipt(Member member, MemberMembership membership, Payment payment, string previousMembershipType = "")
+    private static MembershipReceiptSummary ToReceipt(Member? member, MemberMembership? membership, Payment payment, string previousMembershipType = "")
     {
-        var membershipPrice = decimal.Round(membership.PriceSnapshot, 2);
+        var membershipPrice = decimal.Round(membership?.PriceSnapshot ?? payment.PriceSnapshot, 2);
         var amountPaid = decimal.Round(payment.Amount, 2);
+        var cashReceived = decimal.Round(payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
+        var changeAmount = decimal.Round(payment.ChangeAmount < 0 ? 0 : payment.ChangeAmount, 2);
+        var membershipType = membership?.MembershipTypeNameSnapshot ?? payment.MembershipTypeNameSnapshot;
+        var duration = membership is not null
+            ? MembershipDurationLabel(membership)
+            : payment.MembershipType is null ? "1 Day" : MembershipDurationLabel(payment.MembershipType);
         return new MembershipReceiptSummary(
             GymName,
-            $"RCP-{payment.Id:D6}",
+            ReceiptNumber(payment.Id),
             $"TXN-{payment.Id:D6}",
             payment.PaymentDate,
-            member.MemberCode,
-            $"{member.FirstName} {member.LastName}".Trim(),
+            member?.MemberCode ?? string.Empty,
+            member is null ? (payment.CustomerName ?? "Walk-In Customer") : $"{member.FirstName} {member.LastName}".Trim(),
+            member?.ContactNumber ?? payment.ContactNumber ?? string.Empty,
             previousMembershipType,
-            membership.MembershipTypeNameSnapshot,
-            MembershipDurationLabel(membership),
-            membership.StartDate,
-            membership.ExpirationDate,
+            membershipType,
+            duration,
+            membership?.StartDate ?? payment.PaymentDate,
+            membership?.ExpirationDate ?? payment.PaymentDate.Date,
             membershipPrice,
             0m,
             0m,
             membershipPrice,
             membershipPrice,
             amountPaid,
-            decimal.Round(amountPaid - membershipPrice, 2),
+            cashReceived,
+            changeAmount,
             payment.Status,
             payment.PaymentType,
             payment.ProcessedByUserId,
             "Thank you for choosing RJHMR Gym!");
     }
 
+    private SalesReportRow ToSalesReportRow(Payment payment)
+    {
+        var transactionType = payment.MemberId is null
+            ? "Walk-In"
+            : IsFirstMemberPayment(payment) ? "Registration" : "Renewal";
+        var amount = decimal.Round(payment.Amount, 2);
+        var cashReceived = decimal.Round(payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
+        var changeAmount = decimal.Round(payment.ChangeAmount < 0 ? 0 : payment.ChangeAmount, 2);
+        return new SalesReportRow(
+            payment.Id,
+            ReceiptNumber(payment.Id),
+            payment.PaymentDate,
+            transactionType,
+            payment.Member is null ? payment.CustomerName ?? "Walk-In Customer" : $"{payment.Member.FirstName} {payment.Member.LastName}".Trim(),
+            payment.Member?.MemberCode ?? string.Empty,
+            string.IsNullOrWhiteSpace(payment.MembershipTypeNameSnapshot) ? payment.MembershipType?.Name ?? "-" : payment.MembershipTypeNameSnapshot,
+            amount,
+            amount,
+            cashReceived,
+            changeAmount,
+            payment.PaymentType,
+            payment.Status,
+            payment.ProcessedByUserId);
+    }
+
+    private bool IsFirstMemberPayment(Payment payment)
+    {
+        if (payment.MemberId is null) return false;
+        return !_db.Payments.AsNoTracking().Any(item =>
+            item.MemberId == payment.MemberId &&
+            item.Id != payment.Id &&
+            item.Status != "Voided" &&
+            item.PaymentDate < payment.PaymentDate);
+    }
+
+    private static (decimal AmountPaid, decimal CashReceived, decimal ChangeAmount, bool IsSufficient) CalculatePaymentAmounts(decimal amountDue, decimal cashReceived)
+    {
+        var due = decimal.Round(amountDue, 2);
+        var tendered = decimal.Round(cashReceived, 2);
+        if (tendered < due) return (0m, tendered, 0m, false);
+        return (due, tendered, decimal.Round(tendered - due, 2), true);
+    }
+
+    private static string ReceiptNumber(int paymentId) => $"RCP-{paymentId:D6}";
+
     private static string MembershipDurationLabel(MemberMembership membership)
     {
         var totalDays = (membership.ExpirationDate.Date - membership.StartDate.Date).Days + 1;
         return totalDays == 1 ? "1 Day" : $"{totalDays} Days";
+    }
+
+    private static string MembershipDurationLabel(MembershipType membershipType)
+    {
+        return membershipType.DurationValue switch
+        {
+            1 when string.Equals(membershipType.DurationUnit, MembershipDurationUnits.Day, StringComparison.OrdinalIgnoreCase) => "1 Day",
+            1 when string.Equals(membershipType.DurationUnit, MembershipDurationUnits.Week, StringComparison.OrdinalIgnoreCase) => "1 Week",
+            1 when string.Equals(membershipType.DurationUnit, MembershipDurationUnits.Month, StringComparison.OrdinalIgnoreCase) => "1 Month",
+            1 when string.Equals(membershipType.DurationUnit, MembershipDurationUnits.Year, StringComparison.OrdinalIgnoreCase) => "1 Year",
+            _ => $"{membershipType.DurationValue} {membershipType.DurationUnit}{(membershipType.DurationValue == 1 ? string.Empty : "s")}"
+        };
+    }
+
+    private Dictionary<string, string[]> ValidateWalkInPayment(WalkInPaymentForm form)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(form.CustomerName)) errors["CustomerName"] = ["Customer name is required."];
+        if (form.WalkInDate is null) errors["WalkInDate"] = ["Walk-In date is required."];
+        if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Walk-In plan is required."];
+        if (form.AmountPaid <= 0) errors["AmountPaid"] = ["Amount paid must be greater than zero."];
+        return errors;
     }
 
     private static MembershipMemberSummary ToMemberSummary(Member member, IReadOnlyDictionary<long, decimal>? paidByMembership = null)
@@ -899,6 +1152,20 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
     private static string PaymentType(string? value) => string.IsNullOrWhiteSpace(value) ? "Cash" : value.Trim();
 
     private static bool IsCurrentMembershipStatus(string status) => status is MembershipStatuses.Active or MembershipStatuses.NearExpiry;
+
+    private bool PotentialDuplicateMemberExists(MemberEnrollmentForm form)
+    {
+        var firstName = Clean(form.FirstName).ToUpper();
+        var lastName = Clean(form.LastName).ToUpper();
+        var contactNumber = Clean(form.ContactNumber);
+        var birthDate = form.BirthDate?.Date;
+
+        return _db.Members.Any(member =>
+            (!string.IsNullOrWhiteSpace(contactNumber) && member.ContactNumber == contactNumber) ||
+            (member.FirstName.ToUpper() == firstName &&
+             member.LastName.ToUpper() == lastName &&
+             (!birthDate.HasValue || member.BirthDate == birthDate.Value)));
+    }
 
     private static string? NormalizeOptional(string? value)
     {

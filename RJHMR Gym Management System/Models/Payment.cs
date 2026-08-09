@@ -4,11 +4,19 @@
     {
         public int Id { get; set; }
 
-        public int MemberId { get; set; }
+        public int? MemberId { get; set; }
 
         public Member? Member { get; set; }
 
+        public string? CustomerName { get; set; }
+
+        public string? ContactNumber { get; set; }
+
         public decimal Amount { get; set; }
+
+        public decimal CashReceived { get; set; }
+
+        public decimal ChangeAmount { get; set; }
 
         public string PaymentType { get; set; } = "";
 

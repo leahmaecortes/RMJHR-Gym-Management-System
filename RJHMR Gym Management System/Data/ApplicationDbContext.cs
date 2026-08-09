@@ -18,6 +18,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<AdministratorSecurityPin> AdministratorSecurityPins => Set<AdministratorSecurityPin>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<WalkInTransaction> WalkInTransactions => Set<WalkInTransaction>();
     public DbSet<Attendance> Attendance => Set<Attendance>();
     public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
     public DbSet<MemberMembership> MemberMemberships => Set<MemberMembership>();
@@ -229,8 +230,12 @@ public class ApplicationDbContext : DbContext
         payment.ToTable("Payments");
         payment.HasKey(item => item.Id);
         payment.Property(item => item.Amount).HasPrecision(18, 2);
+        payment.Property(item => item.CashReceived).HasPrecision(18, 2);
+        payment.Property(item => item.ChangeAmount).HasPrecision(18, 2);
         payment.Property(item => item.PaymentType).HasMaxLength(40).IsRequired();
         payment.Property(item => item.Status).HasMaxLength(40).IsRequired();
+        payment.Property(item => item.CustomerName).HasMaxLength(100);
+        payment.Property(item => item.ContactNumber).HasMaxLength(30);
         payment.Property(item => item.MembershipTypeNameSnapshot).HasMaxLength(100).IsRequired();
         payment.Property(item => item.PriceSnapshot).HasPrecision(18, 2);
         payment.Property(item => item.ProcessedByUserId).HasMaxLength(100).IsRequired();
@@ -248,6 +253,26 @@ public class ApplicationDbContext : DbContext
             .OnDelete(DeleteBehavior.NoAction);
         payment.HasIndex(item => item.PaymentDate);
         payment.HasIndex(item => item.MemberMembershipId).IsUnique().HasFilter("[MemberMembershipId] IS NOT NULL");
+
+        var walkInTransaction = modelBuilder.Entity<WalkInTransaction>();
+        walkInTransaction.ToTable("WalkInTransactions");
+        walkInTransaction.HasKey(item => item.Id);
+        walkInTransaction.Property(item => item.CustomerName).HasMaxLength(100).IsRequired();
+        walkInTransaction.Property(item => item.ContactNumber).HasMaxLength(30);
+        walkInTransaction.Property(item => item.WalkInPlanNameSnapshot).HasMaxLength(100).IsRequired();
+        walkInTransaction.Property(item => item.PriceSnapshot).HasPrecision(18, 2);
+        walkInTransaction.Property(item => item.AmountPaid).HasPrecision(18, 2);
+        walkInTransaction.Property(item => item.ProcessedByUserId).HasMaxLength(100).IsRequired();
+        walkInTransaction.HasOne(item => item.Payment)
+            .WithOne()
+            .HasForeignKey<WalkInTransaction>(item => item.PaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        walkInTransaction.HasOne(item => item.MembershipType)
+            .WithMany()
+            .HasForeignKey(item => item.MembershipTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        walkInTransaction.HasIndex(item => item.PaymentId).IsUnique();
+        walkInTransaction.HasIndex(item => item.WalkInDate);
 
         var attendance = modelBuilder.Entity<Attendance>();
         attendance.ToTable("Attendance", table => table.HasCheckConstraint(

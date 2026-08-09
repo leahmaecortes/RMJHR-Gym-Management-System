@@ -5,6 +5,7 @@ namespace RJHMR_Gym_Management_System.Models;
 public static class MembershipStatuses
 {
     public const string Active = "Active";
+    public const string Inactive = "Inactive";
     public const string NearExpiry = "Near Expiry";
     public const string Expired = "Expired";
     public const string Cancelled = "Cancelled";

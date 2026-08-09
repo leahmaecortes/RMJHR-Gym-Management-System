@@ -55,12 +55,6 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
-    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid)
-    {
-        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
     public IActionResult OnPostUpdateMember()
     {
         RemoveUnrelatedModelStateErrors(nameof(EditMember));
@@ -216,7 +210,18 @@ public class MembersModel : PageModel
         currentMembership = item.CurrentMembership,
         createdDate = item.CreatedDate.ToString("MMM d, yyyy"),
         createdBy = item.CreatedBy,
-        isActive = item.IsActive
+        isActive = item.IsActive,
+        membershipHistory = item.MembershipHistory.Select(history => new
+        {
+            membershipType = history.MembershipType,
+            startDate = history.StartDate.ToString("yyyy-MM-dd"),
+            startDateDisplay = history.StartDate.ToString("MMM d, yyyy"),
+            expirationDate = history.ExpirationDate.ToString("yyyy-MM-dd"),
+            expirationDateDisplay = history.ExpirationDate.ToString("MMM d, yyyy"),
+            status = history.Status,
+            amountPaid = history.AmountPaid,
+            paymentStatus = history.PaymentStatus
+        })
     };
     private static object ToMembershipType(MembershipTypeSummary item) => new
     {
@@ -243,6 +248,7 @@ public class MembersModel : PageModel
         transactionDate = item.TransactionDate.ToString("MM/dd/yyyy hh:mm tt"),
         memberCode = item.MemberCode,
         memberName = item.MemberName,
+        contactNumber = item.ContactNumber,
         previousMembershipType = item.PreviousMembershipType,
         membershipType = item.MembershipType,
         membershipDuration = item.MembershipDuration,
@@ -254,6 +260,7 @@ public class MembersModel : PageModel
         subtotal = item.Subtotal,
         totalAmount = item.TotalAmount,
         amountPaid = item.AmountPaid,
+        cashReceived = item.CashReceived,
         change = item.Change,
         paymentStatus = item.PaymentStatus,
         paymentMethod = item.PaymentMethod,
