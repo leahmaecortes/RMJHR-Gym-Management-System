@@ -153,10 +153,12 @@ public class ApplicationDbContext : DbContext
         user.HasKey(item => item.Id);
         user.Property(item => item.FullName).HasMaxLength(100).IsRequired();
         user.Property(item => item.Username).HasMaxLength(50).IsRequired();
+        user.Property(item => item.Email).HasMaxLength(254).IsRequired();
         user.Property(item => item.Password).IsRequired();
         user.Property(item => item.Role).IsRequired();
         user.Property(item => item.IsActive).HasDefaultValue(true);
         user.HasIndex(item => item.Username).IsUnique();
+        user.HasIndex(item => item.Email).IsUnique();
 
 
         var member = modelBuilder.Entity<Member>();
@@ -233,6 +235,7 @@ public class ApplicationDbContext : DbContext
         payment.Property(item => item.CashReceived).HasPrecision(18, 2);
         payment.Property(item => item.ChangeAmount).HasPrecision(18, 2);
         payment.Property(item => item.PaymentType).HasMaxLength(40).IsRequired();
+        payment.Property(item => item.GCashReferenceNumber).HasMaxLength(80);
         payment.Property(item => item.Status).HasMaxLength(40).IsRequired();
         payment.Property(item => item.CustomerName).HasMaxLength(100);
         payment.Property(item => item.ContactNumber).HasMaxLength(30);
@@ -253,6 +256,7 @@ public class ApplicationDbContext : DbContext
             .OnDelete(DeleteBehavior.NoAction);
         payment.HasIndex(item => item.PaymentDate);
         payment.HasIndex(item => item.MemberMembershipId).IsUnique().HasFilter("[MemberMembershipId] IS NOT NULL");
+        payment.HasIndex(item => item.GCashReferenceNumber).IsUnique().HasFilter("[GCashReferenceNumber] IS NOT NULL AND [GCashReferenceNumber] <> N''");
 
         var walkInTransaction = modelBuilder.Entity<WalkInTransaction>();
         walkInTransaction.ToTable("WalkInTransactions");

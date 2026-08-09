@@ -130,6 +130,8 @@ public class IndexModel : PageModel
         change = item.Change,
         paymentStatus = item.PaymentStatus,
         paymentMethod = item.PaymentMethod,
+        gCashReferenceNumber = item.GCashReferenceNumber,
+        showCashDetails = string.Equals(item.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase),
         cashierName = item.CashierName,
         thankYouMessage = item.ThankYouMessage
     };

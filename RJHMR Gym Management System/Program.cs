@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 using RJHMR_Gym_Management_System.Data;
 using RJHMR_Gym_Management_System.Models;
 using RJHMR_Gym_Management_System.Services;
@@ -13,6 +15,35 @@ builder.Services.AddScoped<IStockReportService, StockReportService>();
 builder.Services.AddScoped<IAdministratorPinService, AdministratorPinService>();
 builder.Services.AddScoped<IMembershipService, MembershipService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<IAttendanceQueueAuthService, AttendanceQueueAuthService>();
+builder.Services.AddScoped<IAdminAuthService, AttendanceQueueAuthService>();
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = AdminAuth.Scheme;
+        options.DefaultChallengeScheme = AdminAuth.Scheme;
+        options.DefaultSignInScheme = AdminAuth.Scheme;
+    })
+    .AddCookie(AdminAuth.Scheme, options =>
+    {
+        options.LoginPath = "/Login";
+        options.AccessDeniedPath = "/Login";
+        options.Cookie.Name = "RJHMR.Admin";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    })
+    .AddCookie(AttendanceQueueAuth.Scheme, options =>
+    {
+        options.LoginPath = "/Attendance/Login";
+        options.AccessDeniedPath = "/Attendance/Login";
+        options.Cookie.Name = "RJHMR.AttendanceQueue";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    });
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
@@ -30,6 +61,59 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var queueAuth = await context.AuthenticateAsync(AttendanceQueueAuth.Scheme);
+    var queueUser = queueAuth.Succeeded && AttendanceQueueAuth.IsQueueUser(queueAuth.Principal!);
+    if (queueUser || path.StartsWithSegments("/Attendance"))
+    {
+        context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.Headers.Expires = "0";
+    }
+
+    if (queueUser)
+    {
+        if (path.StartsWithSegments("/Attendance/Login"))
+        {
+            context.Response.Redirect("/Attendance/Queue");
+            return;
+        }
+
+        if (!path.StartsWithSegments("/Attendance/Queue") && !path.StartsWithSegments("/Attendance/Logout"))
+        {
+            context.Response.Redirect("/Attendance/Queue");
+            return;
+        }
+    }
+
+    var isPublicPath =
+        path.StartsWithSegments("/Login") ||
+        path.StartsWithSegments("/Error") ||
+        path.StartsWithSegments("/Attendance") ||
+        path.StartsWithSegments("/css") ||
+        path.StartsWithSegments("/js") ||
+        path.StartsWithSegments("/lib") ||
+        path.StartsWithSegments("/favicon.ico");
+
+    if (!isPublicPath && context.User.Identity?.IsAuthenticated != true)
+    {
+        context.Response.Redirect("/Login");
+        return;
+    }
+
+    if (!isPublicPath && !context.User.IsInRole("Admin"))
+    {
+        context.Response.Redirect("/Login");
+        return;
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapRazorPages();
@@ -38,7 +122,36 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     db.Database.Migrate();
+    var initialAdmin = db.Users.FirstOrDefault(item => item.Username == "leahmaecortes10" || item.Email == "admin@rjhmrgym.com");
+    if (initialAdmin is null)
+    {
+        var setupAdmin = db.Users.FirstOrDefault(item => item.Username == "admin" && item.FullName == "Attendance Administrator");
+        if (setupAdmin is null)
+        {
+            db.Users.Add(CreateInitialAdmin());
+        }
+        else
+        {
+            setupAdmin.FullName = "Leah Mae Cortes";
+            setupAdmin.Username = "leahmaecortes10";
+            setupAdmin.Email = "admin@rjhmrgym.com";
+            setupAdmin.Password = AttendanceQueueAuthService.HashPassword("Admin@123");
+            setupAdmin.Role = "Admin";
+            setupAdmin.IsActive = true;
+        }
+        db.SaveChanges();
+    }
 }
 
 app.Run();
 
+static User CreateInitialAdmin() => new()
+{
+    FullName = "Leah Mae Cortes",
+    Username = "leahmaecortes10",
+    Email = "admin@rjhmrgym.com",
+    Password = AttendanceQueueAuthService.HashPassword("Admin@123"),
+    Role = "Admin",
+    IsActive = true,
+    CreatedAt = DateTime.Now
+};

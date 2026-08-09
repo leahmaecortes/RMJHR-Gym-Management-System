@@ -15,6 +15,10 @@ namespace RJHMR_Gym_Management_System.Models
         public string Username { get; set; } = "";
 
         [Required]
+        [StringLength(254)]
+        public string Email { get; set; } = "";
+
+        [Required]
         public string Password { get; set; } = "";
 
         [Required]

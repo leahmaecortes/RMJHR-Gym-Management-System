@@ -129,35 +129,35 @@ public class EquipmentModel : PageModel
 
     private void ResolvePageState()
     {
-        var dashboard = _equipmentService.GetDashboard(SearchTerm);
+        var equipmentData = _equipmentService.GetEquipmentManagementData(SearchTerm);
         Categories = _equipmentService.GetActiveCategories();
         CategoryList = _equipmentService.GetCategories();
-        EquipmentList = dashboard.Items;
-        TotalEquipment = dashboard.TotalEquipment;
-        TotalQuantity = dashboard.TotalQuantity;
-        AvailableQuantity = dashboard.AvailableQuantity;
-        UnderRepairQuantity = dashboard.UnderRepairQuantity;
-        DamagedQuantity = dashboard.DamagedQuantity;
-        BrokenQuantity = dashboard.BrokenQuantity;
+        EquipmentList = equipmentData.Items;
+        TotalEquipment = equipmentData.TotalEquipment;
+        TotalQuantity = equipmentData.TotalQuantity;
+        AvailableQuantity = equipmentData.AvailableQuantity;
+        UnderRepairQuantity = equipmentData.UnderRepairQuantity;
+        DamagedQuantity = equipmentData.DamagedQuantity;
+        BrokenQuantity = equipmentData.BrokenQuantity;
     }
 
     private JsonResult DataResponse(bool success = true, string? message = null, string? selectedId = null)
     {
-        var dashboard = _equipmentService.GetDashboard(SearchTerm);
+        var equipmentData = _equipmentService.GetEquipmentManagementData(SearchTerm);
         return new JsonResult(new
         {
             success,
             message,
             equipment = selectedId is null ? null : ToEquipment(_equipmentService.GetById(selectedId)),
-            items = dashboard.Items.Select(ToEquipment),
+            items = equipmentData.Items.Select(ToEquipment),
             statistics = new
             {
-                totalEquipment = dashboard.TotalEquipment,
-                totalQuantity = dashboard.TotalQuantity,
-                availableQuantity = dashboard.AvailableQuantity,
-                underRepairQuantity = dashboard.UnderRepairQuantity,
-                damagedQuantity = dashboard.DamagedQuantity,
-                brokenQuantity = dashboard.BrokenQuantity
+                totalEquipment = equipmentData.TotalEquipment,
+                totalQuantity = equipmentData.TotalQuantity,
+                availableQuantity = equipmentData.AvailableQuantity,
+                underRepairQuantity = equipmentData.UnderRepairQuantity,
+                damagedQuantity = equipmentData.DamagedQuantity,
+                brokenQuantity = equipmentData.BrokenQuantity
             },
             categories = _equipmentService.GetCategories().Select(ToCategory)
         });

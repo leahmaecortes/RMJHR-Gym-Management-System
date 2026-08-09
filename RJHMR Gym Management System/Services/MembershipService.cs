@@ -12,6 +12,8 @@ public sealed class MembershipService : IMembershipService
     private const string GymName = "RJHMR GYM MANAGEMENT";
     private const string DefaultPaymentStatus = "Paid";
     private const string DefaultPaymentType = "Cash";
+    private const string GCashPaymentType = "GCash";
+    private const int GCashReferenceMaxLength = 80;
     private const int NearExpiryDays = 7;
     private readonly ApplicationDbContext _db;
     private readonly ILogger<MembershipService> _logger;
@@ -201,7 +203,7 @@ public sealed class MembershipService : IMembershipService
         return MembershipOperationResult.Ok("Membership type deleted successfully.");
     }
 
-    public MembershipDashboard GetDashboard(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null)
+    public MembershipManagementData GetMembershipManagementData(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null)
     {
         UpdateComputedStatuses();
 
@@ -262,7 +264,7 @@ public sealed class MembershipService : IMembershipService
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var payments = _db.Payments.AsNoTracking().Include(payment => payment.Member).ToList();
 
-        return new MembershipDashboard(
+        return new MembershipManagementData(
             members,
             GetMembershipTypes(),
             totalMembers,
@@ -421,14 +423,18 @@ public sealed class MembershipService : IMembershipService
             if (membershipType.PlanCategory != MembershipPlanCategories.Subscription || !membershipType.IsSubscription)
                 return MembershipOperationResult.Fail("Walk-In cannot be selected during member registration. Use Payments for Walk-In transactions.", "MembershipTypeId");
             if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
-            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, form.AmountPaid);
+            var paymentMethod = PaymentType(form.PaymentType);
+            var paymentValidation = ValidatePaymentMethod(paymentMethod, form.GCashReferenceNumber, "GCashReferenceNumber");
+            if (paymentValidation.Count > 0) return MembershipOperationResult.Fail(paymentValidation);
+            if (IsGCashPayment(paymentMethod) && GCashReferenceAlreadyUsed(form.GCashReferenceNumber)) return MembershipOperationResult.Fail("This GCash reference number has already been used.", "GCashReferenceNumber");
+            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, form.AmountPaid, paymentMethod);
             if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "AmountPaid");
             if (PotentialDuplicateMemberExists(form))
                 return MembershipOperationResult.Fail("A matching member already exists. Search and renew the existing member from Payments instead of registering a duplicate.", "FirstName");
 
             var member = new Member { MemberCode = GenerateNextMemberCode() };
             ApplyMemberFields(member, form);
-            var transactionRows = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, DefaultPaymentType, userName);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, form.StartDate!.Value.Date, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, paymentMethod, form.GCashReferenceNumber, userName);
 
             if (member.Id == 0) _db.Members.Add(member);
             _db.SaveChanges();
@@ -447,7 +453,7 @@ public sealed class MembershipService : IMembershipService
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to enroll member with membership type {MembershipTypeId}.", form.MembershipTypeId);
-            return MembershipOperationResult.Fail(MemberRegistrationError(ex));
+            return MembershipOperationResult.Fail(PaymentProcessingError(ex, "Member registration could not be completed. Please try again."));
         }
     }
 
@@ -464,7 +470,11 @@ public sealed class MembershipService : IMembershipService
             if (walkInType is null || !string.Equals(walkInType.PlanCategory, MembershipPlanCategories.WalkIn, StringComparison.OrdinalIgnoreCase))
                 return MembershipOperationResult.Fail("The selected Walk-In plan is unavailable.", "MembershipTypeId");
             if (walkInType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.", "MembershipTypeId");
-            var paymentAmounts = CalculatePaymentAmounts(walkInType.Price, form.AmountPaid);
+            var paymentMethod = PaymentType(form.PaymentType);
+            var paymentValidation = ValidatePaymentMethod(paymentMethod, form.GCashReferenceNumber, "GCashReferenceNumber");
+            if (paymentValidation.Count > 0) return MembershipOperationResult.Fail(paymentValidation);
+            if (IsGCashPayment(paymentMethod) && GCashReferenceAlreadyUsed(form.GCashReferenceNumber)) return MembershipOperationResult.Fail("This GCash reference number has already been used.", "GCashReferenceNumber");
+            var paymentAmounts = CalculatePaymentAmounts(walkInType.Price, form.AmountPaid, paymentMethod);
             if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "AmountPaid");
 
             var paymentDate = (form.WalkInDate?.Date ?? DateTime.Today).Add(DateTime.Now.TimeOfDay);
@@ -476,7 +486,8 @@ public sealed class MembershipService : IMembershipService
                 Amount = paymentAmounts.AmountPaid,
                 CashReceived = paymentAmounts.CashReceived,
                 ChangeAmount = paymentAmounts.ChangeAmount,
-                PaymentType = DefaultPaymentType,
+                PaymentType = paymentMethod,
+                GCashReferenceNumber = IsGCashPayment(paymentMethod) ? NormalizeOptional(form.GCashReferenceNumber) : null,
                 MembershipTypeId = walkInType.Id,
                 MembershipType = walkInType,
                 MemberMembershipId = null,
@@ -510,13 +521,14 @@ public sealed class MembershipService : IMembershipService
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to record walk-in payment for {CustomerName}.", Clean(form.CustomerName));
-            return MembershipOperationResult.Fail("The Walk-In payment could not be completed. Please try again.");
+            return MembershipOperationResult.Fail(PaymentProcessingError(ex, "The Walk-In payment could not be completed. Please try again."));
         }
     }
 
-    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName)
+    public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? paymentType, string? gCashReferenceNumber, string? userName)
     {
-        var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid);
+        var method = PaymentType(paymentType);
+        var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid, method, gCashReferenceNumber);
         if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
@@ -547,7 +559,8 @@ public sealed class MembershipService : IMembershipService
             if (membershipType.Price <= 0) return MembershipOperationResult.Fail("The selected membership price is invalid.");
             if (membershipType.DurationValue <= 0 || !MembershipDurationUnits.All.Contains(membershipType.DurationUnit)) return MembershipOperationResult.Fail("The selected membership duration is invalid.");
             if (membershipType.PlanCategory == MembershipPlanCategories.WalkIn) return MembershipOperationResult.Fail("Walk-In is managed separately as a fixed system option.");
-            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, amountPaid);
+            if (IsGCashPayment(method) && GCashReferenceAlreadyUsed(gCashReferenceNumber)) return MembershipOperationResult.Fail("This GCash reference number has already been used.", "gCashReferenceNumber");
+            var paymentAmounts = CalculatePaymentAmounts(membershipType.Price, amountPaid, method);
             if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "amountPaid");
 
             var previousMembershipType = renewalBaseMembership.MembershipTypeNameSnapshot;
@@ -557,7 +570,7 @@ public sealed class MembershipService : IMembershipService
                 return MembershipOperationResult.Fail("The renewal period overlaps an existing membership period.");
 
             var replaceCurrentMembership = member.CurrentMembership is null || member.CurrentMembership.ExpirationDate.Date < DateTime.Today;
-            var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, DefaultPaymentType, userName, replaceCurrentMembership);
+            var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, method, gCashReferenceNumber, userName, replaceCurrentMembership);
             _db.SaveChanges();
             if (replaceCurrentMembership)
             {
@@ -572,7 +585,7 @@ public sealed class MembershipService : IMembershipService
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to renew member {MemberId} with membership type {MembershipTypeId}.", memberId, membershipTypeId);
-            return MembershipOperationResult.Fail("The renewal could not be completed. Please try again.");
+            return MembershipOperationResult.Fail(PaymentProcessingError(ex, "The renewal could not be completed. Please try again."));
         }
     }
 
@@ -628,7 +641,8 @@ public sealed class MembershipService : IMembershipService
                     row.ReceiptNumber.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     row.CustomerName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     row.MemberCode.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                    row.MembershipPlan.Contains(search, StringComparison.OrdinalIgnoreCase))
+                    row.MembershipPlan.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    row.GCashReferenceNumber.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 
@@ -661,7 +675,7 @@ public sealed class MembershipService : IMembershipService
         return ToReceipt(payment.Member, payment.MemberMembership, payment, previousMembershipType);
     }
 
-    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, decimal cashReceived, decimal changeAmount, string? paymentStatus, string? paymentType, string? userName, bool replaceCurrentMembership = true)
+    private (MemberMembership Membership, Payment Payment) CreateMembershipAndPayment(Member member, MembershipType membershipType, DateTime startDate, decimal amountPaid, decimal cashReceived, decimal changeAmount, string? paymentStatus, string? paymentType, string? gCashReferenceNumber, string? userName, bool replaceCurrentMembership = true)
     {
         if (replaceCurrentMembership && member.CurrentMembership is not null)
         {
@@ -704,6 +718,7 @@ public sealed class MembershipService : IMembershipService
             ChangeAmount = decimal.Round(changeAmount, 2),
             PaymentDate = DateTime.Now,
             PaymentType = PaymentType(paymentType),
+            GCashReferenceNumber = IsGCashPayment(paymentType) ? NormalizeOptional(gCashReferenceNumber) : null,
             Status = finalPaymentStatus,
             ProcessedByUserId = UserName(userName)
         };
@@ -812,16 +827,18 @@ public sealed class MembershipService : IMembershipService
         if (!isRenewal && string.IsNullOrWhiteSpace(form.LastName)) errors["LastName"] = ["Last name is required."];
         if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Membership Type is required."];
         if (form.StartDate is null) errors["StartDate"] = ["Start Date is required."];
-        if (form.AmountPaid <= 0) errors["AmountPaid"] = ["Amount paid must be greater than zero."];
+        if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
+        foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
         return errors;
     }
 
-    private static Dictionary<string, string[]> ValidateRenewal(int memberId, int membershipTypeId, decimal amountPaid)
+    private static Dictionary<string, string[]> ValidateRenewal(int memberId, int membershipTypeId, decimal amountPaid, string paymentType, string? gCashReferenceNumber)
     {
         var errors = new Dictionary<string, string[]>();
         if (memberId <= 0) errors["memberId"] = ["Member is required."];
         if (membershipTypeId <= 0) errors["membershipTypeId"] = ["Membership type is required."];
-        if (amountPaid <= 0) errors["amountPaid"] = ["Amount paid must be greater than zero."];
+        if (IsCashPayment(paymentType) && amountPaid <= 0) errors["amountPaid"] = ["Cash received must be greater than zero."];
+        foreach (var error in ValidatePaymentMethod(paymentType, gCashReferenceNumber, "gCashReferenceNumber")) errors[error.Key] = error.Value;
         return errors;
     }
 
@@ -1016,7 +1033,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
     {
         var membershipPrice = decimal.Round(membership?.PriceSnapshot ?? payment.PriceSnapshot, 2);
         var amountPaid = decimal.Round(payment.Amount, 2);
-        var cashReceived = decimal.Round(payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
+        var cashReceived = decimal.Round(IsCashPayment(payment.PaymentType) && payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
         var changeAmount = decimal.Round(payment.ChangeAmount < 0 ? 0 : payment.ChangeAmount, 2);
         var membershipType = membership?.MembershipTypeNameSnapshot ?? payment.MembershipTypeNameSnapshot;
         var duration = membership is not null
@@ -1045,6 +1062,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             changeAmount,
             payment.Status,
             payment.PaymentType,
+            payment.GCashReferenceNumber ?? string.Empty,
             payment.ProcessedByUserId,
             "Thank you for choosing RJHMR Gym!");
     }
@@ -1055,7 +1073,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             ? "Walk-In"
             : IsFirstMemberPayment(payment) ? "Registration" : "Renewal";
         var amount = decimal.Round(payment.Amount, 2);
-        var cashReceived = decimal.Round(payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
+        var cashReceived = decimal.Round(IsCashPayment(payment.PaymentType) && payment.CashReceived <= 0 ? payment.Amount : payment.CashReceived, 2);
         var changeAmount = decimal.Round(payment.ChangeAmount < 0 ? 0 : payment.ChangeAmount, 2);
         return new SalesReportRow(
             payment.Id,
@@ -1070,6 +1088,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             cashReceived,
             changeAmount,
             payment.PaymentType,
+            payment.GCashReferenceNumber ?? string.Empty,
             payment.Status,
             payment.ProcessedByUserId);
     }
@@ -1084,9 +1103,10 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             item.PaymentDate < payment.PaymentDate);
     }
 
-    private static (decimal AmountPaid, decimal CashReceived, decimal ChangeAmount, bool IsSufficient) CalculatePaymentAmounts(decimal amountDue, decimal cashReceived)
+    private static (decimal AmountPaid, decimal CashReceived, decimal ChangeAmount, bool IsSufficient) CalculatePaymentAmounts(decimal amountDue, decimal cashReceived, string? paymentType)
     {
         var due = decimal.Round(amountDue, 2);
+        if (IsGCashPayment(paymentType)) return (due, 0m, 0m, true);
         var tendered = decimal.Round(cashReceived, 2);
         if (tendered < due) return (0m, tendered, 0m, false);
         return (due, tendered, decimal.Round(tendered - due, 2), true);
@@ -1118,7 +1138,8 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         if (string.IsNullOrWhiteSpace(form.CustomerName)) errors["CustomerName"] = ["Customer name is required."];
         if (form.WalkInDate is null) errors["WalkInDate"] = ["Walk-In date is required."];
         if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Walk-In plan is required."];
-        if (form.AmountPaid <= 0) errors["AmountPaid"] = ["Amount paid must be greater than zero."];
+        if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
+        foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
         return errors;
     }
 
@@ -1149,7 +1170,38 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
 
     private static string PaymentStatus(string? value) => string.IsNullOrWhiteSpace(value) ? "Paid" : value.Trim();
 
-    private static string PaymentType(string? value) => string.IsNullOrWhiteSpace(value) ? "Cash" : value.Trim();
+    private static string PaymentType(string? value)
+    {
+        var trimmed = Clean(value);
+        return string.Equals(trimmed, GCashPaymentType, StringComparison.OrdinalIgnoreCase) ? GCashPaymentType : DefaultPaymentType;
+    }
+
+    private static bool IsCashPayment(string? paymentType) => string.Equals(PaymentType(paymentType), DefaultPaymentType, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsGCashPayment(string? paymentType) => string.Equals(PaymentType(paymentType), GCashPaymentType, StringComparison.OrdinalIgnoreCase);
+
+    private static Dictionary<string, string[]> ValidatePaymentMethod(string paymentType, string? gCashReferenceNumber, string key)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var reference = NormalizeOptional(gCashReferenceNumber);
+        if (IsGCashPayment(paymentType))
+        {
+            if (string.IsNullOrWhiteSpace(reference)) errors[key] = ["GCash reference number is required."];
+            else if (reference.Length > GCashReferenceMaxLength) errors[key] = [$"GCash reference number cannot exceed {GCashReferenceMaxLength} characters."];
+        }
+
+        return errors;
+    }
+
+    private bool GCashReferenceAlreadyUsed(string? gCashReferenceNumber)
+    {
+        var reference = NormalizeOptional(gCashReferenceNumber);
+        return !string.IsNullOrWhiteSpace(reference) &&
+               _db.Payments.Any(payment =>
+                   payment.GCashReferenceNumber == reference &&
+                   payment.Status != "Voided" &&
+                   payment.Status != "Cancelled");
+    }
 
     private static bool IsCurrentMembershipStatus(string status) => status is MembershipStatuses.Active or MembershipStatuses.NearExpiry;
 
@@ -1188,6 +1240,15 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         }
 
         return "Member registration could not be completed. Please try again.";
+    }
+
+    private static string PaymentProcessingError(Exception exception, string fallback)
+    {
+        var registrationError = MemberRegistrationError(exception);
+        if (registrationError != "Member registration could not be completed. Please try again.") return registrationError;
+        return DatabaseError(exception).Contains("IX_Payments_GCashReferenceNumber", StringComparison.OrdinalIgnoreCase)
+            ? "This GCash reference number has already been used."
+            : fallback;
     }
 
     private static string DatabaseError(Exception exception) => exception.GetBaseException().Message;

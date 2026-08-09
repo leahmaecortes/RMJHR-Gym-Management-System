@@ -1,0 +1,87 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.Attendance.QueueModel
+@{
+    Layout = "_AttendanceQueueLayout";
+    ViewData["Title"] = "Attendance Queue";
+}
+
+<style>
+    .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+    .mode-button{border-radius:8px;padding:1rem;border:1px solid #d7c6ba;background:#fff;text-align:left}
+    .mode-button.active{border-color:#8f5832;background:#f5ece4;color:#5f321b}
+    .queue-input{min-height:56px;border-radius:8px}
+    .queue-results{border:1px solid #e5ded8;border-radius:8px;overflow:hidden}
+    .queue-result{width:100%;border:0;background:#fff;text-align:left;padding:1rem;border-bottom:1px solid #f0e8e1}
+    .queue-result:last-child{border-bottom:0}
+    .queue-result:hover,.queue-result:focus{background:#fbf7f3}
+    .selected-box{border:1px solid #c7a990;background:#fbf7f3;border-radius:8px;padding:1rem}
+    .confirmation{border-radius:8px;background:#ecfdf5;color:#14532d;padding:1rem}
+    @@media (max-width: 575.98px){.mode-switch{grid-template-columns:1fr}}
+</style>
+
+<div class="queue-card">
+    <div class="p-4 p-md-5">
+        <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
+            <div>
+                <div class="small text-uppercase text-muted fw-semibold mb-1">Ready for check-in</div>
+                <h1 class="h3 fw-bold mb-1">Attendance Queue</h1>
+                <p class="text-muted mb-0">Operator: @Model.OperatorName</p>
+            </div>
+        </div>
+
+        <div id="queueStatus" class="d-none mb-3"></div>
+        <div id="queueConfirmation" class="confirmation d-none mb-3"></div>
+
+        <div class="mode-switch mb-4" role="tablist" aria-label="Attendance type">
+            <button type="button" class="mode-button active" data-mode="member">
+                <span class="fw-bold d-block"><i class="bi bi-person-badge me-2"></i>Member</span>
+                <span class="small text-muted">Search existing registered members</span>
+            </button>
+            <button type="button" class="mode-button" data-mode="walkin">
+                <span class="fw-bold d-block"><i class="bi bi-person-walking me-2"></i>Walk-In</span>
+                <span class="small text-muted">Validate today's paid walk-in access</span>
+            </button>
+        </div>
+
+        <form method="post" asp-page-handler="Member" id="memberQueueForm" data-queue-form>
+            <input id="selectedMemberId" name="memberId" type="hidden" />
+            <label class="form-label fw-semibold" for="memberSearch">Search Member</label>
+            <input id="memberSearch" class="form-control queue-input mb-3" autocomplete="off" placeholder="Type member name or Member ID" />
+            <div id="memberResults" class="queue-results d-none mb-3"></div>
+            <div id="memberEmpty" class="text-muted small mb-3">Start typing a member name or Member ID.</div>
+            <div id="selectedMember" class="selected-box d-none mb-3"></div>
+            <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold"><i class="bi bi-check2-circle me-2"></i>Log Attendance</button>
+        </form>
+
+        <form method="post" asp-page-handler="WalkIn" id="walkInQueueForm" data-queue-form class="d-none">
+            <input id="selectedWalkInTransactionId" name="walkInTransactionId" type="hidden" />
+            <label class="form-label fw-semibold" for="walkInSearch">Search Walk-In Payment</label>
+            <input id="walkInSearch" class="form-control queue-input mb-3" autocomplete="off" placeholder="Type customer name, contact number, or receipt/payment number" />
+            <div id="walkInResults" class="queue-results d-none mb-3"></div>
+            <div id="walkInEmpty" class="text-muted small mb-3">Find a completed Walk-In payment for today.</div>
+            <div id="selectedWalkIn" class="selected-box d-none mb-3"></div>
+            <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold"><i class="bi bi-check2-circle me-2"></i>Log Walk-In Attendance</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const memberForm=document.getElementById('memberQueueForm'),walkInForm=document.getElementById('walkInQueueForm'),memberSearch=document.getElementById('memberSearch'),walkInSearch=document.getElementById('walkInSearch'),memberResults=document.getElementById('memberResults'),walkInResults=document.getElementById('walkInResults'),memberEmpty=document.getElementById('memberEmpty'),walkInEmpty=document.getElementById('walkInEmpty'),selectedMember=document.getElementById('selectedMember'),selectedWalkIn=document.getElementById('selectedWalkIn'),selectedMemberId=document.getElementById('selectedMemberId'),selectedWalkInTransactionId=document.getElementById('selectedWalkInTransactionId');
+let memberTimer=null,walkInTimer=null;
+document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-mode]').forEach(item=>item.classList.remove('active'));button.classList.add('active');const memberMode=button.dataset.mode==='member';memberForm.classList.toggle('d-none',!memberMode);walkInForm.classList.toggle('d-none',memberMode);setTimeout(()=>memberMode?memberSearch.focus():walkInSearch.focus(),50);}));
+function showStatus(message,isError){const box=document.getElementById('queueStatus');box.className=`alert ${isError?'alert-danger':'alert-info'} border-0 mb-3`;box.textContent=message;box.classList.remove('d-none');}
+function showConfirmation(data){const box=document.getElementById('queueConfirmation');box.innerHTML=`<div class="fw-bold mb-1">Attendance recorded</div><div>Name: ${escapeHtml(data.name)}</div><div>Type: ${escapeHtml(data.attendanceType)}</div>${data.memberCode?`<div>Member ID: ${escapeHtml(data.memberCode)}</div>`:''}<div>Check-In: ${escapeHtml(data.checkInDate)} at ${escapeHtml(data.checkInTime)}</div>`;box.classList.remove('d-none');}
+function resetMember(){selectedMemberId.value='';selectedMember.classList.add('d-none');selectedMember.innerHTML='';}
+function resetWalkIn(){selectedWalkInTransactionId.value='';selectedWalkIn.classList.add('d-none');selectedWalkIn.innerHTML='';}
+memberSearch.addEventListener('input',()=>{clearTimeout(memberTimer);resetMember();const term=memberSearch.value.trim();if(term.length<2){memberResults.classList.add('d-none');memberEmpty.textContent='Start typing a member name or Member ID.';memberEmpty.classList.remove('d-none');return;}memberTimer=setTimeout(()=>fetch(`?handler=SearchMembers&term=${encodeURIComponent(term)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>renderMembers(data.members||[])).catch(()=>showStatus('Member search could not be loaded.',true)),250);});
+walkInSearch.addEventListener('input',()=>{clearTimeout(walkInTimer);resetWalkIn();const term=walkInSearch.value.trim();if(term.length<2){walkInResults.classList.add('d-none');walkInEmpty.textContent='Find a completed Walk-In payment for today.';walkInEmpty.classList.remove('d-none');return;}walkInTimer=setTimeout(()=>fetch(`?handler=SearchWalkIns&term=${encodeURIComponent(term)}`,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>renderWalkIns(data.walkIns||[])).catch(()=>showStatus('Walk-In payment search could not be loaded.',true)),250);});
+function renderMembers(members){if(members.length===0){memberResults.classList.add('d-none');memberEmpty.textContent='No matching members found.';memberEmpty.classList.remove('d-none');return;}memberEmpty.classList.add('d-none');memberResults.classList.remove('d-none');memberResults.innerHTML=members.map(member=>`<button type="button" class="queue-result" data-id="${member.id}" data-name="${escapeHtml(member.fullName)}" data-code="${escapeHtml(member.memberCode)}" data-plan="${escapeHtml(member.membershipType)}" data-status="${escapeHtml(member.membershipStatus)}" data-expiration="${escapeHtml(member.expirationDate)}"><div class="fw-bold">${escapeHtml(member.memberCode)} &middot; ${escapeHtml(member.fullName)}</div><div class="small text-muted">${escapeHtml(member.membershipType)} &middot; ${escapeHtml(member.membershipStatus)} &middot; expires ${escapeHtml(member.expirationDate)}</div></button>`).join('');}
+function renderWalkIns(walkIns){if(walkIns.length===0){walkInResults.classList.add('d-none');walkInEmpty.textContent='No completed Walk-In payment found for today.';walkInEmpty.classList.remove('d-none');return;}walkInEmpty.classList.add('d-none');walkInResults.classList.remove('d-none');walkInResults.innerHTML=walkIns.map(item=>`<button type="button" class="queue-result" data-id="${item.id}" data-name="${escapeHtml(item.customerName)}" data-contact="${escapeHtml(item.contactNumber)}" data-plan="${escapeHtml(item.walkInPlan)}" data-payment="${item.paymentId}" data-date="${escapeHtml(item.walkInDate)}"><div class="fw-bold">${escapeHtml(item.customerName)} &middot; Payment #${item.paymentId}</div><div class="small text-muted">${escapeHtml(item.walkInPlan)} &middot; ${escapeHtml(item.walkInDate)}${item.contactNumber?` &middot; ${escapeHtml(item.contactNumber)}`:''}</div></button>`).join('');}
+memberResults.addEventListener('click',event=>{const button=event.target.closest('.queue-result');if(!button)return;selectedMemberId.value=button.dataset.id;selectedMember.innerHTML=`<div class="fw-bold">${button.dataset.code} &middot; ${button.dataset.name}</div><div class="small text-muted">${button.dataset.plan} &middot; ${button.dataset.status} &middot; expires ${button.dataset.expiration}</div>`;selectedMember.classList.remove('d-none');memberResults.classList.add('d-none');memberSearch.value=`${button.dataset.code} ${button.dataset.name}`;});
+walkInResults.addEventListener('click',event=>{const button=event.target.closest('.queue-result');if(!button)return;selectedWalkInTransactionId.value=button.dataset.id;selectedWalkIn.innerHTML=`<div class="fw-bold">${button.dataset.name} &middot; Payment #${button.dataset.payment}</div><div class="small text-muted">${button.dataset.plan} &middot; ${button.dataset.date}${button.dataset.contact?` &middot; ${button.dataset.contact}`:''}</div>`;selectedWalkIn.classList.remove('d-none');walkInResults.classList.add('d-none');walkInSearch.value=`${button.dataset.name} ${button.dataset.payment}`;});
+document.querySelectorAll('[data-queue-form]').forEach(form=>form.addEventListener('submit',event=>{event.preventDefault();if(form.id==='memberQueueForm'&&!selectedMemberId.value){showStatus('Select a member before logging attendance.',true);return;}if(form.id==='walkInQueueForm'&&!selectedWalkInTransactionId.value){showStatus('Select a validated Walk-In payment before logging attendance.',true);return;}const button=form.querySelector('button[type="submit"]');button.disabled=true;fetch(form.action||window.location.href,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>{if(r.status===401){window.location.href='@Url.Page("/Attendance/Login")';return null;}return r.json();}).then(data=>{if(!data)return;if(!data.success){showStatus(data.message||'Unable to record attendance.',true);return;}showStatus(data.message,false);showConfirmation(data.confirmation);form.reset();if(form.id==='memberQueueForm'){resetMember();memberResults.classList.add('d-none');memberEmpty.textContent='Start typing a member name or Member ID.';memberEmpty.classList.remove('d-none');memberSearch.focus();}else{resetWalkIn();walkInResults.classList.add('d-none');walkInEmpty.textContent='Find a completed Walk-In payment for today.';walkInEmpty.classList.remove('d-none');walkInSearch.focus();}}).catch(()=>showStatus('Unable to record attendance.',true)).finally(()=>button.disabled=false);}));
+function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+setTimeout(()=>memberSearch.focus(),100);
+</script>
+}

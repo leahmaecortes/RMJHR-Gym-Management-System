@@ -13,7 +13,7 @@ public sealed class EquipmentService : IEquipmentService
 
     public EquipmentService(ApplicationDbContext db) => _db = db;
 
-    public EquipmentDashboard GetDashboard(string? searchTerm = null)
+    public EquipmentManagementData GetEquipmentManagementData(string? searchTerm = null)
     {
         var query = _db.Equipment
             .Include(item => item.Category)
@@ -33,7 +33,7 @@ public sealed class EquipmentService : IEquipmentService
 
         var items = query.ToList();
 
-        return new EquipmentDashboard(
+        return new EquipmentManagementData(
             items.OrderByDescending(item => EquipmentNumber(item.EquipmentId)).ThenBy(item => item.EquipmentName).Select(item => CloneEquipment(item)).ToList(),
             all.Count,
             all.Sum(item => item.TotalQuantity),

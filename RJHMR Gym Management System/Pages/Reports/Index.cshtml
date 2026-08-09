@@ -58,7 +58,7 @@
             <div class="col-xl-2 col-lg-4"><label asp-for="SalesDateTo" class="form-label fw-semibold">Date To</label><input asp-for="SalesDateTo" type="date" class="form-control filter-input" /></div>
             <div class="col-xl-2 col-lg-4"><label asp-for="SalesPaymentType" class="form-label fw-semibold">Payment Type</label><select asp-for="SalesPaymentType" class="form-select filter-select"><option value="">All Types</option><option>Registration</option><option>Renewal</option><option>Walk-In</option></select></div>
             <div class="col-xl-2 col-lg-4"><label asp-for="SalesMembershipTypeId" class="form-label fw-semibold">Plan</label><select asp-for="SalesMembershipTypeId" class="form-select filter-select"><option value="">All Plans</option>@foreach (var type in Model.MembershipTypes) { <option value="@type.Id">@type.Name</option> }</select></div>
-            <div class="col-xl-2 col-lg-4"><label asp-for="SalesPaymentMethod" class="form-label fw-semibold">Method</label><select asp-for="SalesPaymentMethod" class="form-select filter-select"><option value="">All Methods</option><option>Cash</option></select></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesPaymentMethod" class="form-label fw-semibold">Method</label><select asp-for="SalesPaymentMethod" class="form-select filter-select"><option value="">All Methods</option><option>Cash</option><option>GCash</option></select></div>
             <div class="col-xl-2 col-lg-4"><label asp-for="SalesStatus" class="form-label fw-semibold">Status</label><select asp-for="SalesStatus" class="form-select filter-select"><option value="">Completed</option><option>Paid</option><option>Voided</option><option>Cancelled</option></select></div>
             <div class="col-xl-8 col-lg-8">
                 <label asp-for="SalesSearchTerm" class="form-label fw-semibold">Search Receipt or Customer</label>
@@ -82,11 +82,11 @@
     <div class="panel-card table-shell mb-4">
         <div class="table-responsive">
             <table class="table reports-table align-middle m-0" style="min-width: 1320px;">
-                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>Status</th><th>Cashier</th><th>Action</th></tr></thead>
+                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>GCash Ref</th><th>Status</th><th>Cashier</th><th>Action</th></tr></thead>
                 <tbody>
                     @if (!Model.SalesReport.Rows.Any())
                     {
-                        <tr><td colspan="14"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
+                        <tr><td colspan="15"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
                     }
                     else
                     {
@@ -104,6 +104,7 @@
                                 <td class="text-end">&#8369;@sale.CashReceived.ToString("N2")</td>
                                 <td class="text-end">&#8369;@sale.ChangeAmount.ToString("N2")</td>
                                 <td>@sale.PaymentMethod</td>
+                                <td>@(string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
                                 <td>@sale.PaymentStatus</td>
                                 <td>@sale.ProcessedBy</td>
                                 <td><button type="button" class="action-btn" title="View receipt" data-sales-receipt data-payment-id="@sale.PaymentId"><i class="bi bi-receipt"></i></button></td>
@@ -342,10 +343,11 @@
                     <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
                     <div class="receipt-row"><span>Amount Due:</span><span data-sales-receipt-money="totalAmount"></span></div>
                     <div class="receipt-row"><span>Amount Paid:</span><span data-sales-receipt-money="amountPaid"></span></div>
-                    <div class="receipt-row"><span>Cash Received:</span><span data-sales-receipt-money="cashReceived"></span></div>
-                    <div class="receipt-row"><span>Change:</span><span data-sales-receipt-money="change"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="showCashDetails"><span>Cash Received:</span><span data-sales-receipt-money="cashReceived"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="showCashDetails"><span>Change:</span><span data-sales-receipt-money="change"></span></div>
                     <div class="receipt-row"><span>Status:</span><span data-sales-receipt-field="paymentStatus"></span></div>
                     <div class="receipt-row"><span>Method:</span><span data-sales-receipt-field="paymentMethod"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="gCashReferenceNumber"><span>GCash Reference No.:</span><span data-sales-receipt-field="gCashReferenceNumber"></span></div>
                     <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
                     <div class="receipt-row"><span>Processed By:</span><span data-sales-receipt-field="cashierName"></span></div>
                 </div>

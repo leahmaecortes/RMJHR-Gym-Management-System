@@ -7,8 +7,6 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
     <style>
         body {
             background-color: var(--rjhmr-page-bg);
@@ -97,93 +95,82 @@
                 color: var(--rjhmr-muted);
             }
 
-        .kpi-card {
-            background: #ffffff;
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            padding: 1.25rem;
+        .profile-dropdown .dropdown-toggle::after {
+            display: none;
         }
 
-        .kpi-icon {
-            width: 42px;
-            height: 42px;
+        .profile-trigger {
+            border: 0;
+            background: transparent;
+            color: var(--app-text-primary);
             border-radius: 8px;
+            padding: 0.25rem 0.45rem;
             display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            text-align: left;
+        }
+
+        .profile-trigger:hover,
+        .profile-trigger:focus {
+            background: var(--rjhmr-primary-soft);
+            outline: 0;
+            box-shadow: 0 0 0 0.18rem rgba(143, 88, 50, 0.18);
+        }
+
+        .profile-avatar {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            border-radius: 50%;
+            background: var(--rjhmr-primary);
+            color: #fff;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.25rem;
+            font-weight: 800;
         }
 
-        .bg-blue-light {
-            background-color: var(--rjhmr-primary-soft);
-            color: var(--rjhmr-primary);
-        }
-
-        .bg-green-light {
-            background-color: #f0fdf4;
-            color: #16a34a;
-        }
-
-        .bg-red-light {
-            background-color: #fef2f2;
-            color: #dc2626;
-        }
-
-        .bg-purple-light {
-            background-color: var(--rjhmr-primary-soft);
-            color: var(--rjhmr-primary-dark);
-        }
-
-        .bg-orange-light {
-            background-color: #fff7ed;
-            color: #ea580c;
-        }
-
-        .status-badge {
-            padding: 0.25rem 0.75rem;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            font-weight: 500;
-        }
-
-        .status-verified {
-            background-color: #dcfce7;
-            color: #15803d;
-        }
-
-        .status-pending {
-            background-color: #fef3c7;
-            color: #b45309;
-        }
-
-        .alert-custom {
+        .profile-menu {
+            min-width: 220px;
+            border: 1px solid var(--rjhmr-border);
             border-radius: 8px;
-            padding: 0.75rem 1rem;
-            margin-bottom: 0.75rem;
+            box-shadow: 0 14px 32px rgba(47, 33, 26, 0.14);
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .profile-menu-header {
+            padding: 0.85rem 1rem;
+            background: #fff;
+        }
+
+        .profile-logout {
+            width: 100%;
+            border: 0;
+            background: #fff;
+            color: var(--rjhmr-text);
             display: flex;
             align-items: center;
-            gap: 10px;
-            font-size: 0.9rem;
+            gap: 0.55rem;
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            text-align: left;
         }
 
-        .alert-custom-warning {
-            background-color: #fffbeb;
-            border-left: 4px solid #f59e0b;
-            color: #78350f;
-        }
-
-        .alert-custom-info {
-            background-color: var(--rjhmr-primary-soft);
-            border-left: 4px solid var(--rjhmr-primary);
+        .profile-logout:hover,
+        .profile-logout:focus {
+            background: var(--rjhmr-primary-soft);
             color: var(--rjhmr-primary-dark);
+            outline: 0;
         }
 
-        .alert-custom-danger {
-            background-color: #fef2f2;
-            border-left: 4px solid #ef4444;
-            color: #7f1d1d;
+        @@media (max-width: 575.98px) {
+            .profile-name {
+                display: none;
+            }
         }
+
     </style>
 </head>
 <body>
@@ -203,11 +190,8 @@
                 </div>
 
                 <nav class="nav flex-column mt-3">
-                    <a class="nav-link @(Context.Request.Path == "/" || Context.Request.Path == "/Index" ? "active" : "")" asp-page="/Index">
-                        <i class="bi bi-grid-1x2-fill"></i> Dashboard
-                    </a>
-                    <a class="nav-link" asp-page="/Members"><i class="bi bi-people"></i> Members</a>
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Attendance") ? "active" : "")" asp-page="/Attendance"><i class="bi bi-clipboard-check"></i> Attendance</a>
+                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Members") || Context.Request.Path == "/" || Context.Request.Path == "/Index" ? "active" : "")" asp-page="/Members"><i class="bi bi-people"></i> Members</a>
+                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Attendance") ? "active" : "")" asp-page="/Attendance/Login"><i class="bi bi-clipboard-check"></i> Attendance</a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Payments") ? "active" : "")" asp-page="/Payments"><i class="bi bi-credit-card"></i> Payments</a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Equipment") ? "active" : "")" asp-page="/Equipment">
                         <i class="bi bi-box-seam"></i> Equipment Management
@@ -233,11 +217,29 @@
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <i class="bi bi-bell fs-5 text-muted style-pointer" style="cursor: pointer;"></i>
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">L</div>
-                        <div>
-                            <div class="fw-bold" style="font-size: 0.9rem;">Leah Mae Cortes</div>
-                            <div class="text-muted" style="font-size: 0.75rem;">Admin</div>
+                    @{
+                        var fullName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Admin";
+                        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
+                        var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
+                    }
+                    <div class="dropdown profile-dropdown">
+                        <button class="profile-trigger dropdown-toggle" type="button" id="adminProfileMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
+                            <span class="profile-avatar">@initial</span>
+                            <span class="profile-name">
+                                <span class="fw-bold d-block" style="font-size: 0.9rem;">@fullName</span>
+                                <span class="text-muted d-block" style="font-size: 0.75rem;">@role</span>
+                            </span>
+                            <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end profile-menu" aria-labelledby="adminProfileMenu">
+                            <div class="profile-menu-header">
+                                <div class="fw-bold">@fullName</div>
+                                <div class="small text-muted">@role</div>
+                            </div>
+                            <div class="dropdown-divider m-0"></div>
+                            <form method="post" asp-page="/Logout" class="m-0">
+                                <button type="submit" class="profile-logout"><i class="bi bi-box-arrow-right"></i>Logout</button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -251,6 +253,17 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.querySelectorAll('.profile-dropdown').forEach(function (dropdown) {
+            const icon = dropdown.querySelector('.profile-trigger .bi-chevron-down, .profile-trigger .bi-chevron-up');
+            dropdown.addEventListener('shown.bs.dropdown', function () {
+                if (icon) icon.className = 'bi bi-chevron-up small text-muted';
+            });
+            dropdown.addEventListener('hidden.bs.dropdown', function () {
+                if (icon) icon.className = 'bi bi-chevron-down small text-muted';
+            });
+        });
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

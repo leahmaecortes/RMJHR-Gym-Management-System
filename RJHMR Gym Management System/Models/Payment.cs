@@ -20,6 +20,8 @@
 
         public string PaymentType { get; set; } = "";
 
+        public string? GCashReferenceNumber { get; set; }
+
         public int? MembershipTypeId { get; set; }
 
         public MembershipType? MembershipType { get; set; }

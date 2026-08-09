@@ -2,7 +2,7 @@ using RJHMR_Gym_Management_System.Models;
 
 namespace RJHMR_Gym_Management_System.Services;
 
-public sealed record EquipmentDashboard(
+public sealed record EquipmentManagementData(
     IReadOnlyList<Equipment> Items,
     int TotalEquipment,
     int TotalQuantity,
@@ -17,7 +17,7 @@ public sealed record EquipmentCategorySummary(int CategoryId, string CategoryNam
 
 public interface IEquipmentService
 {
-    EquipmentDashboard GetDashboard(string? searchTerm = null);
+    EquipmentManagementData GetEquipmentManagementData(string? searchTerm = null);
     IReadOnlyList<EquipmentCategory> GetActiveCategories();
     IReadOnlyList<EquipmentCategorySummary> GetCategories();
     EquipmentCategoryOperationResult AddCategory(string name);

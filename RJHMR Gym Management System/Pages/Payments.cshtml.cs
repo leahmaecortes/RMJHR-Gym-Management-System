@@ -23,11 +23,11 @@ public class PaymentsModel : PageModel
 
     public JsonResult OnGetSearchMembers(string searchTerm)
     {
-        var dashboard = _membershipService.GetDashboard(searchTerm);
+        var memberData = _membershipService.GetMembershipManagementData(searchTerm);
         return new JsonResult(new
         {
             success = true,
-            members = dashboard.Members.Select(ToMemberSearch)
+            members = memberData.Members.Select(ToMemberSearch)
         });
     }
 
@@ -62,9 +62,9 @@ public class PaymentsModel : PageModel
         return ResultResponse(result);
     }
 
-    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid)
+    public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid, string paymentType = "Cash", string? gCashReferenceNumber = null)
     {
-        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, User.Identity?.Name);
+        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, paymentType, gCashReferenceNumber, User.Identity?.Name);
         return ResultResponse(result);
     }
 
@@ -155,6 +155,8 @@ public class PaymentsModel : PageModel
         change = item.Change,
         paymentStatus = item.PaymentStatus,
         paymentMethod = item.PaymentMethod,
+        gCashReferenceNumber = item.GCashReferenceNumber,
+        showCashDetails = string.Equals(item.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase),
         cashierName = item.CashierName,
         thankYouMessage = item.ThankYouMessage
     };

@@ -57,6 +57,35 @@ public sealed class AttendanceService : IAttendanceService
         .Select(ToReportRow)
         .ToList();
 
+    public IReadOnlyList<AttendanceWalkInSearchResult> SearchWalkIns(string? searchTerm, int take = 8)
+    {
+        var normalized = Clean(searchTerm);
+        if (normalized.Length < 2) return Array.Empty<AttendanceWalkInSearchResult>();
+
+        var upper = normalized.ToUpperInvariant();
+        var today = DateTime.Today;
+        return _db.WalkInTransactions
+            .AsNoTracking()
+            .Include(item => item.Payment)
+            .Where(item => item.Payment != null && item.Payment.Status == "Paid")
+            .Where(item => item.WalkInDate.Date == today)
+            .Where(item =>
+                item.CustomerName.ToUpper().Contains(upper) ||
+                (item.ContactNumber ?? string.Empty).ToUpper().Contains(upper) ||
+                item.PaymentId.ToString().Contains(normalized))
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(Math.Clamp(take, 1, 20))
+            .Select(item => new AttendanceWalkInSearchResult(
+                item.Id,
+                item.PaymentId,
+                item.CustomerName,
+                item.ContactNumber ?? string.Empty,
+                item.WalkInPlanNameSnapshot,
+                item.WalkInDate,
+                item.AmountPaid))
+            .ToList();
+    }
+
     public AttendanceOperationResult RecordWalkIn(string? walkInName, string? recordedBy)
     {
         var name = Clean(walkInName);
@@ -96,6 +125,23 @@ public sealed class AttendanceService : IAttendanceService
             _logger.LogError(ex, "Failed to record walk-in attendance for {WalkInName}.", name);
             return AttendanceOperationResult.Fail("Unable to record attendance. Please try again.");
         }
+    }
+
+    public AttendanceOperationResult RecordWalkInTransaction(int walkInTransactionId, string? recordedBy)
+    {
+        if (walkInTransactionId <= 0) return AttendanceOperationResult.Fail("Select a valid Walk-In payment before logging attendance.");
+
+        var transaction = _db.WalkInTransactions
+            .AsNoTracking()
+            .Include(item => item.Payment)
+            .SingleOrDefault(item => item.Id == walkInTransactionId);
+
+        if (transaction is null || transaction.Payment is null || transaction.Payment.Status != "Paid")
+            return AttendanceOperationResult.Fail("The selected Walk-In payment could not be validated.");
+        if (transaction.WalkInDate.Date != DateTime.Today)
+            return AttendanceOperationResult.Fail("This Walk-In payment is not valid for today's attendance.");
+
+        return RecordWalkIn(transaction.CustomerName, recordedBy);
     }
 
     public AttendanceOperationResult RecordMember(int memberId, string? recordedBy)

@@ -24,7 +24,7 @@ public class MembersModel : PageModel
     [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
     [BindProperty] public WalkInRateForm WalkInRateForm { get; set; } = new();
 
-    public MembershipDashboard Dashboard { get; private set; } = null!;
+    public MembershipManagementData MemberData { get; private set; } = null!;
     public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public bool CanManageMembershipTypes => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin");
@@ -144,25 +144,25 @@ public class MembersModel : PageModel
     {
         success = true,
         message,
-        members = Dashboard.Members.Select(ToMember),
-        membershipTypes = Dashboard.MembershipTypes.Select(ToMembershipType),
+        members = MemberData.Members.Select(ToMember),
+        membershipTypes = MemberData.MembershipTypes.Select(ToMembershipType),
         activeMembershipTypes = ActiveMembershipTypes.Select(ToMembershipType),
         activeSubscriptionMembershipTypes = ActiveSubscriptionMembershipTypes.Select(ToMembershipType),
         receipt = payload is MembershipReceiptSummary receipt ? ToReceipt(receipt) : null,
         statistics = new
         {
-            totalMembers = Dashboard.TotalMembers,
-            activeMembers = Dashboard.ActiveMembers,
-            nearExpiryMembers = Dashboard.NearExpiryMembers,
-            expiredMembers = Dashboard.ExpiredMembers,
-            walkInMembers = Dashboard.WalkInMembers,
-            subscriptionMembers = Dashboard.SubscriptionMembers
+            totalMembers = MemberData.TotalMembers,
+            activeMembers = MemberData.ActiveMembers,
+            nearExpiryMembers = MemberData.NearExpiryMembers,
+            expiredMembers = MemberData.ExpiredMembers,
+            walkInMembers = MemberData.WalkInMembers,
+            subscriptionMembers = MemberData.SubscriptionMembers
         }
     });
 
     private void ResolvePageState()
     {
-        Dashboard = _membershipService.GetDashboard(SearchTerm, MembershipTypeFilter, StatusFilter);
+        MemberData = _membershipService.GetMembershipManagementData(SearchTerm, MembershipTypeFilter, StatusFilter);
         ActiveMembershipTypes = _membershipService.GetActiveMembershipTypes();
         ActiveSubscriptionMembershipTypes = _membershipService.GetActiveSubscriptionMembershipTypes();
     }
@@ -264,6 +264,8 @@ public class MembersModel : PageModel
         change = item.Change,
         paymentStatus = item.PaymentStatus,
         paymentMethod = item.PaymentMethod,
+        gCashReferenceNumber = item.GCashReferenceNumber,
+        showCashDetails = string.Equals(item.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase),
         cashierName = item.CashierName,
         thankYouMessage = item.ThankYouMessage
     };

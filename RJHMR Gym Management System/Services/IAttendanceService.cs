@@ -11,6 +11,15 @@ public sealed record AttendanceMemberSearchResult(
     string PlanCategory,
     DateTime ExpirationDate);
 
+public sealed record AttendanceWalkInSearchResult(
+    int Id,
+    int PaymentId,
+    string CustomerName,
+    string ContactNumber,
+    string WalkInPlan,
+    DateTime WalkInDate,
+    decimal AmountPaid);
+
 public sealed record AttendanceConfirmation(
     string Name,
     string AttendanceType,
@@ -42,8 +51,10 @@ public sealed record AttendanceOperationResult(bool Success, string Message, Att
 public interface IAttendanceService
 {
     IReadOnlyList<AttendanceMemberSearchResult> SearchMembers(string? searchTerm, int take = 8);
+    IReadOnlyList<AttendanceWalkInSearchResult> SearchWalkIns(string? searchTerm, int take = 8);
     IReadOnlyList<AttendanceReportRow> GetRecentCheckIns(int take = 10);
     AttendanceOperationResult RecordWalkIn(string? walkInName, string? recordedBy);
+    AttendanceOperationResult RecordWalkInTransaction(int walkInTransactionId, string? recordedBy);
     AttendanceOperationResult RecordMember(int memberId, string? recordedBy);
     AttendanceReportResult GetReport(DateTime selectedDate, string? searchTerm, string? attendanceType);
 }

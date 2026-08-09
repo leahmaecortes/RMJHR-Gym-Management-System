@@ -45,6 +45,7 @@ public sealed record SalesReportRow(
     decimal CashReceived,
     decimal ChangeAmount,
     string PaymentMethod,
+    string GCashReferenceNumber,
     string PaymentStatus,
     string ProcessedBy);
 
@@ -96,6 +97,7 @@ public sealed record MembershipReceiptSummary(
     decimal Change,
     string PaymentStatus,
     string PaymentMethod,
+    string GCashReferenceNumber,
     string CashierName,
     string ThankYouMessage);
 
@@ -124,7 +126,7 @@ public sealed record MemberDetailsSummary(
     bool IsActive,
     IReadOnlyList<MembershipHistorySummary> MembershipHistory);
 
-public sealed record MembershipDashboard(
+public sealed record MembershipManagementData(
     IReadOnlyList<MembershipMemberSummary> Members,
     IReadOnlyList<MembershipTypeSummary> MembershipTypes,
     int TotalMembers,
@@ -231,6 +233,8 @@ public sealed record MemberEnrollmentForm
     public string PaymentStatus { get; init; } = "Paid";
 
     public string PaymentType { get; init; } = "Cash";
+
+    public string? GCashReferenceNumber { get; init; }
 }
 
 public sealed record WalkInPaymentForm
@@ -248,6 +252,10 @@ public sealed record WalkInPaymentForm
 
     [Range(0.01, 999999999)]
     public decimal AmountPaid { get; init; }
+
+    public string PaymentType { get; init; } = "Cash";
+
+    public string? GCashReferenceNumber { get; init; }
 }
 
 public sealed record MembershipOperationResult(bool Success, string Message, object? Payload = null, Dictionary<string, string[]>? Errors = null)
@@ -268,13 +276,13 @@ public interface IMembershipService
     MembershipOperationResult UpdateWalkInRate(WalkInRateForm form, string? userName);
     MembershipOperationResult SetMembershipTypeActive(int id, bool isActive, string? rowVersion, string? userName);
     MembershipOperationResult DeleteMembershipType(int id);
-    MembershipDashboard GetDashboard(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null);
+    MembershipManagementData GetMembershipManagementData(string? memberSearch = null, int? membershipTypeId = null, string? statusFilter = null);
     MemberDetailsSummary? GetMemberDetails(int id);
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
     MembershipOperationResult ProcessWalkInPayment(WalkInPaymentForm form, string? userName);
     MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
     MembershipOperationResult DeleteMember(int id, string? userName);
-    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? userName);
+    MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? paymentType, string? gCashReferenceNumber, string? userName);
     SalesReportResult GetSalesReport(SalesReportFilter filter);
     MembershipReceiptSummary? GetReceipt(int paymentId);
     DateTime CalculateExpiration(DateTime startDate, int durationValue, string durationUnit);

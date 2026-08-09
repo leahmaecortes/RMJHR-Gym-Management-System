@@ -379,13 +379,13 @@ async function refreshEquipment() {
     try {
         const response = await fetch('?handler=EquipmentData&SearchTerm=' + encodeURIComponent(document.getElementById('SearchTerm').value));
         if (!response.ok) throw new Error('Equipment refresh failed.');
-        renderDashboard(await response.json());
+        renderEquipmentData(await response.json());
     } catch {
         showToast('Equipment data could not be refreshed. Please try again.');
     }
 }
 
-function renderDashboard(data) {
+function renderEquipmentData(data) {
     const s = data.statistics || {};
     document.getElementById('totalEquipmentStat').textContent = s.totalEquipment ?? 0;
     document.getElementById('totalQuantityStat').textContent = s.totalQuantity ?? 0;

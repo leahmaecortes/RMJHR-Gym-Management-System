@@ -12,7 +12,7 @@ public static class EquipmentCatalog
     private static IEquipmentService Service => _service
         ?? throw new InvalidOperationException("The equipment service has not been configured.");
 
-    public static List<Equipment> GetSnapshot() => Service.GetDashboard().Items.ToList();
+    public static List<Equipment> GetSnapshot() => Service.GetEquipmentManagementData().Items.ToList();
     public static Equipment? Find(string id) => Service.GetById(id);
     public static bool NameExists(string name, string? excludingId = null) => Service.NameExists(name, excludingId);
 
