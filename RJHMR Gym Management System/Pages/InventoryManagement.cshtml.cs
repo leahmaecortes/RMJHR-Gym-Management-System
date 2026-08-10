@@ -69,9 +69,9 @@ public class InventoryManagementModel : PageModel
     public DateTime LocalToday => DateTime.Today;
 
     public bool CanManageInventory => CanManageAccess();
-    public bool CanInitiateAdjustment => CanManageAccess() ||
-        (User?.Identity?.IsAuthenticated == true && User.IsInRole("Employee"));
-    public bool AdjustmentRequiresAdministratorPin => User?.Identity?.IsAuthenticated == true && !User.IsInRole("Admin");
+    public bool CanInitiateAdjustment => User?.Identity?.IsAuthenticated == true &&
+        (User.IsInRole("Admin") || User.IsInRole("Employee"));
+    public bool AdjustmentRequiresAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Employee");
     public bool CanManageAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
 
     public void OnGet() => ResolvePageState();
@@ -468,5 +468,5 @@ public class InventoryManagementModel : PageModel
             ModelState.AddModelError("Adjustment.Items", "Duplicate equipment rows are not allowed in the same transaction.");
     }
 
-    private bool CanManageAccess() => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin") || User.IsInRole("Manager");
+    private bool CanManageAccess() => User?.Identity?.IsAuthenticated == true && (User.IsInRole("Admin") || User.IsInRole("Manager"));
 }

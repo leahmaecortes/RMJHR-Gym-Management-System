@@ -14,10 +14,13 @@ public class QueueModel : PageModel
 
     public string OperatorName => User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Operator";
 
+    public AttendanceQueueState Queue { get; private set; } = new(null, Array.Empty<AttendanceQueueEntrySummary>());
+
     public IActionResult OnGet()
     {
         if (!AttendanceQueueAuth.IsQueueUser(User)) return RedirectToPage("/Attendance/Login");
         SetNoCache();
+        Queue = _attendanceService.GetQueueState();
         return Page();
     }
 
@@ -58,16 +61,44 @@ public class QueueModel : PageModel
         });
     }
 
-    public IActionResult OnPostMember(int memberId)
+    public IActionResult OnGetQueueState()
     {
         if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
-        return ResultResponse(_attendanceService.RecordMember(memberId, User.Identity?.Name));
+        return new JsonResult(new
+        {
+            success = true,
+            queue = QueueResponse(_attendanceService.GetQueueState())
+        });
     }
 
-    public IActionResult OnPostWalkIn(int walkInTransactionId)
+    public IActionResult OnPostAddMember(int memberId)
     {
         if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
-        return ResultResponse(_attendanceService.RecordWalkInTransaction(walkInTransactionId, User.Identity?.Name));
+        return ResultResponse(_attendanceService.AddMemberToQueue(memberId, OperatorName));
+    }
+
+    public IActionResult OnPostAddWalkIn(int walkInTransactionId)
+    {
+        if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
+        return ResultResponse(_attendanceService.AddWalkInToQueue(walkInTransactionId, OperatorName));
+    }
+
+    public IActionResult OnPostServeNext()
+    {
+        if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
+        return ResultResponse(_attendanceService.ServeNext(OperatorName));
+    }
+
+    public IActionResult OnPostConfirmServing()
+    {
+        if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
+        return ResultResponse(_attendanceService.ConfirmServing(OperatorName));
+    }
+
+    public IActionResult OnPostCancel(int queueEntryId)
+    {
+        if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
+        return ResultResponse(_attendanceService.CancelQueueEntry(queueEntryId, OperatorName));
     }
 
     private IActionResult ResultResponse(AttendanceOperationResult result)
@@ -79,6 +110,7 @@ public class QueueModel : PageModel
         {
             success = result.Success,
             message = result.Message,
+            queue = QueueResponse(result.Queue ?? _attendanceService.GetQueueState()),
             confirmation = result.Confirmation is null ? null : new
             {
                 name = result.Confirmation.Name,
@@ -90,6 +122,24 @@ public class QueueModel : PageModel
             }
         });
     }
+
+    private static object QueueResponse(AttendanceQueueState queue) => new
+    {
+        nowServing = queue.NowServing is null ? null : QueueEntryResponse(queue.NowServing),
+        waiting = queue.Waiting.Select(QueueEntryResponse)
+    };
+
+    private static object QueueEntryResponse(AttendanceQueueEntrySummary entry) => new
+    {
+        id = entry.Id,
+        entryType = entry.EntryType,
+        displayName = entry.DisplayName,
+        referenceCode = entry.ReferenceCode,
+        planName = entry.PlanName,
+        status = entry.Status,
+        queuedAt = entry.QueuedAt.ToString("h:mm tt"),
+        servedAt = entry.ServedAt?.ToString("h:mm tt")
+    };
 
     private void SetNoCache()
     {

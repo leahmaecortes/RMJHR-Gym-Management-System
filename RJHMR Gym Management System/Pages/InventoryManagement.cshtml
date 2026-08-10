@@ -855,7 +855,12 @@
                 return false;
             }
             if (!deliveryDate || !deliveryDate.value) {
-                setAdjustmentError('Delivery date is required.');
+                setAdjustmentError('');
+                if (window.jQuery && deliveryDate) {
+                    window.jQuery(deliveryDate).valid();
+                } else if (deliveryDate) {
+                    deliveryDate.reportValidity();
+                }
                 return false;
             }
             if (!validateAdjustmentDeliveryDate()) return false;
@@ -874,7 +879,7 @@
                 return false;
             }
             if (pin && !pin.value.trim()) {
-                setAdjustmentError('Administrator authorisation failed. Check the PIN and try again.');
+                setAdjustmentError('Admin PIN is required for Employee stock adjustments.');
                 return false;
             }
             setAdjustmentError('');

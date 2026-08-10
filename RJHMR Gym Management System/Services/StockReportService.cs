@@ -696,8 +696,8 @@ public sealed class StockReportService : IStockReportService
         var initiator = UserName(userName);
         var authorizer = string.IsNullOrWhiteSpace(authorisedBy) ? initiator : authorisedBy.Trim();
         var auditRemarks = authorizer.Equals(initiator, StringComparison.OrdinalIgnoreCase)
-            ? remarks
-            : $"{remarks} Authorised by: {authorizer}.";
+            ? $"{remarks} Authorization: Admin Role."
+            : $"{remarks} Authorization: Admin PIN. Authorised by: {authorizer}.";
         _db.InventoryTransactions.Add(new Models.InventoryTransaction
         {
             InventoryItemId = item.Id,

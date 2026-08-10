@@ -12,7 +12,7 @@ public static class AttendanceQueueAuth
     public const string QueueModeClaim = "AttendanceQueueMode";
     public const string QueueModeValue = "true";
 
-    public static readonly string[] AllowedRoles = ["Admin", "Manager", "Employee", "Staff", "Cashier", "Receptionist"];
+    public static readonly string[] AllowedRoles = ["Admin"];
 
     public static bool IsQueueUser(ClaimsPrincipal user) =>
         user.Identity?.IsAuthenticated == true && user.HasClaim(QueueModeClaim, QueueModeValue);

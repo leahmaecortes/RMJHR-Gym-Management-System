@@ -20,6 +20,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<WalkInTransaction> WalkInTransactions => Set<WalkInTransaction>();
     public DbSet<Attendance> Attendance => Set<Attendance>();
+    public DbSet<AttendanceQueueEntry> AttendanceQueueEntries => Set<AttendanceQueueEntry>();
     public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
     public DbSet<MemberMembership> MemberMemberships => Set<MemberMembership>();
 
@@ -295,6 +296,47 @@ public class ApplicationDbContext : DbContext
         attendance.HasIndex(item => new { item.MemberId, item.Date });
         attendance.HasIndex(item => item.CheckInDateTime);
         attendance.HasIndex(item => new { item.AttendanceType, item.Date });
+
+        var attendanceQueue = modelBuilder.Entity<AttendanceQueueEntry>();
+        attendanceQueue.ToTable("AttendanceQueueEntries", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_AttendanceQueueEntries_ValidType",
+                "([EntryType] = N'Member' AND [MemberId] IS NOT NULL AND [WalkInTransactionId] IS NULL) OR ([EntryType] = N'WalkIn' AND [MemberId] IS NULL AND [WalkInTransactionId] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_AttendanceQueueEntries_ValidStatus",
+                "[Status] IN (N'Waiting', N'Serving', N'Completed', N'Cancelled')");
+        });
+        attendanceQueue.HasKey(item => item.Id);
+        attendanceQueue.Property(item => item.EntryType).HasMaxLength(20).IsRequired();
+        attendanceQueue.Property(item => item.DisplayName).HasMaxLength(120).IsRequired();
+        attendanceQueue.Property(item => item.ReferenceCode).HasMaxLength(80).IsRequired();
+        attendanceQueue.Property(item => item.PlanName).HasMaxLength(100).IsRequired();
+        attendanceQueue.Property(item => item.Status).HasMaxLength(20).IsRequired();
+        attendanceQueue.Property(item => item.CreatedBy).HasMaxLength(100).IsRequired();
+        attendanceQueue.Property(item => item.UpdatedBy).HasMaxLength(100);
+        attendanceQueue.HasOne(item => item.Member)
+            .WithMany()
+            .HasForeignKey(item => item.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+        attendanceQueue.HasOne(item => item.WalkInTransaction)
+            .WithMany()
+            .HasForeignKey(item => item.WalkInTransactionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        attendanceQueue.HasOne(item => item.Attendance)
+            .WithMany()
+            .HasForeignKey(item => item.AttendanceId)
+            .OnDelete(DeleteBehavior.NoAction);
+        attendanceQueue.HasIndex(item => new { item.Status, item.QueuedAt });
+        attendanceQueue.HasIndex(item => item.Status)
+            .IsUnique()
+            .HasFilter("[Status] = N'Serving'");
+        attendanceQueue.HasIndex(item => item.MemberId)
+            .IsUnique()
+            .HasFilter("[MemberId] IS NOT NULL AND [Status] IN (N'Waiting', N'Serving')");
+        attendanceQueue.HasIndex(item => item.WalkInTransactionId)
+            .IsUnique()
+            .HasFilter("[WalkInTransactionId] IS NOT NULL AND [Status] IN (N'Waiting', N'Serving')");
         var administratorPin = modelBuilder.Entity<AdministratorSecurityPin>();
         administratorPin.ToTable("AdministratorSecurityPins");
         administratorPin.HasKey(item => item.Id);

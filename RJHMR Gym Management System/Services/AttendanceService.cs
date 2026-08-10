@@ -86,6 +86,274 @@ public sealed class AttendanceService : IAttendanceService
             .ToList();
     }
 
+    public AttendanceQueueState GetQueueState()
+    {
+        var entries = _db.AttendanceQueueEntries
+            .AsNoTracking()
+            .Where(item => item.Status == AttendanceQueueStatuses.Waiting || item.Status == AttendanceQueueStatuses.Serving)
+            .OrderBy(item => item.Status == AttendanceQueueStatuses.Serving ? 0 : 1)
+            .ThenBy(item => item.QueuedAt)
+            .ToList();
+
+        return new AttendanceQueueState(
+            entries.Where(item => item.Status == AttendanceQueueStatuses.Serving).Select(ToQueueSummary).FirstOrDefault(),
+            entries.Where(item => item.Status == AttendanceQueueStatuses.Waiting).Select(ToQueueSummary).ToList());
+    }
+
+    public AttendanceOperationResult AddMemberToQueue(int memberId, string? createdBy)
+    {
+        if (memberId <= 0) return AttendanceOperationResult.Fail("Select a member before adding to the queue.", GetQueueState());
+
+        var now = DateTime.Now;
+        try
+        {
+            var member = _db.Members
+                .Include(item => item.CurrentMembership)
+                    .ThenInclude(membership => membership!.MembershipType)
+                .SingleOrDefault(item => item.Id == memberId);
+
+            var validation = ValidateMemberForAttendance(member, now);
+            if (!string.IsNullOrWhiteSpace(validation)) return AttendanceOperationResult.Fail(validation, GetQueueState());
+
+            if (HasActiveMemberQueueEntry(member!.Id))
+                return AttendanceOperationResult.Fail("This person is already in the queue.", GetQueueState());
+
+            var recentCutoff = now.AddMinutes(-DuplicateMemberMinutes);
+            if (_db.Attendance.Any(item => item.MemberId == member.Id && item.CheckInDateTime >= recentCutoff))
+                return AttendanceOperationResult.Fail("Attendance was already recorded recently.", GetQueueState());
+
+            _db.AttendanceQueueEntries.Add(new AttendanceQueueEntry
+            {
+                EntryType = AttendanceTypes.Member,
+                MemberId = member.Id,
+                DisplayName = $"{member.FirstName} {member.LastName}".Trim(),
+                ReferenceCode = member.MemberCode,
+                PlanName = member.CurrentMembership?.MembershipTypeNameSnapshot ?? member.MembershipType,
+                Status = AttendanceQueueStatuses.Waiting,
+                QueuedAt = now,
+                CreatedBy = UserName(createdBy)
+            });
+            _db.SaveChanges();
+            return AttendanceOperationResult.Ok("Member added to the attendance queue.", GetQueueState());
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogWarning(ex, "Duplicate or invalid member queue entry for member {MemberId}.", memberId);
+            return AttendanceOperationResult.Fail("This person is already in the queue.", GetQueueState());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to add member {MemberId} to the attendance queue.", memberId);
+            return AttendanceOperationResult.Fail("Unable to add this member to the queue. Please try again.", GetQueueState());
+        }
+    }
+
+    public AttendanceOperationResult AddWalkInToQueue(int walkInTransactionId, string? createdBy)
+    {
+        if (walkInTransactionId <= 0) return AttendanceOperationResult.Fail("Select a valid Walk-In payment before adding to the queue.", GetQueueState());
+
+        var now = DateTime.Now;
+        try
+        {
+            var transaction = _db.WalkInTransactions
+                .Include(item => item.Payment)
+                .SingleOrDefault(item => item.Id == walkInTransactionId);
+
+            var validation = ValidateWalkInForAttendance(transaction, now);
+            if (!string.IsNullOrWhiteSpace(validation)) return AttendanceOperationResult.Fail(validation, GetQueueState());
+
+            if (HasActiveWalkInQueueEntry(transaction!.Id))
+                return AttendanceOperationResult.Fail("This person is already in the queue.", GetQueueState());
+
+            var recentCutoff = now.AddMinutes(-DuplicateWalkInMinutes);
+            var upperName = transaction.CustomerName.ToUpperInvariant();
+            if (_db.Attendance.Any(item =>
+                item.AttendanceType == AttendanceTypes.WalkIn &&
+                item.WalkInName != null &&
+                item.WalkInName.ToUpper() == upperName &&
+                item.CheckInDateTime >= recentCutoff))
+            {
+                return AttendanceOperationResult.Fail("Attendance was already recorded recently.", GetQueueState());
+            }
+
+            _db.AttendanceQueueEntries.Add(new AttendanceQueueEntry
+            {
+                EntryType = AttendanceTypes.WalkIn,
+                WalkInTransactionId = transaction.Id,
+                DisplayName = transaction.CustomerName,
+                ReferenceCode = $"Payment #{transaction.PaymentId}",
+                PlanName = transaction.WalkInPlanNameSnapshot,
+                Status = AttendanceQueueStatuses.Waiting,
+                QueuedAt = now,
+                CreatedBy = UserName(createdBy)
+            });
+            _db.SaveChanges();
+            return AttendanceOperationResult.Ok("Walk-In customer added to the attendance queue.", GetQueueState());
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogWarning(ex, "Duplicate or invalid walk-in queue entry for transaction {WalkInTransactionId}.", walkInTransactionId);
+            return AttendanceOperationResult.Fail("This person is already in the queue.", GetQueueState());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to add walk-in transaction {WalkInTransactionId} to the attendance queue.", walkInTransactionId);
+            return AttendanceOperationResult.Fail("Unable to add this Walk-In customer to the queue. Please try again.", GetQueueState());
+        }
+    }
+
+    public AttendanceOperationResult ServeNext(string? updatedBy)
+    {
+        using var transaction = _db.Database.BeginTransaction();
+        try
+        {
+            if (_db.AttendanceQueueEntries.Any(item => item.Status == AttendanceQueueStatuses.Serving))
+                return AttendanceOperationResult.Fail("A queue entry is already being served.", GetQueueState());
+
+            var nextEntry = _db.AttendanceQueueEntries
+                .Where(item => item.Status == AttendanceQueueStatuses.Waiting)
+                .OrderBy(item => item.QueuedAt)
+                .FirstOrDefault();
+
+            if (nextEntry is null) return AttendanceOperationResult.Fail("There is no one waiting in the queue.", GetQueueState());
+
+            nextEntry.Status = AttendanceQueueStatuses.Serving;
+            nextEntry.ServedAt = DateTime.Now;
+            nextEntry.UpdatedBy = UserName(updatedBy);
+            _db.SaveChanges();
+            transaction.Commit();
+            return AttendanceOperationResult.Ok("Now serving the next queue entry.", GetQueueState());
+        }
+        catch (DbUpdateException ex)
+        {
+            transaction.Rollback();
+            _logger.LogWarning(ex, "Unable to serve next attendance queue entry.");
+            return AttendanceOperationResult.Fail("Another queue entry is already being served.", GetQueueState());
+        }
+        catch (Exception ex)
+        {
+            transaction.Rollback();
+            _logger.LogError(ex, "Failed to serve next attendance queue entry.");
+            return AttendanceOperationResult.Fail("Unable to serve the next queue entry. Please try again.", GetQueueState());
+        }
+    }
+
+    public AttendanceOperationResult ConfirmServing(string? recordedBy)
+    {
+        using var transaction = _db.Database.BeginTransaction();
+        var now = DateTime.Now;
+        try
+        {
+            var entry = _db.AttendanceQueueEntries
+                .Include(item => item.Member)
+                    .ThenInclude(member => member!.CurrentMembership)
+                .Include(item => item.WalkInTransaction)
+                    .ThenInclude(walkIn => walkIn!.Payment)
+                .SingleOrDefault(item => item.Status == AttendanceQueueStatuses.Serving);
+
+            if (entry is null) return AttendanceOperationResult.Fail("There is no queue entry currently being served.", GetQueueState());
+            if (entry.AttendanceId.HasValue) return AttendanceOperationResult.Fail("Attendance has already been recorded for this queue entry.", GetQueueState());
+
+            Attendance attendance;
+            string memberCode = string.Empty;
+
+            if (entry.EntryType == AttendanceTypes.Member)
+            {
+                var validation = ValidateMemberForAttendance(entry.Member, now);
+                if (!string.IsNullOrWhiteSpace(validation)) return AttendanceOperationResult.Fail(validation, GetQueueState());
+
+                var recentCutoff = now.AddMinutes(-DuplicateMemberMinutes);
+                if (_db.Attendance.Any(item => item.MemberId == entry.MemberId && item.CheckInDateTime >= recentCutoff))
+                    return AttendanceOperationResult.Fail("Attendance was already recorded recently.", GetQueueState());
+
+                attendance = new Attendance
+                {
+                    AttendanceType = AttendanceTypes.Member,
+                    MemberId = entry.MemberId,
+                    WalkInName = null,
+                    CheckInDateTime = now,
+                    Date = now.Date,
+                    TimeIn = now.TimeOfDay,
+                    RecordedByUserId = UserName(recordedBy),
+                    CreatedAt = DateTime.UtcNow
+                };
+                memberCode = entry.Member?.MemberCode ?? string.Empty;
+            }
+            else
+            {
+                var validation = ValidateWalkInForAttendance(entry.WalkInTransaction, now);
+                if (!string.IsNullOrWhiteSpace(validation)) return AttendanceOperationResult.Fail(validation, GetQueueState());
+
+                var recentCutoff = now.AddMinutes(-DuplicateWalkInMinutes);
+                var upperName = entry.DisplayName.ToUpperInvariant();
+                if (_db.Attendance.Any(item =>
+                    item.AttendanceType == AttendanceTypes.WalkIn &&
+                    item.WalkInName != null &&
+                    item.WalkInName.ToUpper() == upperName &&
+                    item.CheckInDateTime >= recentCutoff))
+                {
+                    return AttendanceOperationResult.Fail("Attendance was already recorded recently.", GetQueueState());
+                }
+
+                attendance = new Attendance
+                {
+                    AttendanceType = AttendanceTypes.WalkIn,
+                    MemberId = null,
+                    WalkInName = entry.DisplayName,
+                    CheckInDateTime = now,
+                    Date = now.Date,
+                    TimeIn = now.TimeOfDay,
+                    RecordedByUserId = UserName(recordedBy),
+                    CreatedAt = DateTime.UtcNow
+                };
+            }
+
+            _db.Attendance.Add(attendance);
+            _db.SaveChanges();
+
+            entry.AttendanceId = attendance.Id;
+            entry.Status = AttendanceQueueStatuses.Completed;
+            entry.CompletedAt = now;
+            entry.UpdatedBy = UserName(recordedBy);
+            _db.SaveChanges();
+            transaction.Commit();
+
+            return AttendanceOperationResult.Ok(
+                "Attendance recorded successfully.",
+                ToConfirmation(attendance, entry.DisplayName, memberCode),
+                GetQueueState());
+        }
+        catch (Exception ex)
+        {
+            transaction.Rollback();
+            _logger.LogError(ex, "Failed to confirm attendance queue entry.");
+            return AttendanceOperationResult.Fail("Unable to record attendance. Please try again.", GetQueueState());
+        }
+    }
+
+    public AttendanceOperationResult CancelQueueEntry(int queueEntryId, string? updatedBy)
+    {
+        if (queueEntryId <= 0) return AttendanceOperationResult.Fail("Select a valid queue entry.", GetQueueState());
+
+        try
+        {
+            var entry = _db.AttendanceQueueEntries.SingleOrDefault(item => item.Id == queueEntryId);
+            if (entry is null || entry.Status is AttendanceQueueStatuses.Completed or AttendanceQueueStatuses.Cancelled)
+                return AttendanceOperationResult.Fail("This queue entry is no longer active.", GetQueueState());
+
+            entry.Status = AttendanceQueueStatuses.Cancelled;
+            entry.CancelledAt = DateTime.Now;
+            entry.UpdatedBy = UserName(updatedBy);
+            _db.SaveChanges();
+            return AttendanceOperationResult.Ok("Queue entry cancelled.", GetQueueState());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to cancel attendance queue entry {QueueEntryId}.", queueEntryId);
+            return AttendanceOperationResult.Fail("Unable to cancel this queue entry. Please try again.", GetQueueState());
+        }
+    }
+
     public AttendanceOperationResult RecordWalkIn(string? walkInName, string? recordedBy)
     {
         var name = Clean(walkInName);
@@ -246,6 +514,48 @@ public sealed class AttendanceService : IAttendanceService
         memberCode,
         attendance.CheckInDateTime,
         attendance.RecordedByUserId ?? "System");
+
+    private static AttendanceQueueEntrySummary ToQueueSummary(AttendanceQueueEntry entry) => new(
+        entry.Id,
+        AttendanceTypes.Display(entry.EntryType),
+        entry.DisplayName,
+        entry.ReferenceCode,
+        entry.PlanName,
+        entry.Status,
+        entry.QueuedAt,
+        entry.ServedAt);
+
+    private static string ValidateMemberForAttendance(Member? member, DateTime now)
+    {
+        if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled)
+            return "The selected member could not be found.";
+        if (!member.IsActive) return "This membership is inactive.";
+        if (member.CurrentMembership is null) return "This member is not currently eligible to check in.";
+        if (member.CurrentMembership.StartDate.Date > now.Date || member.CurrentMembership.ExpirationDate.Date < now.Date)
+            return "This membership has expired.";
+        if (member.CurrentMembership.Status is MembershipStatuses.Expired or MembershipStatuses.WalkInCompleted or MembershipStatuses.Cancelled)
+            return "This member is not currently eligible to check in.";
+
+        return string.Empty;
+    }
+
+    private static string ValidateWalkInForAttendance(WalkInTransaction? transaction, DateTime now)
+    {
+        if (transaction is null || transaction.Payment is null || transaction.Payment.Status != "Paid")
+            return "The selected Walk-In payment could not be validated.";
+        if (transaction.WalkInDate.Date != now.Date)
+            return "This Walk-In payment is not valid for today's attendance.";
+
+        return string.Empty;
+    }
+
+    private bool HasActiveMemberQueueEntry(int memberId) => _db.AttendanceQueueEntries.Any(item =>
+        item.MemberId == memberId &&
+        (item.Status == AttendanceQueueStatuses.Waiting || item.Status == AttendanceQueueStatuses.Serving));
+
+    private bool HasActiveWalkInQueueEntry(int walkInTransactionId) => _db.AttendanceQueueEntries.Any(item =>
+        item.WalkInTransactionId == walkInTransactionId &&
+        (item.Status == AttendanceQueueStatuses.Waiting || item.Status == AttendanceQueueStatuses.Serving));
 
     private static string Clean(string? value) => value?.Trim() ?? string.Empty;
 

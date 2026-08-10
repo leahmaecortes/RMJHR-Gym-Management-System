@@ -316,7 +316,7 @@ public sealed class InventoryService : IInventoryService
                 _ => "Exact Quantity Adjustment"
             };
             AddTransaction(item, transactionType, Math.Abs(newQuantity - previousQuantity), newQuantity,
-                BuildAdjustmentRemarks(adjustmentType, previousQuantity, newQuantity, authorizationResult.AuthorisedBy), authorization.InitiatedBy, stockNumber);
+                BuildAdjustmentRemarks(adjustmentType, previousQuantity, newQuantity, authorizationResult.AuthorisedBy, authorization.RequiresAdministratorPin), authorization.InitiatedBy, stockNumber);
             SaveAndCommit(transaction);
             return Success("Inventory adjusted successfully.", LoadForResponse(item.Id));
         }
@@ -431,7 +431,13 @@ public sealed class InventoryService : IInventoryService
         if (!authorization.RequiresAdministratorPin)
             return new(false, "You are not authorised to adjust stock.", string.Empty);
 
-        return _administratorPinService.VerifyAdministratorPin(authorization.AdministratorPin ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(authorization.AdministratorPin))
+            return new(false, "Admin PIN is required for Employee stock adjustments.", string.Empty);
+
+        var pinResult = _administratorPinService.VerifyAdministratorPin(authorization.AdministratorPin ?? string.Empty);
+        return pinResult.Success
+            ? pinResult
+            : new AdministratorPinResult(false, "Invalid Admin PIN. Stock adjustment was not authorized.");
     }
 
     private void SetInventoryQuantity(InventoryItem item, int quantity)
@@ -465,10 +471,12 @@ public sealed class InventoryService : IInventoryService
         });
     }
 
-    private static string BuildAdjustmentRemarks(string adjustmentType, int previousQuantity, int newQuantity, string authorisedBy)
+    private static string BuildAdjustmentRemarks(string adjustmentType, int previousQuantity, int newQuantity, string authorisedBy, bool usedAdministratorPin)
     {
         var label = adjustmentType == "SetExactQuantity" ? "Set exact quantity" : $"{adjustmentType} quantity";
-        return $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorised by: {authorisedBy}.";
+        return usedAdministratorPin
+            ? $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorization: Admin PIN. Authorised by: {authorisedBy}."
+            : $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorization: Admin Role.";
     }
 
     private sealed record AdjustmentPinVerificationResult(bool Success, string Message, string AuthorisedBy);
