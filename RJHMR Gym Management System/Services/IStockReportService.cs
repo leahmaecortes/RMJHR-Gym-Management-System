@@ -9,6 +9,16 @@ public sealed class StockReportFilter
     public int PageSize { get; set; } = 10;
 }
 
+public sealed class InventoryReportFilter
+{
+    public DateTime? DateFrom { get; set; }
+    public DateTime? DateTo { get; set; }
+    public string InventoryItemId { get; set; } = string.Empty;
+    public string TransactionType { get; set; } = string.Empty;
+    public string StockStatus { get; set; } = string.Empty;
+    public string SearchTerm { get; set; } = string.Empty;
+}
+
 public sealed record StockReportResult(
     IReadOnlyList<StockReportDeliverySummary> Deliveries,
     int TotalRecords,
@@ -78,11 +88,53 @@ public sealed record StockReportInventoryOption(
     int Quantity,
     int AvailableQuantity);
 
+public sealed record InventoryReportSummary(
+    int TotalInventoryItems,
+    int TotalTrackedQuantity,
+    int TotalStockIn,
+    int TotalStockOut,
+    int TotalAdjustments,
+    int LowStockItems);
+
+public sealed record InventoryReportItemRow(
+    string InventoryId,
+    string EquipmentName,
+    string Description,
+    int CurrentQuantity,
+    string StockStatus,
+    DateTime? LastStockInDate,
+    DateTime? LastStockOutDate,
+    DateTime? LastAdjustmentDate,
+    int TotalStockIn,
+    int TotalStockOut,
+    int TotalAdjustments,
+    string LastSupplier);
+
+public sealed record InventoryReportMovementRow(
+    DateTime TransactionDate,
+    string InventoryId,
+    string EquipmentName,
+    string Description,
+    string TransactionType,
+    int Quantity,
+    int PreviousQuantity,
+    int NewQuantity,
+    string Supplier,
+    string PerformedBy,
+    string Notes);
+
+public sealed record InventoryReportResult(
+    InventoryReportSummary Summary,
+    IReadOnlyList<InventoryReportItemRow> Items,
+    IReadOnlyList<InventoryReportMovementRow> Movements,
+    IReadOnlyList<StockReportInventoryOption> InventoryOptions);
+
 public interface IStockReportService
 {
     Task<StockReportResult> GetDeliveriesAsync(StockReportFilter filter);
     Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType, DateTime? deliveryDate = null);
     Task<IReadOnlyList<StockReportInventoryOption>> GetInventoryOptionsAsync();
+    Task<InventoryReportResult> GetInventoryReportAsync(InventoryReportFilter filter);
     Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null);
     Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName);
 }

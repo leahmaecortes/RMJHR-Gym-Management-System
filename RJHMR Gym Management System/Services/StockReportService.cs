@@ -374,6 +374,71 @@ public sealed class StockReportService : IStockReportService
             item.Equipment == null ? item.Quantity : item.Equipment.AvailableQuantity))
         .ToListAsync();
 
+    public async Task<InventoryReportResult> GetInventoryReportAsync(InventoryReportFilter filter)
+    {
+        var currentItems = await _db.InventoryItems
+            .AsNoTracking()
+            .Include(item => item.Equipment)
+            .Where(item => !item.IsDeleted)
+            .OrderBy(item => item.Equipment!.EquipmentName)
+            .ToListAsync();
+
+        currentItems = ApplyInventoryFilters(currentItems, filter);
+        var itemIds = currentItems.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var movements = itemIds.Count == 0
+            ? new List<InventoryReportMovementRow>()
+            : await GetInventoryMovementRowsAsync(filter, itemIds);
+
+        var groupedMovements = movements
+            .GroupBy(item => item.InventoryId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var rows = currentItems
+            .Select(item =>
+            {
+                groupedMovements.TryGetValue(item.Id, out var itemMovements);
+                itemMovements ??= new List<InventoryReportMovementRow>();
+                var stockInRows = itemMovements.Where(IsStockInTotalType).ToList();
+                var stockOutRows = itemMovements.Where(row => row.TransactionType.Equals(StockOut, StringComparison.OrdinalIgnoreCase)).ToList();
+                var adjustmentRows = itemMovements.Where(IsAdjustmentReportType).ToList();
+
+                return new InventoryReportItemRow(
+                    item.Id,
+                    item.Equipment?.EquipmentName ?? item.ItemName,
+                    item.Equipment?.Description ?? string.Empty,
+                    item.Quantity,
+                    Models.InventoryStockStatus.Calculate(item.Quantity, item.MinimumStockLevel),
+                    stockInRows.Select(row => (DateTime?)row.TransactionDate).DefaultIfEmpty().Max(),
+                    stockOutRows.Select(row => (DateTime?)row.TransactionDate).DefaultIfEmpty().Max(),
+                    adjustmentRows.Select(row => (DateTime?)row.TransactionDate).DefaultIfEmpty().Max(),
+                    stockInRows.Sum(row => row.Quantity),
+                    stockOutRows.Sum(row => row.Quantity),
+                    adjustmentRows.Sum(row => row.NewQuantity - row.PreviousQuantity),
+                    stockInRows.OrderByDescending(row => row.TransactionDate).Select(row => row.Supplier).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty);
+            })
+            .ToList();
+
+        var summary = new InventoryReportSummary(
+            rows.Count,
+            rows.Sum(row => row.CurrentQuantity),
+            movements.Where(IsStockInTotalType).Sum(row => row.Quantity),
+            movements.Where(row => row.TransactionType.Equals(StockOut, StringComparison.OrdinalIgnoreCase)).Sum(row => row.Quantity),
+            movements.Where(IsAdjustmentReportType).Sum(row => row.NewQuantity - row.PreviousQuantity),
+            rows.Count(row => row.StockStatus == Models.InventoryStockStatus.LowStock));
+
+        var options = currentItems
+            .Select(item => new StockReportInventoryOption(
+                item.Id,
+                item.EquipmentId,
+                item.Equipment?.EquipmentName ?? item.ItemName,
+                item.Equipment?.Description ?? string.Empty,
+                item.Quantity,
+                item.Equipment?.AvailableQuantity ?? item.Quantity))
+            .ToList();
+
+        return new InventoryReportResult(summary, rows, movements, options);
+    }
+
     public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null)
     {
         var type = Normalize(request.TransactionType);
@@ -654,6 +719,156 @@ public sealed class StockReportService : IStockReportService
             .Include(item => item.Equipment)
             .Where(item => itemIds.Contains(item.Id) && !item.IsDeleted)
             .ToListAsync();
+
+    private static List<Models.InventoryItem> ApplyInventoryFilters(IEnumerable<Models.InventoryItem> items, InventoryReportFilter filter)
+    {
+        var query = items;
+        var itemId = Normalize(filter.InventoryItemId);
+        if (!string.IsNullOrWhiteSpace(itemId))
+            query = query.Where(item => item.Id.Equals(itemId, StringComparison.OrdinalIgnoreCase));
+
+        var status = Normalize(filter.StockStatus);
+        if (!string.IsNullOrWhiteSpace(status))
+            query = query.Where(item => Models.InventoryStockStatus.Matches(item.Quantity, item.MinimumStockLevel, status));
+
+        var search = Normalize(filter.SearchTerm);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(item =>
+                item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (item.Equipment?.EquipmentName ?? item.ItemName).Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (item.Equipment?.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return query.ToList();
+    }
+
+    private async Task<List<InventoryReportMovementRow>> GetInventoryMovementRowsAsync(InventoryReportFilter filter, ISet<string> itemIds)
+    {
+        var dateRange = GetInventoryReportDateRange(filter.DateFrom, filter.DateTo);
+        var type = Normalize(filter.TransactionType);
+        var rows = new List<InventoryReportMovementRow>();
+
+        if (string.IsNullOrWhiteSpace(type) || type.Equals(StockIn, StringComparison.OrdinalIgnoreCase))
+        {
+            var stockInQuery = _db.StockInItems
+                .AsNoTracking()
+                .Include(item => item.StockInHeader)
+                .Include(item => item.InventoryItem)
+                    .ThenInclude(item => item!.Equipment)
+                .Where(item => itemIds.Contains(item.InventoryItemId) &&
+                    item.StockInHeader != null &&
+                    item.StockInHeader.Status != Models.StockInStatuses.Voided);
+
+            if (dateRange.HasValue)
+            {
+                var range = dateRange.Value;
+                stockInQuery = stockInQuery.Where(item => item.StockInHeader!.DeliveryDate >= range.Start && item.StockInHeader.DeliveryDate < range.ExclusiveEnd);
+            }
+
+            rows.AddRange(await stockInQuery
+                .Select(item => new
+                {
+                    item.InventoryItemId,
+                    EquipmentName = item.InventoryItem == null || item.InventoryItem.Equipment == null ? item.EquipmentNameSnapshot : item.InventoryItem.Equipment.EquipmentName,
+                    Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description ?? string.Empty,
+                    item.Quantity,
+                    item.BalanceAfter,
+                    Date = item.StockInHeader!.DeliveryDate,
+                    Supplier = item.StockInHeader.Supplier,
+                    PerformedBy = item.StockInHeader.CreatedBy,
+                    Notes = item.StockInHeader.Remarks
+                })
+                .ToListAsync()
+                .ContinueWith(task => task.Result.Select(item => new InventoryReportMovementRow(
+                    item.Date,
+                    item.InventoryItemId,
+                    item.EquipmentName,
+                    item.Description,
+                    StockIn,
+                    item.Quantity,
+                    Math.Max(0, item.BalanceAfter - item.Quantity),
+                    item.BalanceAfter,
+                    item.Supplier,
+                    item.PerformedBy,
+                    item.Notes)).ToList()));
+        }
+
+        var movementQuery = _db.InventoryTransactions
+            .AsNoTracking()
+            .Include(item => item.InventoryItem)
+                .ThenInclude(item => item!.Equipment)
+            .Where(item => itemIds.Contains(item.InventoryItemId) && !item.IsVoided);
+
+        movementQuery = ApplyInventoryMovementTypeFilter(movementQuery, type);
+        if (dateRange.HasValue)
+        {
+            var range = dateRange.Value;
+            movementQuery = movementQuery.Where(item => item.TransactionDate >= range.Start && item.TransactionDate < range.ExclusiveEnd);
+        }
+
+        var movementRows = await movementQuery
+            .Select(item => new
+            {
+                item.InventoryItemId,
+                EquipmentName = item.InventoryItem == null || item.InventoryItem.Equipment == null ? item.ItemName : item.InventoryItem.Equipment.EquipmentName,
+                Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description ?? string.Empty,
+                item.Type,
+                item.Quantity,
+                item.BalanceAfter,
+                item.Remarks,
+                item.TransactionDate,
+                item.UserName
+            })
+            .ToListAsync();
+
+        rows.AddRange(movementRows.Select(item =>
+        {
+            var previous = CalculatePreviousQuantity(item.Type, item.Quantity, item.BalanceAfter, item.Remarks);
+            return new InventoryReportMovementRow(
+                item.TransactionDate,
+                item.InventoryItemId,
+                item.EquipmentName,
+                item.Description,
+                DisplayTransactionType(item.Type),
+                item.Quantity,
+                previous,
+                ApplyHistoricalEvent(new HistoricalLedgerEvent(string.Empty, 0, item.InventoryItemId, item.Type, item.Quantity, item.BalanceAfter, item.Remarks, item.TransactionDate, item.TransactionDate, 0), previous),
+                string.Empty,
+                item.UserName,
+                item.Remarks);
+        }));
+
+        return rows
+            .OrderByDescending(item => item.TransactionDate)
+            .ThenBy(item => item.EquipmentName)
+            .ToList();
+    }
+
+    private static IQueryable<Models.InventoryTransaction> ApplyInventoryMovementTypeFilter(
+        IQueryable<Models.InventoryTransaction> query,
+        string transactionType)
+    {
+        if (string.IsNullOrWhiteSpace(transactionType)) return query;
+        if (transactionType.Equals(StockIn, StringComparison.OrdinalIgnoreCase))
+            return query.Where(item => item.Type == "__NoInventoryTransactionStockIn__");
+        return ApplyTransactionTypeFilter(query, transactionType);
+    }
+
+    private static bool IsStockInTotalType(InventoryReportMovementRow row) =>
+        row.TransactionType.Equals(StockIn, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsAdjustmentReportType(InventoryReportMovementRow row) =>
+        row.TransactionType.Equals("Adjust Stock", StringComparison.OrdinalIgnoreCase) ||
+        row.TransactionType.Equals("Inventory Edited", StringComparison.OrdinalIgnoreCase);
+
+    private static DateRange? GetInventoryReportDateRange(DateTime? from, DateTime? to)
+    {
+        if (!from.HasValue && !to.HasValue) return null;
+        var start = (from ?? DateTime.MinValue).Date;
+        var end = to.HasValue ? to.Value.Date.AddDays(1) : DateTime.MaxValue;
+        return new DateRange(start, end);
+    }
 
     private static string ValidateEditRequest(StockReportEditRequest request)
     {

@@ -9,12 +9,21 @@
     .queue-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:1rem}
     .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
     .mode-button{border-radius:8px;padding:1rem;border:1px solid #d7c6ba;background:#fff;text-align:left}
+    .mode-button:hover{background:#fbf7f3;border-color:#c7a990}
+    .mode-button:focus{outline:0;border-color:#8f5832;box-shadow:0 0 0 .2rem rgba(143,88,50,.18)}
     .mode-button.active{border-color:#8f5832;background:#f5ece4;color:#5f321b}
     .queue-input{min-height:56px;border-radius:8px}
     .queue-results{border:1px solid #e5ded8;border-radius:8px;overflow:hidden}
     .queue-result{width:100%;border:0;background:#fff;text-align:left;padding:1rem;border-bottom:1px solid #f0e8e1}
     .queue-result:last-child{border-bottom:0}
-    .queue-result:hover,.queue-result:focus{background:#fbf7f3}
+    .queue-result:hover,.queue-result:focus{background:#fbf7f3;outline:0}
+    .queue-result:focus{box-shadow:inset 3px 0 0 #8f5832}
+    #serveNextButton{background:#fff;color:#8f5832;border-color:#8f5832}
+    #serveNextButton i{color:inherit}
+    #serveNextButton:hover,#serveNextButton:focus{background:#f5ece4;color:#5f321b;border-color:#8f5832}
+    #serveNextButton:active,#serveNextButton.active{background:#8f5832;color:#fff;border-color:#8f5832}
+    #serveNextButton:focus,#serveNextButton:active:focus{box-shadow:0 0 0 .2rem rgba(143,88,50,.22)}
+    #serveNextButton:disabled{background:#f8f2ed;color:#a98872;border-color:#d7c6ba;opacity:.72}
     .selected-box,.serving-box,.waiting-item{border:1px solid #c7a990;background:#fbf7f3;border-radius:8px;padding:1rem}
     .serving-box{background:#fff7ed}
     .waiting-item{background:#fff}

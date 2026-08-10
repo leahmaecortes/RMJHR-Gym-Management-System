@@ -59,10 +59,33 @@ public class IndexModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string SalesSearchTerm { get; set; } = string.Empty;
 
+    [BindProperty(SupportsGet = true)]
+    public DateTime? InventoryDateFrom { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public DateTime? InventoryDateTo { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public string InventoryItemId { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public string InventoryTransactionType { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public string InventoryStockStatus { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public string InventorySearchTerm { get; set; } = string.Empty;
+
     public int PageSize { get; } = 10;
     public StockReportResult Report { get; private set; } = new(Array.Empty<StockReportDeliverySummary>(), 0, 1, 10);
     public AttendanceReportResult AttendanceReport { get; private set; } = new(DateTime.Today, 0, 0, 0, Array.Empty<AttendanceReportRow>());
     public SalesReportResult SalesReport { get; private set; } = new(Array.Empty<SalesReportRow>(), 0, 0, 0, 0, 0);
+    public InventoryReportResult InventoryReport { get; private set; } = new(
+        new InventoryReportSummary(0, 0, 0, 0, 0, 0),
+        Array.Empty<InventoryReportItemRow>(),
+        Array.Empty<InventoryReportMovementRow>(),
+        Array.Empty<StockReportInventoryOption>());
     public IReadOnlyList<MembershipTypeSummary> MembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
 
     public async Task OnGet() => await LoadReportAsync();
@@ -104,6 +127,15 @@ public class IndexModel : PageModel
             SalesPaymentMethod,
             SalesStatus,
             SalesSearchTerm));
+        InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
+        {
+            DateFrom = InventoryDateFrom,
+            DateTo = InventoryDateTo,
+            InventoryItemId = InventoryItemId,
+            TransactionType = InventoryTransactionType,
+            StockStatus = InventoryStockStatus,
+            SearchTerm = InventorySearchTerm
+        });
     }
 
     private static object ToReceipt(MembershipReceiptSummary item) => new
