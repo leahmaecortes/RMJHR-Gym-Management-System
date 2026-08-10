@@ -49,8 +49,10 @@
 
         .sidebar-brand {
             flex: 0 0 auto;
-            min-height: 64px;
+            min-height: 88px;
             max-width: 100%;
+            gap: 14px !important;
+            padding: 1.25rem 1rem !important;
             transition: justify-content .18s ease;
         }
 
@@ -76,17 +78,19 @@
         }
 
         .brand-logo {
-            width: 42px;
-            height: 42px;
-            min-width: 42px;
+            width: 60px;
+            height: 60px;
+            min-width: 60px;
+            flex: 0 0 60px;
             object-fit: contain;
-            border-radius: 8px;
+            border-radius: 50%;
         }
 
         .brand-logo-fallback {
-            width: 42px;
-            height: 42px;
-            min-width: 42px;
+            width: 60px;
+            height: 60px;
+            min-width: 60px;
+            flex: 0 0 60px;
             border-radius: 8px;
             background-color: var(--app-primary-active);
             color: #fff;
@@ -105,12 +109,32 @@
         .brand-text {
             min-width: 0;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            line-height: 1.1;
         }
 
-        .brand-text h6,
-        .brand-text small,
+        .brand-name,
+        .brand-subtitle,
         .collapse-label {
             white-space: nowrap;
+        }
+
+        .brand-name {
+            color: #fff;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: .5px;
+        }
+
+        .brand-subtitle {
+            color: rgba(255, 255, 255, .72);
+            display: block;
+            margin-top: 3px;
+            font-size: 10.5px;
+            font-weight: 500;
+            letter-spacing: .5px;
         }
 
         .nav-label {
@@ -212,10 +236,10 @@
         }
 
         html.sidebar-collapsed .sidebar-brand {
-            min-height: 54px;
+            min-height: 66px;
             justify-content: center;
             gap: 0 !important;
-            padding: .5rem .75rem !important;
+            padding: .75rem .5rem !important;
         }
 
         html.sidebar-collapsed .sidebar-main {
@@ -265,9 +289,10 @@
 
         html.sidebar-collapsed .brand-logo,
         html.sidebar-collapsed .brand-logo-fallback {
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
+            width: 46px;
+            height: 46px;
+            min-width: 46px;
+            flex-basis: 46px;
         }
 
         .top-navbar {
@@ -380,11 +405,11 @@
         <div class="sidebar p-2">
             <div class="sidebar-main">
                 <div class="sidebar-brand p-3 d-flex align-items-center gap-2 text-white">
-                    <img class="brand-logo" src="~/images/rjhmr-gym-logo.png" asp-append-version="true" alt="RJHMR Gym Logo" onerror="this.classList.add('d-none');this.nextElementSibling.style.display='flex';" />
+                    <img class="brand-logo" src="~/images/download (1).png" asp-append-version="true" alt="RJHMR Gym Logo" onerror="this.classList.add('d-none');this.nextElementSibling.style.display='flex';" />
                     <span class="brand-logo-fallback" aria-hidden="true"><i class="bi bi-dumbbell"></i></span>
                     <div class="brand-text">
-                        <h6 class="m-0 fw-bold" style="letter-spacing: 0.5px;">RJHMR GYM</h6>
-                        <small class="text-muted" style="font-size: 0.72rem; font-weight: 500; display: block; margin-top: -2px;">MANAGEMENT</small>
+                        <div class="brand-name">RJHMR GYM</div>
+                        <div class="brand-subtitle">MANAGEMENT</div>
                     </div>
                 </div>
 
