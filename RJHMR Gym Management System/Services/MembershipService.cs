@@ -381,10 +381,20 @@ public sealed class MembershipService : IMembershipService
             var member = _db.Members
                 .Include(item => item.CurrentMembership)
                 .SingleOrDefault(item => item.Id == id);
-            if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (member is null) return MembershipOperationResult.Fail("Member could not be found or has already been deleted.");
 
             member.CurrentMembershipId = null;
             _db.SaveChanges();
+
+            var attendanceIds = _db.Attendance
+                .Where(item => item.MemberId == id)
+                .Select(item => item.Id)
+                .ToList();
+
+            var queueEntries = _db.AttendanceQueueEntries
+                .Where(item => item.MemberId == id || (item.AttendanceId.HasValue && attendanceIds.Contains(item.AttendanceId.Value)))
+                .ToList();
+            if (queueEntries.Count > 0) _db.AttendanceQueueEntries.RemoveRange(queueEntries);
 
             var payments = _db.Payments.Where(item => item.MemberId == id).ToList();
             if (payments.Count > 0) _db.Payments.RemoveRange(payments);
@@ -399,9 +409,9 @@ public sealed class MembershipService : IMembershipService
             _db.SaveChanges();
             SyncMemberNumberSequenceToCurrentMembers();
             transaction.Commit();
-            return MembershipOperationResult.Ok("Member permanently deleted. Related member history was removed.");
+            return MembershipOperationResult.Ok("Member deleted successfully.");
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
         {
             transaction.Rollback();
             _logger.LogError(ex, "Failed to permanently delete member {MemberId} by {UserName}.", id, UserName(userName));
