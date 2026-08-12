@@ -603,8 +603,10 @@
                 </nav>
             </div>
             @{
-                var fullName = RJHMR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "Admin");
                 var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
+                var fullName = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+                    ? "RMJHR"
+                    : RJHMR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "User");
                 var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
             }
             <div class="sidebar-account">
