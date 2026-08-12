@@ -17,6 +17,7 @@ builder.Services.AddScoped<IMembershipService, MembershipService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IAttendanceQueueAuthService, AttendanceQueueAuthService>();
 builder.Services.AddScoped<IAdminAuthService, AttendanceQueueAuthService>();
+builder.Services.AddScoped<INotificationSummaryService, NotificationSummaryService>();
 builder.Services
     .AddAuthentication(options =>
     {

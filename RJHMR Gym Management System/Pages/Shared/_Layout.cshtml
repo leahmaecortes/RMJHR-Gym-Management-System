@@ -1,4 +1,5 @@
 ﻿<!DOCTYPE html>
+@inject RJHMR_Gym_Management_System.Services.INotificationSummaryService NotificationSummaryService
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -362,6 +363,100 @@
             display: none;
         }
 
+        .notification-trigger {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border: 0;
+            border-radius: 50%;
+            background: #fff;
+            color: var(--rjhmr-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .notification-trigger:hover,
+        .notification-trigger:focus,
+        .notification-trigger.show {
+            background: var(--rjhmr-primary-soft);
+            color: var(--rjhmr-primary-dark);
+            outline: 0;
+            box-shadow: 0 0 0 .18rem rgba(143, 88, 50, .18);
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: 2px;
+            right: 1px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 .28rem;
+            border-radius: 999px;
+            background: #dc2626;
+            color: #fff;
+            border: 2px solid #fff;
+            font-size: .64rem;
+            font-weight: 800;
+            line-height: 14px;
+            text-align: center;
+        }
+
+        .notification-menu {
+            width: min(390px, calc(100vw - 2rem));
+            border: 1px solid var(--rjhmr-border);
+            border-radius: 8px;
+            box-shadow: 0 18px 38px rgba(47, 33, 26, .16);
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .notification-menu-header {
+            padding: .9rem 1rem;
+            background: #fff;
+            border-bottom: 1px solid var(--rjhmr-border);
+        }
+
+        .notification-list {
+            max-height: 400px;
+            overflow-y: auto;
+            background: #fff;
+        }
+
+        .notification-item {
+            display: flex;
+            gap: .75rem;
+            padding: .85rem 1rem;
+            color: var(--rjhmr-text);
+            text-decoration: none;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .notification-item:hover,
+        .notification-item:focus {
+            background: var(--rjhmr-primary-soft);
+            color: var(--rjhmr-text);
+            outline: 0;
+        }
+
+        .notification-item-icon {
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            border-radius: 8px;
+            background: var(--rjhmr-primary-soft);
+            color: var(--rjhmr-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .notification-empty {
+            padding: 1.5rem 1rem;
+            color: var(--rjhmr-muted);
+            text-align: center;
+        }
+
         .profile-trigger {
             border: 0;
             background: transparent;
@@ -468,7 +563,6 @@
                         <i class="bi bi-archive"></i><span class="nav-label">Inventory Management</span>
                     </a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Reports") ? "active" : "")" asp-page="/Reports/Index" title="Reports"><i class="bi bi-bar-chart-line"></i><span class="nav-label">Reports</span></a>
-                    <a class="nav-link" href="#" title="Notifications"><i class="bi bi-bell"></i><span class="nav-label">Notifications</span></a>
                     <a class="nav-link" href="#" title="Settings"><i class="bi bi-gear"></i><span class="nav-label">Settings</span></a>
                 </nav>
             </div>
@@ -486,7 +580,51 @@
                     <input type="text" class="form-control search-input" placeholder="Search members, payments...">
                 </div>
                 <div class="d-flex align-items-center gap-3">
-                    <i class="bi bi-bell fs-5 text-muted style-pointer" style="cursor: pointer;"></i>
+                    @{
+                        var headerNotifications = NotificationSummaryService.GetHeaderNotifications();
+                        var notificationBadge = headerNotifications.ActiveCount > 99 ? "99+" : headerNotifications.ActiveCount.ToString();
+                    }
+                    <div class="dropdown notification-dropdown">
+                        <button class="notification-trigger dropdown-toggle" type="button" id="notificationMenuButton" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Open notifications">
+                            <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+                            @if (headerNotifications.ActiveCount > 0)
+                            {
+                                <span class="notification-badge">@notificationBadge</span>
+                            }
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenuButton">
+                            <div class="notification-menu-header d-flex align-items-center justify-content-between">
+                                <div class="fw-bold">Notifications</div>
+                                @if (headerNotifications.ActiveCount > 0)
+                                {
+                                    <span class="small text-muted">@headerNotifications.ActiveCount active</span>
+                                }
+                            </div>
+                            <div class="notification-list">
+                                @if (!headerNotifications.Items.Any())
+                                {
+                                    <div class="notification-empty">
+                                        <i class="bi bi-bell-slash fs-4 d-block mb-2"></i>
+                                        <div>No new notifications.</div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    @foreach (var notification in headerNotifications.Items)
+                                    {
+                                        <a class="notification-item" href="@notification.Url">
+                                            <span class="notification-item-icon"><i class="bi @notification.Icon" aria-hidden="true"></i></span>
+                                            <span class="min-w-0">
+                                                <span class="fw-bold d-block">@notification.Title</span>
+                                                <span class="small d-block">@notification.Message</span>
+                                                <span class="small text-muted d-block">@notification.Detail</span>
+                                            </span>
+                                        </a>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
                     @{
                         var fullName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Admin";
                         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
