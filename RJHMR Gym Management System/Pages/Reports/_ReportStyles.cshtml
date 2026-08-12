@@ -14,8 +14,6 @@
     .reports-table tbody td { padding: 1rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .reports-table thead th:first-child,
     .reports-table tbody td:first-child { padding-left: 1.25rem; }
-    .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; }
-    .action-btn:hover { color: var(--rjhmr-primary); }
     .section-heading { font-size: 0.95rem; font-weight: 700; color: var(--rjhmr-primary-deep); margin-bottom: 0.85rem; letter-spacing: 0.03em; }
     .empty-state { padding: 3rem 1rem; text-align: center; color: #64748b; }
     .history-badge { padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
@@ -35,6 +33,9 @@
     .report-category-card p { margin: 0 0 1rem; color: #64748b; }
     .report-category-card span { color: var(--rjhmr-primary); font-weight: 800; }
     .report-category-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 14px; background: var(--rjhmr-primary-soft); color: var(--rjhmr-primary); font-size: 1.25rem; }
+    .report-clickable-row { cursor: pointer; }
+    .reports-clickable-table tbody .report-clickable-row:hover { background: rgba(143, 88, 50, 0.06); }
+    .report-clickable-row:focus { outline: 2px solid rgba(143, 88, 50, 0.45); outline-offset: -2px; }
     @@media (max-width: 1100px) { .report-category-grid { grid-template-columns: 1fr; } }
     @@media (max-width: 768px) { .reports-shell { padding: 1rem; } .reports-hero { border-radius: 18px; padding: 1.35rem; } .report-category-card { min-height: 0; } }
 </style>

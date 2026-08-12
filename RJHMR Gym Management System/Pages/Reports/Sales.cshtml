@@ -47,18 +47,18 @@
 
     <div class="panel-card table-shell mb-4">
         <div class="table-responsive">
-            <table class="table reports-table align-middle m-0" style="min-width: 1320px;">
-                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>GCash Ref</th><th>Status</th><th>Cashier</th><th>Action</th></tr></thead>
+            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 1240px;">
+                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>GCash Ref</th><th>Status</th><th>Cashier</th></tr></thead>
                 <tbody>
                     @if (!Model.SalesReport.Rows.Any())
                     {
-                        <tr><td colspan="15"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
+                        <tr><td colspan="14"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
                     }
                     else
                     {
                         foreach (var sale in Model.SalesReport.Rows)
                         {
-                            <tr>
+                            <tr class="report-clickable-row" tabindex="0" role="button" title="View receipt details" data-sales-receipt data-payment-id="@sale.PaymentId">
                                 <td class="fw-bold text-dark">@sale.ReceiptNumber</td>
                                 <td><div class="fw-semibold">@sale.TransactionDate.ToString("MMM dd, yyyy")</div><small class="text-muted">@sale.TransactionDate.ToString("h:mm tt")</small></td>
                                 <td>@sale.PaymentType</td>
@@ -73,7 +73,6 @@
                                 <td>@(string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
                                 <td>@sale.PaymentStatus</td>
                                 <td>@sale.ProcessedBy</td>
-                                <td><button type="button" class="action-btn" title="View receipt" data-sales-receipt data-payment-id="@sale.PaymentId"><i class="bi bi-receipt"></i></button></td>
                             </tr>
                         }
                     }
@@ -114,7 +113,7 @@
                     <div class="receipt-row"><span>Processed By:</span><span data-sales-receipt-field="cashierName"></span></div>
                 </div>
             </div>
-            <div class="modal-footer border-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary px-4" onclick="window.print()">Print</button></div>
+            <div class="modal-footer border-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button></div>
         </div>
     </div>
 </div>
@@ -122,8 +121,14 @@
 @section Scripts {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('[data-sales-receipt]').forEach(function (button) {
-                button.addEventListener('click', function () { openSalesReceipt(button.dataset.paymentId); });
+            document.querySelectorAll('[data-sales-receipt]').forEach(function (row) {
+                row.addEventListener('click', function () { openSalesReceipt(row.dataset.paymentId); });
+                row.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openSalesReceipt(row.dataset.paymentId);
+                    }
+                });
             });
         });
 

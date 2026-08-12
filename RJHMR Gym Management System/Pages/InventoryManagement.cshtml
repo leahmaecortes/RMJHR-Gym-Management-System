@@ -18,13 +18,12 @@
     .search-wrap { position: relative; } .search-wrap .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
     .filter-select { min-height: 46px; border-radius: 14px; border: 1px solid #dbe4f0; }
     .table-shell { overflow: hidden; }
-    .inventory-table { table-layout: fixed; width: 100%; min-width: 760px; }
+    .inventory-table { table-layout: fixed; width: 100%; min-width: 560px; }
     .inventory-table thead th { font-size: 0.78rem; letter-spacing: 0.08em; color: #64748b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding: 0.9rem 0.75rem 0.85rem; vertical-align: middle; white-space: nowrap; }
     .inventory-table tbody td { padding: 1rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .inventory-table .inventory-id { padding-left: 1.25rem; white-space: nowrap; }
     .inventory-table .inventory-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .inventory-table .inventory-number { white-space: nowrap; text-align: left; }
-    .inventory-table .inventory-actions { padding-right: 1.25rem; white-space: nowrap; }
     .action-btn { background: transparent; border: 0; color: #64748b; padding: 0.25rem; font-size: 1.05rem; } .action-btn:hover { color: var(--rjhmr-primary); } .action-delete:hover { color: #dc2626; }
     .section-heading { font-size: 0.95rem; font-weight: 700; color: var(--rjhmr-primary-deep); margin-bottom: 0.85rem; letter-spacing: 0.03em; }
     .activity-card { border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; height: 100%; }
@@ -46,7 +45,6 @@
                     @if (Model.CanManageInventory)
                     {
                         <button type="button" id="stockInAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockInModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-box-arrow-in-down me-2"></i>Stock In</button>
-                        <button type="button" id="stockOutAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockOutModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-box-arrow-up me-2"></i>Stock Out</button>
                     }
                     @if (Model.CanInitiateAdjustment)
                     {
@@ -81,25 +79,22 @@
         <div class="table-responsive">
             <table class="table inventory-table align-middle m-0">
                 <colgroup>
-                    <col style="width: 16%;">
-                    <col style="width: 16%;">
-                    <col style="width: 16%;">
-                    <col style="width: 16%;">
-                    <col style="width: 16%;">
+                    <col style="width: 30%;">
+                    <col style="width: 45%;">
+                    <col style="width: 25%;">
                 </colgroup>
-                <thead><tr><th class="inventory-id">Inventory ID</th><th class="inventory-name">Equipment Name</th><th class="inventory-name">Description</th><th class="inventory-number">Quantity</th><th class="inventory-actions text-end">Actions</th></tr></thead>
+                <thead><tr><th class="inventory-id">Equipment ID</th><th class="inventory-name">Equipment</th><th class="inventory-number">Quantity</th></tr></thead>
                 <tbody id="inventoryTableBody">
                     @if (!Model.InventoryList.Any())
                     {
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>@(Model.TotalInventoryItems == 0 ? "No inventory records available." : "No inventory items match your current filters.")</div></td></tr>
+                        <tr><td colspan="3"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>@(Model.TotalInventoryItems == 0 ? "No inventory records available." : "No inventory items match your current filters.")</div></td></tr>
                     }
                     else
                     {
                         foreach (var item in Model.InventoryList)
                         {
-                            <tr data-inventory-id="@item.Id" data-item-name="@item.ItemName" data-description="@item.Equipment?.Description" data-quantity="@item.Quantity" data-stock-level="@item.MinimumStockLevel">
-                                <td class="inventory-id text-secondary">@item.Id</td><td class="inventory-name fw-semibold text-dark">@item.ItemName</td><td class="inventory-name text-muted">@(string.IsNullOrWhiteSpace(item.Equipment?.Description) ? "-" : item.Equipment.Description)</td><td class="inventory-number fw-semibold">@item.Quantity</td>
-                                <td class="inventory-actions text-end"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal('@item.Id')"><i class="bi bi-eye"></i></button>@if (Model.CanManageInventory) { <button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal('@item.Id')"><i class="bi bi-pencil-square"></i></button><form method="post" asp-page-handler="DeleteItem" asp-route-id="@item.Id" data-inventory-delete="true" data-inventory-id="@item.Id" class="d-inline"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form> }</td>
+                            <tr data-inventory-id="@item.Id" data-equipment-id="@item.EquipmentId" data-item-name="@item.ItemName" data-description="@item.Equipment?.Description" data-quantity="@item.Quantity" data-stock-level="@item.MinimumStockLevel">
+                                <td class="inventory-id text-secondary">@item.EquipmentId</td><td class="inventory-name fw-semibold text-dark">@item.ItemName</td><td class="inventory-number fw-semibold">@item.Quantity</td>
                             </tr>
                         }
                     }
@@ -121,8 +116,6 @@
 <div class="modal fade" id="editItemModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 640px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Edit Inventory</h5><small class="text-muted">Update stock tracking details</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="UpdateItem" id="editInventoryForm" data-inventory-operation="true"><input type="hidden" asp-for="SelectedItem.Id" id="editItemId" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label class="form-label fw-semibold">Equipment</label><input id="editEquipmentName" class="form-control" readonly /></div><div class="col-12"><label class="form-label fw-semibold">Description</label><input id="editItemDescription" class="form-control" readonly /></div><div class="col-12"><label asp-for="SelectedItem.Quantity" class="form-label fw-semibold">Quantity *</label><input asp-for="SelectedItem.Quantity" id="editQuantity" type="number" min="0" step="1" class="form-control" /><span asp-validation-for="SelectedItem.Quantity" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save Changes</button></div></form></div></div></div>
 
 <div class="modal fade" id="stockInModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In</h5><small class="text-muted">Create one delivery list for multiple equipment items</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockIn" id="stockInForm" data-inventory-operation="true"><input asp-for="StockIn.StockNumber" type="hidden" id="stockInStockNumber" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-md-6"><label class="form-label fw-semibold">Stock Number</label><input id="stockInStockNumberDisplay" class="form-control" value="Generating stock number..." readonly /><span data-valmsg-for="StockIn.StockNumber" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="StockIn.DeliveryDate" class="form-label fw-semibold">Delivery Date *</label><input asp-for="StockIn.DeliveryDate" id="stockInDeliveryDate" type="date" class="form-control" max="@Model.LocalToday.ToString("yyyy-MM-dd")" /><span asp-validation-for="StockIn.DeliveryDate" class="text-danger small"></span></div><div class="col-12"><label asp-for="StockIn.Supplier" class="form-label fw-semibold">Supplier</label><input asp-for="StockIn.Supplier" class="form-control" maxlength="120" /><span asp-validation-for="StockIn.Supplier" class="text-danger small"></span></div><div class="col-md-7"><label class="form-label fw-semibold">Inventory Item *</label><select id="stockInItemId" class="form-select" onchange="updateStockInPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { var description = item.Equipment?.Description ?? string.Empty; var displayName = string.IsNullOrWhiteSpace(description) ? item.ItemName : $"{item.ItemName} - {description}"; <option value="@item.Id" data-name="@item.ItemName" data-description="@description" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@displayName (@item.Quantity)</option> }</select><div class="form-text">Current quantity: <span id="stockInCurrentQuantity">-</span></div></div><div class="col-md-3"><label class="form-label fw-semibold">Quantity *</label><input id="stockInQuantityAdded" type="number" min="1" step="1" class="form-control" oninput="updateStockInPreview()" /></div><div class="col-md-2"><div class="form-label d-none d-md-block">&nbsp;</div><button type="button" class="btn btn-primary w-100" onclick="addStockInDeliveryItem()">Add Item</button></div><div class="col-12"><span data-valmsg-for="StockIn.Items" class="text-danger small"></span><div id="stockInItemMessage" class="text-danger small"></div><div class="table-responsive mt-2"><table class="table align-middle mb-0"><thead><tr><th>Equipment</th><th>Description</th><th style="width: 160px;">Quantity</th><th class="text-end" style="width: 120px;">Actions</th></tr></thead><tbody id="stockInDeliveryItemsBody"><tr id="stockInEmptyRow"><td colspan="4" class="text-muted text-center py-3">No equipment items added.</td></tr></tbody></table></div><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">Total equipment rows: <span id="stockInTotalItems">0</span></small><small class="text-muted">Total delivered quantity: <span id="stockInTotalQuantity">0</span></small></div></div></div><div id="stockInItemsFields"></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" id="saveStockInButton" class="btn btn-primary px-4" disabled>Save Stock In</button></div></form></div></div></div>
-
-<div class="modal fade" id="stockOutModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock Out</h5><small class="text-muted">Decrease inventory quantity</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="StockOut" id="stockOutForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="StockOut.ItemId" class="form-label fw-semibold">Inventory Item *</label><select asp-for="StockOut.ItemId" id="stockOutItemId" class="form-select" onchange="updateStockOutPreview()"><option value="">Select inventory item</option>@foreach (var item in Model.InventoryOptions) { var description = item.Equipment?.Description ?? string.Empty; var displayName = string.IsNullOrWhiteSpace(description) ? item.ItemName : $"{item.ItemName} - {description}"; <option value="@item.Id" data-description="@description" data-quantity="@item.Quantity" data-available-quantity="@(item.Equipment?.AvailableQuantity ?? item.Quantity)">@displayName (@(item.Equipment?.AvailableQuantity ?? item.Quantity) available)</option> }</select><span asp-validation-for="StockOut.ItemId" class="text-danger small"></span><div class="form-text">Available quantity: <span id="stockOutAvailableQuantity">-</span></div></div><div class="col-12"><label asp-for="StockOut.QuantityRemoved" class="form-label fw-semibold">Quantity to Remove *</label><input asp-for="StockOut.QuantityRemoved" id="stockOutQuantityRemoved" type="number" min="1" step="1" class="form-control" oninput="updateStockOutPreview()" /><span asp-validation-for="StockOut.QuantityRemoved" class="text-danger small"></span><div id="stockOutPreviewMessage" class="text-danger small"></div></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Stock Out</button></div></form></div></div></div>
 
 <div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Adjust Stock</h5><small class="text-muted">Update the selected stock transaction and apply inventory changes by quantity difference.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AdjustStock" id="adjustStockForm" data-inventory-operation="true"><input asp-for="Adjustment.TransactionType" type="hidden" id="adjustTransactionType" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="text-danger small mb-3" id="adjustmentPreviewMessage"></div><div class="row g-3 mb-3"><div class="col-md-6"><label asp-for="Adjustment.StockNumber" class="form-label fw-semibold">Stock Number *</label><select asp-for="Adjustment.StockNumber" id="adjustStockNumber" class="form-select" onchange="loadAdjustmentTransaction()"><option value="">Select stock number</option>@foreach (var option in Model.AdjustmentStockNumbers) { <option value="@option.StockNumber" data-type="@option.TransactionType">@option.StockNumber (@option.TransactionDate.ToString("MMM dd, yyyy"))</option> }</select><span asp-validation-for="Adjustment.StockNumber" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.DeliveryDate" class="form-label fw-semibold">Delivery Date *</label><input asp-for="Adjustment.DeliveryDate" id="adjustDeliveryDate" type="date" class="form-control" max="@Model.LocalToday.ToString("yyyy-MM-dd")" /><span asp-validation-for="Adjustment.DeliveryDate" class="text-danger small"></span></div><div class="col-12"><label asp-for="Adjustment.Supplier" class="form-label fw-semibold">Supplier</label><input asp-for="Adjustment.Supplier" id="adjustSupplier" class="form-control" maxlength="120" /><span asp-validation-for="Adjustment.Supplier" class="text-danger small"></span></div></div><div class="row g-3 align-items-end mb-3"><div class="col-md-7"><label class="form-label fw-semibold">Inventory Item</label><select id="adjustItemId" class="form-select"><option value="">Select inventory item</option></select></div><div class="col-md-3"><label class="form-label fw-semibold">Quantity</label><input id="adjustItemQuantity" type="number" min="1" step="1" class="form-control" /></div><div class="col-md-2"><button type="button" class="btn btn-primary w-100" id="addAdjustmentItemButton">Add Item</button></div></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Equipment</th><th>Description</th><th style="width: 160px;">Quantity</th><th class="text-end" style="width: 120px;">Actions</th></tr></thead><tbody id="adjustItemsBody"><tr><td colspan="4" class="text-muted text-center py-3">Select a stock number to load items.</td></tr></tbody></table></div><div id="adjustItemsFields"></div>@if (Model.AdjustmentRequiresAdministratorPin) { <div class="row g-3 mt-1"><div class="col-12"><label asp-for="Adjustment.AdministratorPin" class="form-label fw-semibold">Administrator PIN *</label><input asp-for="Adjustment.AdministratorPin" id="administratorPin" type="password" inputmode="numeric" autocomplete="off" class="form-control" /><span asp-validation-for="Adjustment.AdministratorPin" class="text-danger small"></span></div></div> }</div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Adjustment</button></div></form></div></div></div>
 <div class="modal fade" id="administratorPinModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 520px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Administrator PIN</h5><small class="text-muted">Set or replace the PIN used to authorise employee adjustments</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="SetAdministratorPin" id="administratorPinForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="AdministratorPin.NewPin" class="form-label fw-semibold">New PIN *</label><input asp-for="AdministratorPin.NewPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><span asp-validation-for="AdministratorPin.NewPin" class="text-danger small"></span></div><div class="col-12"><label asp-for="AdministratorPin.ConfirmPin" class="form-label fw-semibold">Confirm PIN *</label><input asp-for="AdministratorPin.ConfirmPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><span asp-validation-for="AdministratorPin.ConfirmPin" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save PIN</button></div></form></div></div></div>
@@ -506,8 +499,9 @@
 
         function updateInventoryOperationOptions(item) {
             if (!item || !item.id) return;
+            upsertInventoryOption(item);
 
-            ['stockInItemId', 'stockOutItemId'].forEach(function (selectId) {
+            ['stockInItemId'].forEach(function (selectId) {
                 var select = document.getElementById(selectId);
                 if (!select) return;
 
@@ -523,15 +517,17 @@
                 option.dataset.name = item.itemName || '';
                 option.dataset.description = item.description || '';
                 var displayName = getEquipmentDisplayName(item.itemName, item.description);
-                option.textContent = selectId === 'stockOutItemId'
-                    ? displayName + ' (' + (item.availableQuantity ?? item.quantity) + ' available)'
-                    : displayName + ' (' + item.quantity + ')';
+                option.textContent = displayName + ' (' + item.quantity + ')';
             });
+            renderStockInItemOptions();
         }
 
         function removeInventoryOperationOptions(itemId) {
             if (!itemId) return;
-            ['stockInItemId', 'stockOutItemId'].forEach(function (selectId) {
+            inventoryOptions = inventoryOptions.filter(function (item) {
+                return String(inventoryOptionValue(item, 'InventoryItemId')) !== String(itemId);
+            });
+            ['stockInItemId'].forEach(function (selectId) {
                 var select = document.getElementById(selectId);
                 if (!select) return;
                 var option = Array.from(select.options).find(function (existing) { return existing.value === itemId; });
@@ -540,9 +536,24 @@
             updateOperationPreviews();
         }
 
+        function upsertInventoryOption(item) {
+            var existingIndex = inventoryOptions.findIndex(function (option) {
+                return String(inventoryOptionValue(option, 'InventoryItemId')) === String(item.id);
+            });
+            var normalized = {
+                InventoryItemId: item.id,
+                EquipmentId: item.equipmentId,
+                EquipmentName: item.itemName || '',
+                Description: item.description || '',
+                Quantity: item.quantity,
+                AvailableQuantity: item.availableQuantity ?? item.quantity
+            };
+            if (existingIndex >= 0) inventoryOptions[existingIndex] = normalized;
+            else inventoryOptions.push(normalized);
+        }
+
         function updateOperationPreviews() {
             updateStockInPreview();
-            updateStockOutPreview();
             renderAdjustmentItems();
         }
 
@@ -625,6 +636,27 @@
                 var display = getEquipmentDisplayName(equipmentName, description);
                 return '<option value="' + escapeHtml(itemId) + '" data-name="' + escapeHtml(equipmentName) + '" data-description="' + escapeHtml(description) + '">' + escapeHtml(display) + '</option>';
             }).join('');
+        }
+
+        function renderStockInItemOptions() {
+            var select = document.getElementById('stockInItemId');
+            if (!select) return;
+            var selectedIds = new Set(stockInDeliveryItems.map(function (item) { return String(item.itemId); }));
+            select.innerHTML = '<option value="">Select inventory item</option>' + inventoryOptions
+                .filter(function (item) {
+                    var itemId = inventoryOptionValue(item, 'InventoryItemId');
+                    return itemId && !selectedIds.has(String(itemId));
+                })
+                .map(function (item) {
+                    var itemId = inventoryOptionValue(item, 'InventoryItemId');
+                    var equipmentName = inventoryOptionValue(item, 'EquipmentName');
+                    var description = inventoryOptionValue(item, 'Description') || '';
+                    var quantity = Number(inventoryOptionValue(item, 'Quantity') || 0);
+                    var availableQuantity = Number(inventoryOptionValue(item, 'AvailableQuantity') || quantity);
+                    var display = getEquipmentDisplayName(equipmentName, description);
+                    return '<option value="' + escapeHtml(itemId) + '" data-name="' + escapeHtml(equipmentName) + '" data-description="' + escapeHtml(description) + '" data-quantity="' + quantity + '" data-available-quantity="' + availableQuantity + '">' + escapeHtml(display + ' (' + quantity + ')') + '</option>';
+                }).join('');
+            updateStockInPreview();
         }
 
         function addAdjustmentItem() {
@@ -736,7 +768,7 @@
                 return;
             }
             if (stockInDeliveryItems.some(function (item) { return item.itemId === itemId; })) {
-                if (message) message.innerText = 'Duplicate equipment rows are not allowed in the same delivery.';
+                if (message) message.innerText = 'This inventory item has already been added to the current Stock In transaction.';
                 return;
             }
 
@@ -750,8 +782,8 @@
 
             select.value = '';
             if (quantityInput) quantityInput.value = '';
-            updateStockInPreview();
             renderStockInDeliveryItems();
+            renderStockInItemOptions();
         }
 
         function changeStockInDeliveryQuantity(itemId, value) {
@@ -765,6 +797,7 @@
         function removeStockInDeliveryItem(itemId) {
             stockInDeliveryItems = stockInDeliveryItems.filter(function (item) { return item.itemId !== itemId; });
             renderStockInDeliveryItems();
+            renderStockInItemOptions();
         }
 
         function clearStockInDeliveryItems() {
@@ -774,6 +807,7 @@
             var message = document.getElementById('stockInItemMessage');
             if (message) message.innerText = '';
             renderStockInDeliveryItems();
+            renderStockInItemOptions();
         }
 
         function renderStockInDeliveryItems() {
@@ -811,6 +845,11 @@
                 if (message) message.innerText = 'Quantity added must be at least 1.';
                 return false;
             }
+            var itemIds = stockInDeliveryItems.map(function (item) { return item.itemId; });
+            if (new Set(itemIds).size !== itemIds.length) {
+                if (message) message.innerText = 'This inventory item has already been added to the current Stock In transaction.';
+                return false;
+            }
 
             var fields = document.getElementById('stockInItemsFields');
             if (!fields) return true;
@@ -819,22 +858,6 @@
                     '<input type="hidden" name="StockIn.Items[' + index + '].QuantityAdded" value="' + item.quantity + '">';
             }).join('');
             return true;
-        }
-
-        function updateStockOutPreview() {
-            var option = selectedInventoryOption('stockOutItemId');
-            var target = document.getElementById('stockOutAvailableQuantity');
-            var input = document.getElementById('stockOutQuantityRemoved');
-            var message = document.getElementById('stockOutPreviewMessage');
-            var available = option && option.value ? Number(option.dataset.availableQuantity || option.dataset.quantity || 0) : 0;
-            if (target) target.innerText = option && option.value ? available : '-';
-
-            if (input) {
-                var requested = input.value === '' ? 0 : Number(input.value);
-                var invalid = option && option.value && requested > available;
-                input.setCustomValidity(invalid ? 'Stock out cannot exceed the available quantity.' : '');
-                if (message) message.innerText = invalid ? 'Stock out cannot exceed the available quantity.' : '';
-            }
         }
 
         function updateAdjustmentPreview() {
@@ -957,26 +980,19 @@
         function renderInventoryRow(item) {
             var row = document.createElement('tr');
             row.dataset.inventoryId = item.id;
+            row.dataset.equipmentId = item.equipmentId || '';
             row.dataset.itemName = item.itemName || '';
             row.dataset.description = item.description || '';
             row.dataset.quantity = item.quantity;
             row.dataset.stockLevel = item.stockLevel;
             row.dataset.referenceNumber = item.referenceNumber || '';
 
-            var tokenInput = document.querySelector('form[data-inventory-operation="true"] input[name="__RequestVerificationToken"]');
-            var token = tokenInput ? tokenInput.value : '';
-            var id = escapeHtml(item.id);
+            var equipmentId = escapeHtml(item.equipmentId || item.id);
             var itemName = escapeHtml(item.itemName);
-            var description = escapeHtml(item.description || '-');
-            var jsId = escapeJavaScriptString(item.id);
-            var encodedId = encodeURIComponent(item.id);
 
-            row.innerHTML = '<td class="inventory-id text-secondary">' + id + '</td>' +
+            row.innerHTML = '<td class="inventory-id text-secondary">' + equipmentId + '</td>' +
                 '<td class="inventory-name fw-semibold text-dark">' + itemName + '</td>' +
-                '<td class="inventory-name text-muted">' + description + '</td>' +
-                '<td class="inventory-number fw-semibold">' + item.quantity + '</td>' +
-                '<td class="inventory-actions text-end"><button type="button" class="action-btn me-2" title="View inventory" onclick="openViewItemModal(\'' + jsId + '\')"><i class="bi bi-eye"></i></button><button type="button" class="action-btn me-2" title="Edit inventory" onclick="openEditItemModal(\'' + jsId + '\')"><i class="bi bi-pencil-square"></i></button><form method="post" action="?handler=DeleteItem&id=' + encodedId + '" data-inventory-delete="true" data-inventory-id="' + id + '" class="d-inline"><input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(token) + '"><button type="submit" class="action-btn action-delete" title="Delete inventory"><i class="bi bi-trash"></i></button></form></td>';
-            row.querySelector('form[data-inventory-delete="true"]').addEventListener('submit', submitInventoryDelete);
+                '<td class="inventory-number fw-semibold">' + item.quantity + '</td>';
             return row;
         }
 
@@ -989,7 +1005,7 @@
 
         function updateStockActionAvailability() {
             var hasInventory = document.querySelectorAll('#inventoryTableBody tr[data-inventory-id]').length > 0;
-            ['stockInAction', 'stockOutAction'].forEach(function (id) {
+            ['stockInAction'].forEach(function (id) {
                 var button = document.getElementById(id);
                 if (button) button.disabled = !hasInventory;
             });
@@ -1002,7 +1018,7 @@
             if (!tableBody) return;
             var rows = tableBody.querySelectorAll('tr[data-inventory-id]');
             if (!rows.length && !tableBody.querySelector('.empty-state')) {
-                tableBody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory items match your current filters.</div></td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="3"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory items match your current filters.</div></td></tr>';
             }
         }
 
@@ -1040,7 +1056,7 @@
         function matchesInventoryFilters(item) {
             var searchInput = document.querySelector('input[name="SearchTerm"]');
             var searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            var searchable = [item.itemName, item.description, item.id, item.referenceNumber].filter(Boolean).join(' ').toLowerCase();
+            var searchable = [item.equipmentId, item.itemName, item.description, item.id, item.referenceNumber].filter(Boolean).join(' ').toLowerCase();
             return !searchTerm || searchable.indexOf(searchTerm) >= 0;
         }
 

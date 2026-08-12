@@ -46,12 +46,4 @@ public class InventoryModel : PageModel
             SearchTerm = InventorySearchTerm
         });
     }
-
-    public async Task<IActionResult> OnGetDeliveryDetails(string deliveryReference, string transactionType, DateTime? asOfDate)
-    {
-        var details = await _stockReportService.GetDeliveryDetailsAsync(deliveryReference, transactionType, asOfDate);
-        return details is null
-            ? NotFound(new { success = false, message = "The selected delivery could not be found." })
-            : new JsonResult(new { success = true, delivery = details });
-    }
 }

@@ -49,9 +49,6 @@ public class InventoryManagementModel : PageModel
     public InventoryStockInForm StockIn { get; set; } = new();
 
     [BindProperty]
-    public InventoryStockOutForm StockOut { get; set; } = new();
-
-    [BindProperty]
     public InventoryAdjustmentForm Adjustment { get; set; } = new();
 
     [BindProperty]
@@ -137,27 +134,6 @@ public class InventoryManagementModel : PageModel
         }
 
         if (isAjax) return StockInOperationResponse(result);
-
-        TempData["ToastMessage"] = result.Message;
-        return RedirectToPage();
-    }
-
-    public IActionResult OnPostStockOut()
-    {
-        if (!CanManageAccess()) return Forbid();
-        RemoveUnrelatedModelStateErrors("StockOut");
-        var isAjax = IsAjaxRequest();
-        if (!ModelState.IsValid)
-            return InvalidSubmission("stockOut", isAjax);
-
-        var result = _inventoryService.StockOut(StockOut, User.Identity?.Name);
-        if (!result.Success)
-        {
-            ModelState.AddModelError("StockOut.QuantityRemoved", result.Message);
-            return InvalidSubmission("stockOut", isAjax);
-        }
-
-        if (isAjax) return OperationResponse(result);
 
         TempData["ToastMessage"] = result.Message;
         return RedirectToPage();
@@ -296,6 +272,7 @@ public class InventoryManagementModel : PageModel
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             filtered = filtered.Where(item =>
                 item.ItemName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                item.EquipmentId.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 ((item.Equipment?.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)) ||
                 item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 historyMatches.Contains(item.Id));
@@ -427,7 +404,7 @@ public class InventoryManagementModel : PageModel
             .GroupBy(itemId => itemId, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(group => group.Count() > 1);
         if (duplicateItem is not null)
-            ModelState.AddModelError("StockIn.Items", "Duplicate equipment rows are not allowed in the same delivery.");
+            ModelState.AddModelError("StockIn.Items", "This inventory item has already been added to the current Stock In transaction.");
     }
 
     private void ValidateAdjustmentTransaction()

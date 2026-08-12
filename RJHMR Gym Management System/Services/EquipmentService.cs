@@ -458,7 +458,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
                 equipment.BrokenQuantity += quantity;
                 SyncInventoryQuantity(equipment);
             },
-            "Equipment marked as broken.");
+            "Equipment marked as broken.",
+            (equipment, brokenQuantity, actor) => AddBrokenStockOutTransaction(equipment, brokenQuantity, actor));
 
     private EquipmentOperationResult ExecuteConditionOperation(
         string id,
@@ -470,7 +471,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         string? createdBy,
         Func<Equipment, string?> validate,
         Action<Equipment> update,
-        string successMessage)
+        string successMessage,
+        Action<Equipment, int, string?>? afterUpdate = null)
     {
         if (quantity <= 0) return Failure("Quantity must be greater than zero.");
 
@@ -485,6 +487,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             if (validationError is not null) return Failure(validationError);
 
             update(equipment);
+            afterUpdate?.Invoke(equipment, quantity, createdBy);
             equipment.UpdateStatusFromInventory();
             if (!equipment.HasValidInventoryTotals) return Failure("The quantity balance would become inconsistent.");
 
@@ -579,6 +582,45 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         if (inventory is null) return;
         inventory.Quantity = equipment.TotalQuantity;
         inventory.UpdatedAt = DateTime.UtcNow;
+    }
+
+    private void AddBrokenStockOutTransaction(Equipment equipment, int quantity, string? userName)
+    {
+        var inventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId && !item.IsDeleted);
+        if (inventory is null) return;
+
+        _db.InventoryTransactions.Add(new InventoryTransaction
+        {
+            InventoryItemId = inventory.Id,
+            InventoryItem = inventory,
+            ItemName = equipment.EquipmentName,
+            Type = "Stock Out",
+            Quantity = quantity,
+            TransactionDate = DateTime.UtcNow,
+            UserName = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim(),
+            ReferenceNumber = GenerateNextInventoryReference("STO", DateTime.UtcNow.Year),
+            Purpose = "Equipment Management",
+            IssuedTo = string.Empty,
+            Remarks = "Equipment marked as Broken.",
+            BalanceAfter = inventory.Quantity
+        });
+    }
+
+    private string GenerateNextInventoryReference(string code, int year)
+    {
+        var prefix = $"{code}-{year}-";
+        var next = _db.InventoryTransactions.AsNoTracking()
+            .Where(item => item.ReferenceNumber.StartsWith(prefix))
+            .Select(item => item.ReferenceNumber)
+            .AsEnumerable()
+            .Select(reference => int.TryParse(reference[prefix.Length..], out var number) ? number : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        var candidate = $"{prefix}{next:D6}";
+        while (_db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
+            candidate = $"{prefix}{++next:D6}";
+        return candidate;
     }
 
     private string GenerateNextId()
