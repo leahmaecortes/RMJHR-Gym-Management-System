@@ -9,7 +9,7 @@ namespace RJHMR_Gym_Management_System.Services;
 
 public sealed class MembershipService : IMembershipService
 {
-    private const string GymName = "RJHMR GYM MANAGEMENT";
+    private const string GymName = "RMJHR GYM MANAGEMENT";
     private const string DefaultPaymentStatus = "Paid";
     private const string DefaultPaymentType = "Cash";
     private const string GCashPaymentType = "GCash";
@@ -340,7 +340,7 @@ public sealed class MembershipService : IMembershipService
             latestPayment?.PaymentType ?? string.Empty,
             current is null ? string.Empty : $"{current.MembershipTypeNameSnapshot} ({current.Status})",
             current?.CreatedAt ?? member.StartDate,
-            current?.CreatedByUserId ?? string.Empty,
+            DisplayStaffName(current?.CreatedByUserId),
             member.IsActive,
             membershipHistory);
     }
@@ -1039,7 +1039,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         item.PlanCategory != MembershipPlanCategories.WalkIn && !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
 
-    private static MembershipReceiptSummary ToReceipt(Member? member, MemberMembership? membership, Payment payment, string previousMembershipType = "")
+    private MembershipReceiptSummary ToReceipt(Member? member, MemberMembership? membership, Payment payment, string previousMembershipType = "")
     {
         var membershipPrice = decimal.Round(membership?.PriceSnapshot ?? payment.PriceSnapshot, 2);
         var amountPaid = decimal.Round(payment.Amount, 2);
@@ -1073,8 +1073,8 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             payment.Status,
             payment.PaymentType,
             payment.GCashReferenceNumber ?? string.Empty,
-            payment.ProcessedByUserId,
-            "Thank you for choosing RJHMR Gym!");
+            DisplayStaffName(payment.ProcessedByUserId),
+            "Thank you for choosing RMJHR Gym!");
     }
 
     private SalesReportRow ToSalesReportRow(Payment payment)
@@ -1100,7 +1100,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             payment.PaymentType,
             payment.GCashReferenceNumber ?? string.Empty,
             payment.Status,
-            payment.ProcessedByUserId);
+            DisplayStaffName(payment.ProcessedByUserId));
     }
 
     private bool IsFirstMemberPayment(Payment payment)
@@ -1263,7 +1263,21 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
 
     private static string DatabaseError(Exception exception) => exception.GetBaseException().Message;
 
-    private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
+    private string DisplayStaffName(string? userName)
+    {
+        if (string.IsNullOrWhiteSpace(userName)) return "System";
+        if (StaffDisplayName.IsKnownAdminAlias(userName) || userName.Trim().Equals("System", StringComparison.OrdinalIgnoreCase))
+            return StaffDisplayName.ForAuditValue(userName);
+
+        var matchedUser = _db.Users.AsNoTracking().FirstOrDefault(user =>
+            user.Username == userName ||
+            user.Email == userName ||
+            user.FullName == userName);
+
+        return StaffDisplayName.ForAuditValue(userName, matchedUser is null ? null : [matchedUser]);
+    }
+
+    private static string UserName(string? userName) => StaffDisplayName.ForAuditValue(userName);
 }
 
 

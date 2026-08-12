@@ -345,7 +345,7 @@ public class InventoryManagementModel : PageModel
             type = transaction.Type,
             quantity = transaction.Quantity,
             transactionDate = transaction.TransactionDate.ToString("MMM dd, yyyy HH:mm"),
-            userName = transaction.UserName,
+            userName = StaffDisplayName.ForInventoryAuditValue(transaction.UserName),
             referenceNumber = transaction.ReferenceNumber,
             remarks = transaction.Remarks,
             balanceAfter = transaction.BalanceAfter

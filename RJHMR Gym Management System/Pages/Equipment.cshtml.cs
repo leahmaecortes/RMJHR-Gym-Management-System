@@ -51,7 +51,7 @@ public class EquipmentModel : PageModel
 
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Add(name, description, categoryId);
+        var result = _equipmentService.Add(name, description, categoryId, User.Identity?.Name);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 

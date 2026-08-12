@@ -119,7 +119,10 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     db.Database.Migrate();
-    var initialAdmin = db.Users.FirstOrDefault(item => item.Username == "leahmaecortes10" || item.Email == "admin@rjhmrgym.com");
+    var initialAdmin = db.Users.FirstOrDefault(item =>
+        item.Username == "leahmaecortes10" ||
+        item.Email == "admin@rmjhrgym.com" ||
+        item.Email == "admin@rjhmrgym.com");
     if (initialAdmin is null)
     {
         var setupAdmin = db.Users.FirstOrDefault(item => item.Username == "admin" && item.FullName == "Attendance Administrator");
@@ -131,11 +134,16 @@ using (var scope = app.Services.CreateScope())
         {
             setupAdmin.FullName = "Leah Mae Cortes";
             setupAdmin.Username = "leahmaecortes10";
-            setupAdmin.Email = "admin@rjhmrgym.com";
+            setupAdmin.Email = "admin@rmjhrgym.com";
             setupAdmin.Password = AttendanceQueueAuthService.HashPassword("Admin@123");
             setupAdmin.Role = "Admin";
             setupAdmin.IsActive = true;
         }
+        db.SaveChanges();
+    }
+    else if (string.Equals(initialAdmin.Email, "admin@rjhmrgym.com", StringComparison.OrdinalIgnoreCase))
+    {
+        initialAdmin.Email = "admin@rmjhrgym.com";
         db.SaveChanges();
     }
 }
@@ -146,7 +154,7 @@ static User CreateInitialAdmin() => new()
 {
     FullName = "Leah Mae Cortes",
     Username = "leahmaecortes10",
-    Email = "admin@rjhmrgym.com",
+    Email = "admin@rmjhrgym.com",
     Password = AttendanceQueueAuthService.HashPassword("Admin@123"),
     Role = "Admin",
     IsActive = true,

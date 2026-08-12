@@ -187,7 +187,7 @@ public sealed class EquipmentService : IEquipmentService
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public EquipmentOperationResult Add(string name, string? description, int categoryId)
+    public EquipmentOperationResult Add(string name, string? description, int categoryId, string? createdBy = null)
     {
         var normalizedName = Normalize(name);
         var normalizedDescription = NormalizeOptionalDescription(description);
@@ -227,7 +227,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             equipment.InitializeInventory(0);
 
             _db.Equipment.Add(equipment);
-            EnsureInventoryRecord(equipment);
+            EnsureInventoryRecord(equipment, createdBy);
             _db.SaveChanges();
             transaction.Commit();
             return Success("Equipment added successfully.", CloneEquipment(equipment));
@@ -500,7 +500,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
                 PreviousStatus = previousStatus,
                 NewStatus = newStatus,
                 Remarks = remarks?.Trim() ?? string.Empty,
-                CreatedBy = string.IsNullOrWhiteSpace(createdBy) ? "System" : createdBy.Trim(),
+                CreatedBy = StaffDisplayName.ForAuditValue(createdBy),
                 CreatedDate = DateTime.UtcNow
             });
 
@@ -529,7 +529,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         transaction.Commit();
     }
 
-    private void EnsureInventoryRecord(Equipment equipment)
+    private void EnsureInventoryRecord(Equipment equipment, string? createdBy = null)
     {
         var existingInventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId);
         if (existingInventory is not null)
@@ -567,7 +567,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Type = "Initial Stock",
             Quantity = 0,
             TransactionDate = DateTime.UtcNow,
-            UserName = "System",
+            UserName = StaffDisplayName.ForInventoryAuditValue(createdBy),
             ReferenceNumber = string.Empty,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -597,7 +597,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Type = "Stock Out",
             Quantity = quantity,
             TransactionDate = DateTime.UtcNow,
-            UserName = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim(),
+            UserName = StaffDisplayName.ForInventoryAuditValue(userName),
             ReferenceNumber = GenerateNextInventoryReference("STO", DateTime.UtcNow.Year),
             Purpose = "Equipment Management",
             IssuedTo = string.Empty,
@@ -754,6 +754,6 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             NewStatus = item.NewStatus,
             Remarks = item.Remarks,
             CreatedDate = item.CreatedDate,
-            CreatedBy = item.CreatedBy
+            CreatedBy = StaffDisplayName.ForAuditValue(item.CreatedBy)
         };
 }

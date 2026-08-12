@@ -570,10 +570,10 @@
         <div class="sidebar p-2">
             <div class="sidebar-main">
                 <div class="sidebar-brand p-3 d-flex align-items-center gap-2 text-white">
-                    <img class="brand-logo" src="~/images/download (1).png" asp-append-version="true" alt="RJHMR Gym Logo" onerror="this.classList.add('d-none');this.nextElementSibling.style.display='flex';" />
+                    <img class="brand-logo" src="~/images/download (1).png" asp-append-version="true" alt="RMJHR Gym Logo" onerror="this.classList.add('d-none');this.nextElementSibling.style.display='flex';" />
                     <span class="brand-logo-fallback" aria-hidden="true"><i class="bi bi-dumbbell"></i></span>
                     <div class="brand-text">
-                        <div class="brand-name">RJHMR GYM</div>
+                        <div class="brand-name">RMJHR GYM</div>
                         <div class="brand-subtitle">MANAGEMENT</div>
                     </div>
                 </div>
@@ -603,7 +603,7 @@
                 </nav>
             </div>
             @{
-                var fullName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Admin";
+                var fullName = RJHMR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "Admin");
                 var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
                 var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
             }

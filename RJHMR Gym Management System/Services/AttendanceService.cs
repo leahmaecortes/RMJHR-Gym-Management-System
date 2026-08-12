@@ -505,7 +505,7 @@ public sealed class AttendanceService : IAttendanceService
             isWalkIn ? "-" : attendance.Member?.MemberCode ?? "-",
             isWalkIn ? "Walk-In" : attendance.Member?.MembershipType ?? "-",
             attendance.CheckInDateTime,
-            attendance.RecordedByUserId ?? "System");
+            DisplayStaffName(attendance.RecordedByUserId));
     }
 
     private static AttendanceConfirmation ToConfirmation(Attendance attendance, string name, string memberCode) => new(
@@ -513,7 +513,7 @@ public sealed class AttendanceService : IAttendanceService
         AttendanceTypes.Display(attendance.AttendanceType),
         memberCode,
         attendance.CheckInDateTime,
-        attendance.RecordedByUserId ?? "System");
+        DisplayStaffName(attendance.RecordedByUserId));
 
     private static AttendanceQueueEntrySummary ToQueueSummary(AttendanceQueueEntry entry) => new(
         entry.Id,
@@ -559,5 +559,7 @@ public sealed class AttendanceService : IAttendanceService
 
     private static string Clean(string? value) => value?.Trim() ?? string.Empty;
 
-    private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
+    private static string DisplayStaffName(string? userName) => StaffDisplayName.ForAuditValue(userName);
+
+    private static string UserName(string? userName) => StaffDisplayName.ForAuditValue(userName);
 }

@@ -104,15 +104,27 @@ public sealed class StockInService : IStockInService
         .OrderByDescending(header => header.CreatedDate)
         .ThenByDescending(header => header.Id)
         .Take(take)
+        .Select(header => new
+        {
+            header.Id,
+            header.StockNumber,
+            header.DeliveryDate,
+            header.Supplier,
+            ItemCount = header.Items.Count,
+            TotalQuantity = header.Items.Sum(item => item.Quantity),
+            header.Remarks,
+            header.CreatedBy
+        })
+        .ToList()
         .Select(header => new StockInDeliverySummary(
             header.Id,
             header.StockNumber,
             header.DeliveryDate,
             header.Supplier,
-            header.Items.Count,
-            header.Items.Sum(item => item.Quantity),
+            header.ItemCount,
+            header.TotalQuantity,
             header.Remarks,
-            header.CreatedBy))
+            StaffDisplayName.ForInventoryAuditValue(header.CreatedBy)))
         .ToList();
 
     public StockInDeliveryDetails? GetDeliveryDetails(string stockNumber)
@@ -120,26 +132,48 @@ public sealed class StockInService : IStockInService
         var normalizedStockNumber = Normalize(stockNumber);
         if (string.IsNullOrWhiteSpace(normalizedStockNumber)) return null;
 
-        return _db.StockInHeaders
+        var header = _db.StockInHeaders
             .AsNoTracking()
             .Where(header => header.StockNumber == normalizedStockNumber)
-            .Select(header => new StockInDeliveryDetails(
+            .Select(header => new
+            {
                 header.StockNumber,
                 header.DeliveryDate,
                 header.Supplier,
                 header.ReferenceNumber,
                 header.Remarks,
                 header.CreatedBy,
-                header.Items
+                Items = header.Items
                     .OrderBy(item => item.EquipmentNameSnapshot)
+                    .Select(item => new
+                    {
+                        item.EquipmentId,
+                        item.EquipmentNameSnapshot,
+                        Description = item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
+                        item.Quantity,
+                        item.BalanceAfter
+                    })
+                    .ToList()
+            })
+            .FirstOrDefault();
+
+        return header is null
+            ? null
+            : new StockInDeliveryDetails(
+                header.StockNumber,
+                header.DeliveryDate,
+                header.Supplier,
+                header.ReferenceNumber,
+                header.Remarks,
+                StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
+                header.Items
                     .Select(item => new StockInDeliveryItemDetails(
                         item.EquipmentId,
                         item.EquipmentNameSnapshot,
-                        item.Equipment == null ? string.Empty : item.Equipment.Description ?? string.Empty,
+                        item.Description,
                         item.Quantity,
                         item.BalanceAfter))
-                    .ToList()))
-            .FirstOrDefault();
+                    .ToList());
     }
 
     private string ValidateForm(InventoryStockInForm form)
@@ -168,7 +202,7 @@ public sealed class StockInService : IStockInService
         Supplier = Normalize(form.Supplier),
         ReferenceNumber = string.Empty,
         Remarks = string.Empty,
-        CreatedBy = createdBy,
+        CreatedBy = StaffDisplayName.ForInventoryAuditValue(createdBy),
         CreatedDate = now,
         LastUpdated = now,
         Status = StockInStatuses.Completed
@@ -197,7 +231,7 @@ public sealed class StockInService : IStockInService
             Type = "Stock In",
             Quantity = quantityAdded,
             TransactionDate = now,
-            UserName = createdBy,
+            UserName = StaffDisplayName.ForInventoryAuditValue(createdBy),
             ReferenceNumber = stockNumber,
             Purpose = string.Empty,
             IssuedTo = string.Empty,

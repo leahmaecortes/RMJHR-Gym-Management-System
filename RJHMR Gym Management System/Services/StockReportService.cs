@@ -91,7 +91,7 @@ public sealed class StockReportService : IStockReportService
                 header.Supplier,
                 header.ReferenceNumber,
                 header.Remarks,
-                header.CreatedBy,
+                StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
                 header.Status))
             .ToList();
     }
@@ -170,7 +170,7 @@ public sealed class StockReportService : IStockReportService
                     string.Empty,
                     first.ReferenceNumber,
                     first.Remarks,
-                    first.UserName,
+                    StaffDisplayName.ForInventoryAuditValue(first.UserName),
                     "Completed");
             })
             .ToList();
@@ -246,7 +246,7 @@ public sealed class StockReportService : IStockReportService
             header.Supplier,
             header.ReferenceNumber,
             header.Remarks,
-            header.CreatedBy,
+            StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
             header.Status,
             header.Items.Select(item =>
             {
@@ -341,7 +341,7 @@ public sealed class StockReportService : IStockReportService
             string.Empty,
             first.ReferenceNumber,
             first.Remarks,
-            first.UserName,
+            StaffDisplayName.ForInventoryAuditValue(first.UserName),
             "Completed",
             transactions.Select(item =>
             {
@@ -792,7 +792,7 @@ public sealed class StockReportService : IStockReportService
                     Math.Max(0, item.BalanceAfter - item.Quantity),
                     item.BalanceAfter,
                     item.Supplier,
-                    item.PerformedBy,
+                    StaffDisplayName.ForInventoryAuditValue(item.PerformedBy),
                     item.Notes)).ToList()));
         }
 
@@ -837,7 +837,7 @@ public sealed class StockReportService : IStockReportService
                 previous,
                 ApplyHistoricalEvent(new HistoricalLedgerEvent(string.Empty, 0, item.InventoryItemId, item.Type, item.Quantity, item.BalanceAfter, item.Remarks, item.TransactionDate, item.TransactionDate, 0), previous),
                 string.Empty,
-                item.UserName,
+                StaffDisplayName.ForInventoryAuditValue(item.UserName),
                 item.Remarks);
         }));
 
@@ -911,7 +911,7 @@ public sealed class StockReportService : IStockReportService
         string remarks)
     {
         var initiator = UserName(userName);
-        var authorizer = string.IsNullOrWhiteSpace(authorisedBy) ? initiator : authorisedBy.Trim();
+        var authorizer = string.IsNullOrWhiteSpace(authorisedBy) ? initiator : StaffDisplayName.ForAuditValue(authorisedBy);
         var auditRemarks = authorizer.Equals(initiator, StringComparison.OrdinalIgnoreCase)
             ? $"{remarks} Authorization: Admin Role."
             : $"{remarks} Authorization: Admin PIN. Authorised by: {authorizer}.";
@@ -1136,7 +1136,7 @@ public sealed class StockReportService : IStockReportService
     }
 
     private static StockReportMutationResult Failure(string message) => new(false, message);
-    private static string UserName(string? userName) => string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
+    private static string UserName(string? userName) => StaffDisplayName.ForInventoryAuditValue(userName);
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
 
     private sealed record HistoricalLedgerEvent(

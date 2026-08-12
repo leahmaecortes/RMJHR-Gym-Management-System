@@ -27,7 +27,7 @@ public interface IEquipmentService
     IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId);
     bool EquipmentExists(string name, string? description, int categoryId, string? excludingId = null);
     bool NameExists(string name, string? excludingId = null);
-    EquipmentOperationResult Add(string name, string? description, int categoryId);
+    EquipmentOperationResult Add(string name, string? description, int categoryId, string? createdBy = null);
     EquipmentOperationResult Update(string id, string name, string? description, int categoryId, int totalQuantity);
     EquipmentOperationResult Delete(string id);
     EquipmentOperationResult SetTotalFromInventory(string id, int totalQuantity);

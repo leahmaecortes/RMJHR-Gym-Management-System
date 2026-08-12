@@ -13,7 +13,7 @@ public class QueueModel : PageModel
 
     public QueueModel(IAttendanceService attendanceService) => _attendanceService = attendanceService;
 
-    public string OperatorName => User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Operator";
+    public string OperatorName => StaffDisplayName.FromClaims(User, "Operator");
 
     public AttendanceQueueState Queue { get; private set; } = new(null, Array.Empty<AttendanceQueueEntrySummary>());
 

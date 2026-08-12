@@ -462,7 +462,7 @@ public sealed class InventoryService : IInventoryService
             Type = type,
             Quantity = Math.Max(0, quantity),
             TransactionDate = DateTime.UtcNow,
-            UserName = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim(),
+            UserName = StaffDisplayName.ForInventoryAuditValue(userName),
             ReferenceNumber = Normalize(referenceNumber),
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -475,7 +475,7 @@ public sealed class InventoryService : IInventoryService
     {
         var label = adjustmentType == "SetExactQuantity" ? "Set exact quantity" : $"{adjustmentType} quantity";
         return usedAdministratorPin
-            ? $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorization: Admin PIN. Authorised by: {authorisedBy}."
+            ? $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorization: Admin PIN. Authorised by: {StaffDisplayName.ForAuditValue(authorisedBy)}."
             : $"{label}. Previous quantity: {previousQuantity}. New quantity: {newQuantity}. Authorization: Admin Role.";
     }
 
