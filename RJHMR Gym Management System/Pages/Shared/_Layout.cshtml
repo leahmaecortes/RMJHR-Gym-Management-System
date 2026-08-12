@@ -39,8 +39,9 @@
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
-            overflow: hidden;
+            overflow: visible;
             transition: width .18s ease;
+            z-index: 20;
         }
 
         .sidebar,
@@ -63,6 +64,13 @@
             overflow: hidden;
         }
 
+        .sidebar-account {
+            flex: 0 0 auto;
+            margin-top: auto;
+            padding: .75rem .65rem .85rem;
+            border-top: 1px solid rgba(255, 255, 255, .18);
+        }
+
         .sidebar-nav {
             min-height: 0;
             display: flex;
@@ -71,11 +79,6 @@
             align-items: stretch;
             gap: .25rem;
             overflow: visible;
-        }
-
-        .sidebar-footer {
-            flex: 0 0 auto;
-            margin-top: auto;
         }
 
         .brand-logo {
@@ -102,8 +105,7 @@
         }
 
         .brand-text,
-        .nav-label,
-        .collapse-label {
+        .nav-label {
             transition: opacity .12s ease, width .18s ease;
         }
 
@@ -117,8 +119,7 @@
         }
 
         .brand-name,
-        .brand-subtitle,
-        .collapse-label {
+        .brand-subtitle {
             white-space: nowrap;
         }
 
@@ -232,29 +233,34 @@
         }
 
         .sidebar-toggle {
-            width: calc(100% - 20px);
-            max-width: calc(100% - 20px);
-            border: 0;
-            background: transparent;
-            color: rgba(255, 255, 255, .78);
-            padding: .72rem 1rem;
+            position: absolute;
+            top: 50%;
+            right: -16px;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            border: 2px solid rgba(255, 255, 255, .72);
+            background: var(--app-sidebar-active-bg);
+            color: #fff;
+            padding: 0;
             display: flex;
             align-items: center;
-            gap: 12px;
-            border-radius: 8px;
-            margin: 2px 10px;
-            text-align: left;
-            transition: background-color .15s ease, padding .18s ease, justify-content .18s ease;
+            justify-content: center;
+            border-radius: 999px;
+            box-shadow: 0 8px 18px rgba(47, 33, 26, .24);
+            z-index: 30;
+            transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease;
         }
 
         .sidebar-toggle i {
-            width: 1.25rem;
-            min-width: 1.25rem;
+            width: auto;
+            min-width: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             text-align: center;
             line-height: 1;
+            font-size: 1rem;
         }
 
         .sidebar-toggle:hover,
@@ -262,7 +268,8 @@
             background: var(--app-sidebar-hover-bg);
             color: #fff;
             outline: 0;
-            box-shadow: 0 0 0 .18rem rgba(255, 255, 255, .18);
+            box-shadow: 0 10px 22px rgba(47, 33, 26, .3), 0 0 0 .18rem rgba(143, 88, 50, .2);
+            transform: translateY(-50%) scale(1.04);
         }
 
         html.sidebar-collapsed .sidebar {
@@ -290,13 +297,8 @@
             margin-top: .25rem !important;
         }
 
-        html.sidebar-collapsed .sidebar-footer {
-            padding: .5rem !important;
-        }
-
         html.sidebar-collapsed .brand-text,
-        html.sidebar-collapsed .nav-label,
-        html.sidebar-collapsed .collapse-label {
+        html.sidebar-collapsed .nav-label {
             opacity: 0;
             width: 0;
             overflow: hidden;
@@ -306,8 +308,7 @@
             display: none;
         }
 
-        html.sidebar-collapsed .sidebar .nav-link,
-        html.sidebar-collapsed .sidebar-toggle {
+        html.sidebar-collapsed .sidebar .nav-link {
             width: 42px;
             max-width: 42px;
             height: 42px;
@@ -319,8 +320,7 @@
             margin: 0;
         }
 
-        html.sidebar-collapsed .sidebar .nav-link i,
-        html.sidebar-collapsed .sidebar-toggle i {
+        html.sidebar-collapsed .sidebar .nav-link i {
             margin: 0;
             font-size: 1.1rem;
         }
@@ -469,11 +469,26 @@
             text-align: left;
         }
 
+        .sidebar-account .profile-trigger {
+            width: 100%;
+            color: #fff;
+            padding: .55rem .5rem;
+            gap: .65rem;
+        }
+
         .profile-trigger:hover,
         .profile-trigger:focus {
             background: var(--rjhmr-primary-soft);
             outline: 0;
             box-shadow: 0 0 0 0.18rem rgba(143, 88, 50, 0.18);
+        }
+
+        .sidebar-account .profile-trigger:hover,
+        .sidebar-account .profile-trigger:focus,
+        .sidebar-account .profile-trigger.show {
+            background: var(--app-sidebar-hover-bg);
+            color: #fff;
+            box-shadow: 0 0 0 .18rem rgba(255, 255, 255, .14);
         }
 
         .profile-avatar {
@@ -496,6 +511,11 @@
             box-shadow: 0 14px 32px rgba(47, 33, 26, 0.14);
             padding: 0;
             overflow: hidden;
+        }
+
+        .sidebar-account .profile-menu {
+            margin-bottom: .45rem !important;
+            min-width: 220px;
         }
 
         .profile-menu-header {
@@ -523,10 +543,23 @@
             outline: 0;
         }
 
-        @@media (max-width: 575.98px) {
-            .profile-name {
-                display: none;
-            }
+        html.sidebar-collapsed .sidebar-account {
+            padding: .65rem .5rem .75rem;
+        }
+
+        html.sidebar-collapsed .sidebar-account .profile-trigger {
+            width: 42px;
+            height: 42px;
+            justify-content: center;
+            padding: 0;
+            margin: 0 auto;
+            gap: 0;
+        }
+
+        html.sidebar-collapsed .sidebar-account .profile-name,
+        html.sidebar-collapsed .sidebar-account .profile-trigger .bi-chevron-down,
+        html.sidebar-collapsed .sidebar-account .profile-trigger .bi-chevron-up {
+            display: none;
         }
 
     </style>
@@ -569,11 +602,36 @@
                     }
                 </nav>
             </div>
-            <div class="sidebar-footer p-2">
-                <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-expanded="true" title="Collapse sidebar">
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="collapse-label">Collapse</span>
-                </button>
+            @{
+                var fullName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Admin";
+                var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
+                var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
+            }
+            <div class="sidebar-account">
+                <div class="dropup profile-dropdown">
+                    <button class="profile-trigger dropdown-toggle" type="button" id="sidebarProfileMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
+                        <span class="profile-avatar">@initial</span>
+                        <span class="profile-name">
+                            <span class="fw-bold d-block" style="font-size: 0.88rem;">@fullName</span>
+                            <span class="d-block" style="font-size: 0.74rem; color: rgba(255,255,255,.72);">@role</span>
+                        </span>
+                        <i class="bi bi-chevron-down small ms-auto" aria-hidden="true"></i>
+                    </button>
+                    <div class="dropdown-menu profile-menu" aria-labelledby="sidebarProfileMenu">
+                        <div class="profile-menu-header">
+                            <div class="fw-bold">@fullName</div>
+                            <div class="small text-muted">@role</div>
+                        </div>
+                        <div class="dropdown-divider m-0"></div>
+                        <form method="post" asp-page="/Logout" class="m-0">
+                            <button type="submit" class="profile-logout"><i class="bi bi-box-arrow-right"></i>Logout</button>
+                        </form>
+                    </div>
+                </div>
             </div>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-expanded="true" title="Collapse sidebar" aria-label="Collapse sidebar">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
         </div>
 
         <div class="app-content flex-grow-1 d-flex flex-column">
@@ -628,31 +686,6 @@
                             </div>
                         </div>
                     </div>
-                    @{
-                        var fullName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "Admin";
-                        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
-                        var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
-                    }
-                    <div class="dropdown profile-dropdown">
-                        <button class="profile-trigger dropdown-toggle" type="button" id="adminProfileMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
-                            <span class="profile-avatar">@initial</span>
-                            <span class="profile-name">
-                                <span class="fw-bold d-block" style="font-size: 0.9rem;">@fullName</span>
-                                <span class="text-muted d-block" style="font-size: 0.75rem;">@role</span>
-                            </span>
-                            <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
-                        </button>
-                        <div class="dropdown-menu dropdown-menu-end profile-menu" aria-labelledby="adminProfileMenu">
-                            <div class="profile-menu-header">
-                                <div class="fw-bold">@fullName</div>
-                                <div class="small text-muted">@role</div>
-                            </div>
-                            <div class="dropdown-divider m-0"></div>
-                            <form method="post" asp-page="/Logout" class="m-0">
-                                <button type="submit" class="profile-logout"><i class="bi bi-box-arrow-right"></i>Logout</button>
-                            </form>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -668,10 +701,10 @@
         document.querySelectorAll('.profile-dropdown').forEach(function (dropdown) {
             const icon = dropdown.querySelector('.profile-trigger .bi-chevron-down, .profile-trigger .bi-chevron-up');
             dropdown.addEventListener('shown.bs.dropdown', function () {
-                if (icon) icon.className = 'bi bi-chevron-up small text-muted';
+                if (icon) icon.className = 'bi bi-chevron-up small ms-auto';
             });
             dropdown.addEventListener('hidden.bs.dropdown', function () {
-                if (icon) icon.className = 'bi bi-chevron-down small text-muted';
+                if (icon) icon.className = 'bi bi-chevron-down small ms-auto';
             });
         });
 
@@ -680,7 +713,6 @@
             if (!toggle) return;
             const root = document.documentElement;
             const icon = toggle.querySelector('i');
-            const label = toggle.querySelector('.collapse-label');
 
             function applySidebarState(collapsed) {
                 root.classList.toggle('sidebar-collapsed', collapsed);
@@ -688,7 +720,6 @@
                 toggle.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
                 toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
                 if (icon) icon.className = collapsed ? 'bi bi-chevron-right' : 'bi bi-chevron-left';
-                if (label) label.textContent = collapsed ? 'Expand' : 'Collapse';
             }
 
             applySidebarState(root.classList.contains('sidebar-collapsed'));
