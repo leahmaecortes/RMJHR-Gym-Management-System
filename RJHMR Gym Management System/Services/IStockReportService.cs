@@ -98,6 +98,7 @@ public sealed record InventoryReportSummary(
 
 public sealed record InventoryReportItemRow(
     string InventoryId,
+    string EquipmentId,
     string EquipmentName,
     string Description,
     int CurrentQuantity,

@@ -404,6 +404,7 @@ public sealed class StockReportService : IStockReportService
 
                 return new InventoryReportItemRow(
                     item.Id,
+                    item.EquipmentId,
                     item.Equipment?.EquipmentName ?? item.ItemName,
                     item.Equipment?.Description ?? string.Empty,
                     item.Quantity,
@@ -736,6 +737,7 @@ public sealed class StockReportService : IStockReportService
         {
             query = query.Where(item =>
                 item.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                item.EquipmentId.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 (item.Equipment?.EquipmentName ?? item.ItemName).Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 (item.Equipment?.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase));
         }

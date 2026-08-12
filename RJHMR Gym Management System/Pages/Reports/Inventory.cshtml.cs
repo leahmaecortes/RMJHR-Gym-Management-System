@@ -11,21 +11,6 @@ public class InventoryModel : PageModel
     public InventoryModel(IStockReportService stockReportService) => _stockReportService = stockReportService;
 
     [BindProperty(SupportsGet = true)]
-    public DateTime? InventoryDateFrom { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public DateTime? InventoryDateTo { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public string InventoryItemId { get; set; } = string.Empty;
-
-    [BindProperty(SupportsGet = true)]
-    public string InventoryTransactionType { get; set; } = string.Empty;
-
-    [BindProperty(SupportsGet = true)]
-    public string InventoryStockStatus { get; set; } = string.Empty;
-
-    [BindProperty(SupportsGet = true)]
     public string InventorySearchTerm { get; set; } = string.Empty;
 
     public InventoryReportResult InventoryReport { get; private set; } = new(
@@ -38,11 +23,6 @@ public class InventoryModel : PageModel
     {
         InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
         {
-            DateFrom = InventoryDateFrom,
-            DateTo = InventoryDateTo,
-            InventoryItemId = InventoryItemId,
-            TransactionType = InventoryTransactionType,
-            StockStatus = InventoryStockStatus,
             SearchTerm = InventorySearchTerm
         });
     }

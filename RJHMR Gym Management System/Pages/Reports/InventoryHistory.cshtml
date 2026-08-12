@@ -1,0 +1,87 @@
+@page "/Reports/Inventory/History"
+@model RJHMR_Gym_Management_System.Pages.Reports.InventoryHistoryModel
+@{
+    ViewData["Title"] = "Inventory History";
+    var equipment = Model.Equipment;
+}
+
+<partial name="_ReportStyles" />
+
+<div class="reports-shell">
+    <div class="reports-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="reports-chip mb-3"><i class="bi bi-clock-history"></i>Inventory History</div>
+            <h2 class="fw-bold mb-2">Inventory History@(equipment is null ? string.Empty : $" - {equipment.EquipmentName}")</h2>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">Equipment ID: @Model.EquipmentId</p>
+        </div>
+    </div>
+
+    <partial name="_ReportNav" />
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between gap-3 align-items-start">
+            <div>
+                <a asp-page="/Reports/Inventory" class="btn btn-light px-3 mb-3"><i class="bi bi-arrow-left me-2"></i>Back to Inventory Report</a>
+                <div class="section-heading mb-2">Selected Equipment</div>
+                <div class="fw-bold text-dark">@equipment?.EquipmentName</div>
+                <div class="text-muted small">Equipment ID: @equipment?.EquipmentId</div>
+                <div class="text-muted small">Current Quantity: @equipment?.Quantity</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="section-heading mb-3">History Filters</div>
+        <form method="get" class="row g-3 align-items-end">
+            <input type="hidden" asp-for="EquipmentId" />
+            <div class="col-xl-3 col-lg-4"><label asp-for="DateFrom" class="form-label fw-semibold">Date From</label><input asp-for="DateFrom" type="date" class="form-control filter-input" /></div>
+            <div class="col-xl-3 col-lg-4"><label asp-for="DateTo" class="form-label fw-semibold">Date To</label><input asp-for="DateTo" type="date" class="form-control filter-input" /></div>
+            <div class="col-xl-3 col-lg-4">
+                <label asp-for="TransactionType" class="form-label fw-semibold">Transaction Type</label>
+                <select asp-for="TransactionType" class="form-select filter-select">
+                    <option value="">All Types</option>
+                    <option>Initial Stock</option>
+                    <option>Stock In</option>
+                    <option>Stock Out</option>
+                    <option value="Adjust Stock">Adjustment</option>
+                    <option>Inventory Edited</option>
+                </select>
+            </div>
+            <div class="col-xl-3 col-lg-12 d-flex gap-2 justify-content-xl-end">
+                <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
+                <a asp-page="/Reports/InventoryHistory" asp-route-equipmentId="@Model.EquipmentId" class="btn btn-light px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="panel-card table-shell">
+        <div class="table-responsive">
+            <table class="table reports-table align-middle m-0" style="min-width: 1040px;">
+                <thead><tr><th>Date and Time</th><th>Type</th><th class="text-center">Qty</th><th class="text-center">Previous</th><th class="text-center">New</th><th>Supplier</th><th>Performed By</th><th>Notes</th></tr></thead>
+                <tbody>
+                    @if (!Model.InventoryReport.Movements.Any())
+                    {
+                        <tr><td colspan="8"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory history matches your filters.</div></td></tr>
+                    }
+                    else
+                    {
+                        foreach (var movement in Model.InventoryReport.Movements)
+                        {
+                            var badgeClass = movement.TransactionType == "Stock In" || movement.TransactionType == "Initial Stock" ? "history-in" : movement.TransactionType == "Stock Out" ? "history-out" : "history-adjust";
+                            <tr>
+                                <td><div class="fw-semibold">@movement.TransactionDate.ToString("MMM dd, yyyy")</div><small class="text-muted">@movement.TransactionDate.ToString("h:mm tt")</small></td>
+                                <td><span class="history-badge @badgeClass">@movement.TransactionType</span></td>
+                                <td class="text-center">@movement.Quantity</td>
+                                <td class="text-center">@movement.PreviousQuantity</td>
+                                <td class="text-center">@movement.NewQuantity</td>
+                                <td>@(string.IsNullOrWhiteSpace(movement.Supplier) ? "-" : movement.Supplier)</td>
+                                <td>@movement.PerformedBy</td>
+                                <td class="text-truncate" title="@movement.Notes">@(string.IsNullOrWhiteSpace(movement.Notes) ? "-" : movement.Notes)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
