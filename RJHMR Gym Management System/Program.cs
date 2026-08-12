@@ -18,6 +18,7 @@ builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IAttendanceQueueAuthService, AttendanceQueueAuthService>();
 builder.Services.AddScoped<IAdminAuthService, AttendanceQueueAuthService>();
 builder.Services.AddScoped<INotificationSummaryService, NotificationSummaryService>();
+builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services
     .AddAuthentication(options =>
     {
@@ -102,12 +103,6 @@ app.Use(async (context, next) =>
         path.StartsWithSegments("/favicon.ico");
 
     if (!isPublicPath && context.User.Identity?.IsAuthenticated != true)
-    {
-        context.Response.Redirect("/Login");
-        return;
-    }
-
-    if (!isPublicPath && !context.User.IsInRole("Admin"))
     {
         context.Response.Redirect("/Login");
         return;

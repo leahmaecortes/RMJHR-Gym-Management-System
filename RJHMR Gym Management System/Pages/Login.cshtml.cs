@@ -24,7 +24,7 @@ public class LoginModel : PageModel
 
     public IActionResult OnGet()
     {
-        if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin")) return RedirectToPage("/Members");
+        if (User.Identity?.IsAuthenticated == true) return RedirectToPage("/Members");
         SetNoCache();
         return Page();
     }

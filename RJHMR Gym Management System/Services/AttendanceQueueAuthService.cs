@@ -64,11 +64,17 @@ public sealed class AttendanceQueueAuthService : IAttendanceQueueAuthService, IA
 
     public AttendanceQueueLoginResult ValidateAdminCredentials(string? usernameOrEmail, string? password)
     {
-        var result = ValidateCredentials(usernameOrEmail, password);
-        if (!result.Success || result.User is null) return result;
-        return string.Equals(result.User.Role, "Admin", StringComparison.OrdinalIgnoreCase)
-            ? result
-            : new(false, "Only an active Admin account can access the management system.");
+        var normalizedUsername = usernameOrEmail?.Trim() ?? string.Empty;
+        var submittedPassword = password ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedUsername) || string.IsNullOrWhiteSpace(submittedPassword))
+            return new(false, "Username and password are required.");
+
+        var user = _db.Users.AsNoTracking()
+            .SingleOrDefault(item => (item.Username == normalizedUsername || item.Email == normalizedUsername) && item.IsActive);
+        if (user is null || !VerifyPassword(submittedPassword, user.Password))
+            return new(false, "Invalid username or password.");
+
+        return new(true, string.Empty, user);
     }
 
     public static string HashPassword(string password)
@@ -78,7 +84,7 @@ public sealed class AttendanceQueueAuthService : IAttendanceQueueAuthService, IA
         return $"PBKDF2-SHA256${PasswordIterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(key)}";
     }
 
-    private static bool VerifyPassword(string submittedPassword, string storedPassword)
+    public static bool VerifyPassword(string submittedPassword, string storedPassword)
     {
         if (!storedPassword.StartsWith("PBKDF2-SHA256$", StringComparison.Ordinal))
             return string.Equals(storedPassword, submittedPassword, StringComparison.Ordinal);

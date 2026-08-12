@@ -1,0 +1,103 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using RJHMR_Gym_Management_System.Services;
+
+namespace RJHMR_Gym_Management_System.Pages;
+
+public class UserManagementModel : PageModel
+{
+    private readonly IUserManagementService _userManagementService;
+
+    public UserManagementModel(IUserManagementService userManagementService) => _userManagementService = userManagementService;
+
+    [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string RoleFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
+
+    [BindProperty] public CreateUserAccountForm NewUser { get; set; } = new() { Role = "Employee", IsActive = true };
+    [BindProperty] public UserAccountForm EditUser { get; set; } = new();
+    [BindProperty] public ResetUserPasswordForm ResetPassword { get; set; } = new();
+
+    public IReadOnlyList<UserAccountSummary> Users { get; private set; } = Array.Empty<UserAccountSummary>();
+
+    [TempData] public string? StatusMessage { get; set; }
+    [TempData] public bool IsErrorMessage { get; set; }
+
+    public IActionResult OnGet()
+    {
+        if (!IsAdmin()) return Forbid();
+        ResolvePageState();
+        return Page();
+    }
+
+    public IActionResult OnPostAddUser()
+    {
+        if (!IsAdmin()) return Forbid();
+        RemoveUnrelatedModelStateErrors(nameof(NewUser));
+        if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true);
+
+        var result = _userManagementService.CreateUser(NewUser);
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostUpdateUser()
+    {
+        if (!IsAdmin()) return Forbid();
+        RemoveUnrelatedModelStateErrors(nameof(EditUser));
+        if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true);
+
+        var result = _userManagementService.UpdateUser(EditUser, CurrentUserId());
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostToggleStatus(int id, bool isActive)
+    {
+        if (!IsAdmin()) return Forbid();
+        var result = _userManagementService.SetUserActive(id, isActive, CurrentUserId());
+        return ResultResponse(result);
+    }
+
+    public IActionResult OnPostResetPassword()
+    {
+        if (!IsAdmin()) return Forbid();
+        RemoveUnrelatedModelStateErrors(nameof(ResetPassword));
+        if (!ModelState.IsValid) return PageWithMessage("Please correct the password reset details.", true);
+
+        var result = _userManagementService.ResetPassword(ResetPassword);
+        return ResultResponse(result);
+    }
+
+    private IActionResult ResultResponse(UserManagementResult result)
+    {
+        if (!result.Success) return PageWithMessage(result.Message, true);
+
+        StatusMessage = result.Message;
+        IsErrorMessage = false;
+        return RedirectToPage();
+    }
+
+    private IActionResult PageWithMessage(string message, bool isError)
+    {
+        StatusMessage = message;
+        IsErrorMessage = isError;
+        ResolvePageState();
+        return Page();
+    }
+
+    private void ResolvePageState()
+    {
+        Users = _userManagementService.GetUsers(SearchTerm, RoleFilter, StatusFilter);
+    }
+
+    private bool IsAdmin() => User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+
+    private int CurrentUserId() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+
+    private void RemoveUnrelatedModelStateErrors(string propertyPrefix)
+    {
+        foreach (var key in ModelState.Keys.Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase)).ToList())
+            ModelState.Remove(key);
+    }
+}
