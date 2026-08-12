@@ -197,6 +197,39 @@
                     color: var(--app-sidebar-text);
                 }
 
+        .sidebar-submenu {
+            display: flex;
+            flex-direction: column;
+            gap: .15rem;
+            margin: -.1rem 10px .2rem 10px;
+            padding-left: 2.05rem;
+        }
+
+        .sidebar-submenu .nav-sublink {
+            color: rgba(255, 255, 255, .82);
+            display: flex;
+            align-items: center;
+            gap: .45rem;
+            min-height: 34px;
+            padding: .45rem .65rem;
+            border-radius: 8px;
+            font-size: .86rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color .15s ease, color .15s ease;
+        }
+
+        .sidebar-submenu .nav-sublink:hover,
+        .sidebar-submenu .nav-sublink.active {
+            background-color: var(--app-sidebar-active-bg);
+            color: #fff;
+        }
+
+        .sidebar-submenu .nav-sublink i {
+            font-size: .55rem;
+            line-height: 1;
+        }
+
         .sidebar-toggle {
             width: calc(100% - 20px);
             max-width: calc(100% - 20px);
@@ -266,6 +299,10 @@
             opacity: 0;
             width: 0;
             overflow: hidden;
+        }
+
+        html.sidebar-collapsed .sidebar-submenu {
+            display: none;
         }
 
         html.sidebar-collapsed .sidebar .nav-link,
@@ -414,7 +451,14 @@
                 </div>
 
                 <nav class="nav flex-column mt-2 sidebar-nav">
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Members") || Context.Request.Path == "/" || Context.Request.Path == "/Index" ? "active" : "")" asp-page="/Members" title="Members"><i class="bi bi-people"></i><span class="nav-label">Members</span></a>
+                    @{
+                        var isMembersArea = Context.Request.Path.StartsWithSegments("/Members") || Context.Request.Path == "/" || Context.Request.Path == "/Index";
+                        var isMembershipTypesPage = Context.Request.Path.StartsWithSegments("/Members/MembershipTypes");
+                    }
+                    <a class="nav-link @(isMembersArea ? "active" : "")" asp-page="/Members" title="Members"><i class="bi bi-people"></i><span class="nav-label">Members</span></a>
+                    <div class="sidebar-submenu" aria-label="Members submenu">
+                        <a class="nav-sublink @(isMembershipTypesPage ? "active" : "")" asp-page="/MembershipTypes" title="Membership Types"><i class="bi bi-circle-fill"></i><span>Membership Types</span></a>
+                    </div>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Attendance") ? "active" : "")" asp-page="/Attendance" title="Attendance"><i class="bi bi-clipboard-check"></i><span class="nav-label">Attendance</span></a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Payments") ? "active" : "")" asp-page="/Payments" title="Payments"><i class="bi bi-credit-card"></i><span class="nav-label">Payments</span></a>
                     <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Equipment") ? "active" : "")" asp-page="/Equipment" title="Equipment Management">

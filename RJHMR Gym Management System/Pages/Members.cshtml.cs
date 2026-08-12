@@ -14,20 +14,13 @@ public class MembersModel : PageModel
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? MembershipTypeFilter { get; set; }
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
-    [BindProperty(SupportsGet = true)] public string TypeSearchTerm { get; set; } = string.Empty;
-    [BindProperty(SupportsGet = true)] public string TypeStatusFilter { get; set; } = string.Empty;
-    [BindProperty(SupportsGet = true)] public string TypeCategoryFilter { get; set; } = string.Empty;
-    [BindProperty(SupportsGet = true)] public string TypeSortBy { get; set; } = string.Empty;
 
     [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new() { StartDate = DateTime.Today };
     [BindProperty] public MemberEditForm EditMember { get; set; } = new();
-    [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
-    [BindProperty] public WalkInRateForm WalkInRateForm { get; set; } = new();
 
     public MembershipManagementData MemberData { get; private set; } = null!;
     public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
-    public bool CanManageMembershipTypes => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin");
 
     [TempData] public string? StatusMessage { get; set; }
 
@@ -65,41 +58,6 @@ public class MembersModel : PageModel
     public IActionResult OnPostDeleteMember(int id)
     {
         var result = _membershipService.DeleteMember(id, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
-    public IActionResult OnPostAddMembershipType()
-    {
-        if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.AddMembershipType(MembershipTypeForm, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
-    public IActionResult OnPostUpdateMembershipType()
-    {
-        if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.UpdateMembershipType(MembershipTypeForm, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
-    public IActionResult OnPostUpdateWalkInRate()
-    {
-        if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.UpdateWalkInRate(WalkInRateForm, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
-    public IActionResult OnPostToggleMembershipType(int id, bool isActive, string? rowVersion)
-    {
-        if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.SetMembershipTypeActive(id, isActive, rowVersion, User.Identity?.Name);
-        return ResultResponse(result);
-    }
-
-    public IActionResult OnPostDeleteMembershipType(int id)
-    {
-        if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.DeleteMembershipType(id);
         return ResultResponse(result);
     }
 
@@ -145,7 +103,6 @@ public class MembersModel : PageModel
         success = true,
         message,
         members = MemberData.Members.Select(ToMember),
-        membershipTypes = MemberData.MembershipTypes.Select(ToMembershipType),
         activeMembershipTypes = ActiveMembershipTypes.Select(ToMembershipType),
         activeSubscriptionMembershipTypes = ActiveSubscriptionMembershipTypes.Select(ToMembershipType),
         receipt = payload is MembershipReceiptSummary receipt ? ToReceipt(receipt) : null,
