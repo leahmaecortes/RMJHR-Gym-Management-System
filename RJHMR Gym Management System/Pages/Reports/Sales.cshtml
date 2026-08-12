@@ -1,0 +1,151 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.Reports.SalesModel
+@{
+    ViewData["Title"] = "Sales Report";
+}
+
+<partial name="_ReportStyles" />
+
+<div class="reports-shell">
+    <div class="reports-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="reports-chip mb-3"><i class="bi bi-receipt"></i>Reports</div>
+            <h2 class="fw-bold mb-2">Sales Report</h2>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View completed membership, renewal, and walk-in payments.</p>
+        </div>
+    </div>
+
+    <partial name="_ReportNav" />
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="section-heading mb-3">Sales Report Filters</div>
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesDateFrom" class="form-label fw-semibold">Date From</label><input asp-for="SalesDateFrom" type="date" class="form-control filter-input" /></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesDateTo" class="form-label fw-semibold">Date To</label><input asp-for="SalesDateTo" type="date" class="form-control filter-input" /></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesPaymentType" class="form-label fw-semibold">Payment Type</label><select asp-for="SalesPaymentType" class="form-select filter-select"><option value="">All Types</option><option>Registration</option><option>Renewal</option><option>Walk-In</option></select></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesMembershipTypeId" class="form-label fw-semibold">Plan</label><select asp-for="SalesMembershipTypeId" class="form-select filter-select"><option value="">All Plans</option>@foreach (var type in Model.MembershipTypes) { <option value="@type.Id">@type.Name</option> }</select></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesPaymentMethod" class="form-label fw-semibold">Method</label><select asp-for="SalesPaymentMethod" class="form-select filter-select"><option value="">All Methods</option><option>Cash</option><option>GCash</option></select></div>
+            <div class="col-xl-2 col-lg-4"><label asp-for="SalesStatus" class="form-label fw-semibold">Status</label><select asp-for="SalesStatus" class="form-select filter-select"><option value="">Completed</option><option>Paid</option><option>Voided</option><option>Cancelled</option></select></div>
+            <div class="col-xl-8 col-lg-8">
+                <label asp-for="SalesSearchTerm" class="form-label fw-semibold">Search Receipt or Customer</label>
+                <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="SalesSearchTerm" class="form-control search-input" placeholder="Search receipt, member ID, member name, or walk-in customer..." /></div>
+            </div>
+            <div class="col-xl-4 col-lg-4 d-flex gap-2 justify-content-xl-end">
+                <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
+                <a asp-page="/Reports/Sales" class="btn btn-light px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Total Sales</div><div class="fs-4 fw-bold">&#8369;@Model.SalesReport.TotalSales.ToString("N2")</div></div></div>
+        <div class="col-md"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Transactions</div><div class="fs-4 fw-bold">@Model.SalesReport.CompletedTransactions</div></div></div>
+        <div class="col-md"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Registration Sales</div><div class="fs-4 fw-bold">&#8369;@Model.SalesReport.RegistrationSales.ToString("N2")</div></div></div>
+        <div class="col-md"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Renewal Sales</div><div class="fs-4 fw-bold">&#8369;@Model.SalesReport.RenewalSales.ToString("N2")</div></div></div>
+        <div class="col-md"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Walk-In Sales</div><div class="fs-4 fw-bold">&#8369;@Model.SalesReport.WalkInSales.ToString("N2")</div></div></div>
+    </div>
+
+    <div class="panel-card table-shell mb-4">
+        <div class="table-responsive">
+            <table class="table reports-table align-middle m-0" style="min-width: 1320px;">
+                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>GCash Ref</th><th>Status</th><th>Cashier</th><th>Action</th></tr></thead>
+                <tbody>
+                    @if (!Model.SalesReport.Rows.Any())
+                    {
+                        <tr><td colspan="15"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
+                    }
+                    else
+                    {
+                        foreach (var sale in Model.SalesReport.Rows)
+                        {
+                            <tr>
+                                <td class="fw-bold text-dark">@sale.ReceiptNumber</td>
+                                <td><div class="fw-semibold">@sale.TransactionDate.ToString("MMM dd, yyyy")</div><small class="text-muted">@sale.TransactionDate.ToString("h:mm tt")</small></td>
+                                <td>@sale.PaymentType</td>
+                                <td class="fw-semibold">@sale.CustomerName</td>
+                                <td>@sale.MemberCode</td>
+                                <td>@sale.MembershipPlan</td>
+                                <td class="text-end">&#8369;@sale.Amount.ToString("N2")</td>
+                                <td class="text-end">&#8369;@sale.AmountPaid.ToString("N2")</td>
+                                <td class="text-end">&#8369;@sale.CashReceived.ToString("N2")</td>
+                                <td class="text-end">&#8369;@sale.ChangeAmount.ToString("N2")</td>
+                                <td>@sale.PaymentMethod</td>
+                                <td>@(string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
+                                <td>@sale.PaymentStatus</td>
+                                <td>@sale.ProcessedBy</td>
+                                <td><button type="button" class="action-btn" title="View receipt" data-sales-receipt data-payment-id="@sale.PaymentId"><i class="bi bi-receipt"></i></button></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="salesReceiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 px-4 pt-4"><div><h5 class="modal-title fw-bold">Sales Receipt</h5><small class="text-muted">Historical payment receipt.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body px-4">
+                <div class="receipt-print-area border rounded-3 p-3" style="max-width:420px;margin:0 auto;background:#fff;color:#111;font-family:Consolas,'Courier New',monospace;font-size:.9rem;line-height:1.35;">
+                    <div class="text-center fw-bold" data-sales-receipt-field="gymName"></div>
+                    <div class="text-center">Sales Receipt</div>
+                    <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
+                    <div class="receipt-row"><span>Receipt No:</span><span data-sales-receipt-field="receiptNumber"></span></div>
+                    <div class="receipt-row"><span>Transaction No:</span><span data-sales-receipt-field="transactionNumber"></span></div>
+                    <div class="receipt-row"><span>Date:</span><span data-sales-receipt-field="transactionDate"></span></div>
+                    <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
+                    <div class="receipt-row"><span>Customer:</span><span data-sales-receipt-field="memberName"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="contactNumber"><span>Contact:</span><span data-sales-receipt-field="contactNumber"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="memberCode"><span>Member ID:</span><span data-sales-receipt-field="memberCode"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="previousMembershipType"><span>Previous Membership:</span><span data-sales-receipt-field="previousMembershipType"></span></div>
+                    <div class="receipt-row"><span>Plan:</span><span data-sales-receipt-field="membershipType"></span></div>
+                    <div class="receipt-row"><span>Duration:</span><span data-sales-receipt-field="membershipDuration"></span></div>
+                    <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
+                    <div class="receipt-row"><span>Amount Due:</span><span data-sales-receipt-money="totalAmount"></span></div>
+                    <div class="receipt-row"><span>Amount Paid:</span><span data-sales-receipt-money="amountPaid"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="showCashDetails"><span>Cash Received:</span><span data-sales-receipt-money="cashReceived"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="showCashDetails"><span>Change:</span><span data-sales-receipt-money="change"></span></div>
+                    <div class="receipt-row"><span>Status:</span><span data-sales-receipt-field="paymentStatus"></span></div>
+                    <div class="receipt-row"><span>Method:</span><span data-sales-receipt-field="paymentMethod"></span></div>
+                    <div class="receipt-row" data-sales-receipt-row="gCashReferenceNumber"><span>GCash Reference No.:</span><span data-sales-receipt-field="gCashReferenceNumber"></span></div>
+                    <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
+                    <div class="receipt-row"><span>Processed By:</span><span data-sales-receipt-field="cashierName"></span></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary px-4" onclick="window.print()">Print</button></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-sales-receipt]').forEach(function (button) {
+                button.addEventListener('click', function () { openSalesReceipt(button.dataset.paymentId); });
+            });
+        });
+
+        function money(value) {
+            return '₱' + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function openSalesReceipt(paymentId) {
+            fetch('?handler=Receipt&paymentId=' + encodeURIComponent(paymentId))
+                .then(function (response) {
+                    if (!response.ok) throw new Error('receipt');
+                    return response.json();
+                })
+                .then(function (data) {
+                    var receipt = data.receipt;
+                    if (!receipt) throw new Error('missing');
+                    document.querySelectorAll('[data-sales-receipt-field]').forEach(function (el) { el.textContent = receipt[el.dataset.salesReceiptField] || ''; });
+                    document.querySelectorAll('[data-sales-receipt-money]').forEach(function (el) { el.textContent = money(receipt[el.dataset.salesReceiptMoney]); });
+                    document.querySelectorAll('[data-sales-receipt-row]').forEach(function (el) { var value = receipt[el.dataset.salesReceiptRow]; el.classList.toggle('d-none', !value); });
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('salesReceiptModal')).show();
+                })
+                .catch(function () { alert('Receipt could not be loaded. Please refresh and try again.'); });
+        }
+    </script>
+}

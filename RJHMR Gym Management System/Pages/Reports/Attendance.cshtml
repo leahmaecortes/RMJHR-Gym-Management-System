@@ -1,0 +1,95 @@
+@page
+@model RJHMR_Gym_Management_System.Pages.Reports.AttendanceModel
+@{
+    ViewData["Title"] = "Attendance Report";
+}
+
+<partial name="_ReportStyles" />
+
+<div class="reports-shell">
+    <div class="reports-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="reports-chip mb-3"><i class="bi bi-calendar-check"></i>Reports</div>
+            <h2 class="fw-bold mb-2">Attendance Report</h2>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View recorded member and walk-in attendance outside of the operational queue.</p>
+        </div>
+    </div>
+
+    <partial name="_ReportNav" />
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="mb-3">
+            <div>
+                <div class="section-heading mb-1">Attendance Report Filters</div>
+                <div class="text-muted small">Members and Walk-Ins checked in on the selected date.</div>
+            </div>
+        </div>
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-xl-3 col-lg-6">
+                <label asp-for="AttendanceDate" class="form-label fw-semibold">Attendance Date</label>
+                <input asp-for="AttendanceDate" type="date" class="form-control filter-input" />
+            </div>
+            <div class="col-xl-4 col-lg-6">
+                <label asp-for="AttendanceSearchTerm" class="form-label fw-semibold">Name or Member ID</label>
+                <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="AttendanceSearchTerm" class="form-control search-input" placeholder="Search attendance..." /></div>
+            </div>
+            <div class="col-xl-3 col-lg-6">
+                <label asp-for="AttendanceType" class="form-label fw-semibold">Attendance Type</label>
+                <select asp-for="AttendanceType" class="form-select filter-select">
+                    <option value="">All Types</option>
+                    <option value="Member">Member</option>
+                    <option value="WalkIn">Walk-In</option>
+                </select>
+            </div>
+            <div class="col-xl-2 col-lg-6 d-flex gap-2 justify-content-xl-end">
+                <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
+                <a asp-page="/Reports/Attendance" class="btn btn-light px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Total Attendance</div><div class="fs-4 fw-bold">@Model.AttendanceReport.TotalAttendance</div></div></div>
+        <div class="col-md-4"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Members</div><div class="fs-4 fw-bold">@Model.AttendanceReport.MemberTotal</div></div></div>
+        <div class="col-md-4"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Walk-Ins</div><div class="fs-4 fw-bold">@Model.AttendanceReport.WalkInTotal</div></div></div>
+    </div>
+
+    <div class="panel-card table-shell">
+        <div class="table-responsive">
+            <table class="table reports-table align-middle m-0">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Member ID</th>
+                        <th>Membership Type</th>
+                        <th>Date</th>
+                        <th>Time In</th>
+                        <th>Recorded By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.AttendanceReport.Rows.Any())
+                    {
+                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No attendance records match your filters.</div></td></tr>
+                    }
+                    else
+                    {
+                        foreach (var row in Model.AttendanceReport.Rows)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@row.Name</td>
+                                <td>@row.AttendanceType</td>
+                                <td>@row.MemberCode</td>
+                                <td>@row.MembershipType</td>
+                                <td>@row.CheckInDateTime.ToString("MMM dd, yyyy")</td>
+                                <td>@row.CheckInDateTime.ToString("h:mm tt")</td>
+                                <td>@row.RecordedBy</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

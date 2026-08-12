@@ -44,7 +44,7 @@
             </div>
             @if (User?.Identity?.IsAuthenticated == true)
             {
-                <form method="post" asp-page="/Attendance/Logout" class="m-0">
+                <form method="post" asp-page="/Attendance/Queue" asp-page-handler="Exit" class="m-0">
                     <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-right me-1"></i>Exit Attendance Queue</button>
                 </form>
             }

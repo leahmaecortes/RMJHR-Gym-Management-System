@@ -83,7 +83,7 @@ app.Use(async (context, next) =>
             return;
         }
 
-        if (!path.StartsWithSegments("/Attendance/Queue") && !path.StartsWithSegments("/Attendance/Logout"))
+        if (!path.StartsWithSegments("/Attendance/Queue") && !path.StartsWithSegments("/Attendance/Logout") && !path.StartsWithSegments("/Logout"))
         {
             context.Response.Redirect("/Attendance/Queue");
             return;
@@ -92,6 +92,7 @@ app.Use(async (context, next) =>
 
     var isPublicPath =
         path.StartsWithSegments("/Login") ||
+        path.StartsWithSegments("/Logout") ||
         path.StartsWithSegments("/Error") ||
         path.StartsWithSegments("/Attendance") ||
         path.StartsWithSegments("/css") ||

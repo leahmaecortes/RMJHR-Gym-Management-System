@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RJHMR_Gym_Management_System.Services;
@@ -99,6 +100,14 @@ public class QueueModel : PageModel
     {
         if (!AttendanceQueueAuth.IsQueueUser(User)) return Unauthorized();
         return ResultResponse(_attendanceService.CancelQueueEntry(queueEntryId, OperatorName));
+    }
+
+    public async Task<IActionResult> OnPostExitAsync()
+    {
+        await HttpContext.SignOutAsync(AttendanceQueueAuth.Scheme);
+        await HttpContext.SignOutAsync(AdminAuth.Scheme);
+        SetNoCache();
+        return RedirectToPage("/Login");
     }
 
     private IActionResult ResultResponse(AttendanceOperationResult result)

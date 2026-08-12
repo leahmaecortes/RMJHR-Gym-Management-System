@@ -11,6 +11,7 @@ public class LogoutModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
+        await HttpContext.SignOutAsync(AttendanceQueueAuth.Scheme);
         await HttpContext.SignOutAsync(AdminAuth.Scheme);
         Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
         Response.Headers.Pragma = "no-cache";

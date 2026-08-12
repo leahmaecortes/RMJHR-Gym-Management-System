@@ -5,5 +5,13 @@ namespace RJHMR_Gym_Management_System.Pages;
 
 public class IndexModel : PageModel
 {
-    public IActionResult OnGet() => RedirectToPage("/Members");
+    public IActionResult OnGet()
+    {
+        if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+        {
+            return RedirectToPage("/Members");
+        }
+
+        return RedirectToPage("/Login");
+    }
 }

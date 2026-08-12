@@ -1,0 +1,11 @@
+@{
+    var path = Context.Request.Path;
+}
+
+<div class="panel-card p-2 mb-4">
+    <div class="report-subnav">
+        <a class="report-tab @(path.StartsWithSegments("/Reports/Sales") ? "active" : "")" asp-page="/Reports/Sales"><i class="bi bi-receipt"></i>Sales Report</a>
+        <a class="report-tab @(path.StartsWithSegments("/Reports/Inventory") ? "active" : "")" asp-page="/Reports/Inventory"><i class="bi bi-box-seam"></i>Inventory Report</a>
+        <a class="report-tab @(path.StartsWithSegments("/Reports/Attendance") ? "active" : "")" asp-page="/Reports/Attendance"><i class="bi bi-calendar-check"></i>Attendance Report</a>
+    </div>
+</div>
