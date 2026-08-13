@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
-using RJHMR_Gym_Management_System.Services;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -30,7 +30,7 @@ builder.Services
     {
         options.LoginPath = "/Login";
         options.AccessDeniedPath = "/Login";
-        options.Cookie.Name = "RJHMR.Admin";
+        options.Cookie.Name = "RMJHR.Admin";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.SlidingExpiration = true;
@@ -40,7 +40,7 @@ builder.Services
     {
         options.LoginPath = "/Attendance/Login";
         options.AccessDeniedPath = "/Attendance/Login";
-        options.Cookie.Name = "RJHMR.AttendanceQueue";
+        options.Cookie.Name = "RMJHR.AttendanceQueue";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.SlidingExpiration = true;
@@ -121,8 +121,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     var initialAdmin = db.Users.FirstOrDefault(item =>
         item.Username == "leahmaecortes10" ||
-        item.Email == "admin@rmjhrgym.com" ||
-        item.Email == "admin@rjhmrgym.com");
+        item.Email == "admin@rmjhrgym.com");
     if (initialAdmin is null)
     {
         var setupAdmin = db.Users.FirstOrDefault(item => item.Username == "admin" && item.FullName == "Attendance Administrator");
@@ -139,11 +138,6 @@ using (var scope = app.Services.CreateScope())
             setupAdmin.Role = "Admin";
             setupAdmin.IsActive = true;
         }
-        db.SaveChanges();
-    }
-    else if (string.Equals(initialAdmin.Email, "admin@rjhmrgym.com", StringComparison.OrdinalIgnoreCase))
-    {
-        initialAdmin.Email = "admin@rmjhrgym.com";
         db.SaveChanges();
     }
 }

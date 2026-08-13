@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace RJHMR_Gym_Management_System.Data.Migrations
+namespace RMJHR_Gym_Management_System.Data.Migrations
 {
     [Migration("202608090003_AddAttendanceQueueEntries")]
     public partial class AddAttendanceQueueEntries : Migration

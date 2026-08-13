@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using RJHMR_Gym_Management_System.Services;
+using RMJHR_Gym_Management_System.Services;
 
-namespace RJHMR_Gym_Management_System.Pages.Attendance;
+namespace RMJHR_Gym_Management_System.Pages.Attendance;
 
 [Authorize(AuthenticationSchemes = AttendanceQueueAuth.Scheme)]
 public class QueueModel : PageModel

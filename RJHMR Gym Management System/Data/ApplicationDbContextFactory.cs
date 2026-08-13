@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 
-namespace RJHMR_Gym_Management_System.Data;
+namespace RMJHR_Gym_Management_System.Data;
 
 public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
 {
@@ -10,7 +10,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
     {
         var basePath = Directory.GetCurrentDirectory();
         if (!File.Exists(Path.Combine(basePath, "appsettings.json")))
-            basePath = Path.Combine(basePath, "RJHMR Gym Management System");
+            basePath = Path.Combine(basePath, "RMJHR Gym Management System");
 
         var configuration = new ConfigurationBuilder()
             .SetBasePath(basePath)

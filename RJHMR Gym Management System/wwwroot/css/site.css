@@ -25,18 +25,18 @@ html {
   --app-text-secondary: #76685F;
   --app-border: #E3D7CE;
 
-  --rjhmr-primary: var(--app-primary);
-  --rjhmr-primary-hover: var(--app-primary-hover);
-  --rjhmr-primary-dark: var(--app-primary-active);
-  --rjhmr-primary-deep: var(--app-primary-active);
-  --rjhmr-primary-soft: var(--app-primary-soft);
-  --rjhmr-primary-soft-hover: #E8D8CC;
-  --rjhmr-page-bg: var(--app-page-bg);
-  --rjhmr-page-bg-accent: #EFE1D7;
-  --rjhmr-border: var(--app-border);
-  --rjhmr-text: var(--app-text-primary);
-  --rjhmr-muted: var(--app-text-secondary);
-  --rjhmr-shadow: rgba(143, 88, 50, 0.18);
+  --rmjhr-primary: var(--app-primary);
+  --rmjhr-primary-hover: var(--app-primary-hover);
+  --rmjhr-primary-dark: var(--app-primary-active);
+  --rmjhr-primary-deep: var(--app-primary-active);
+  --rmjhr-primary-soft: var(--app-primary-soft);
+  --rmjhr-primary-soft-hover: #E8D8CC;
+  --rmjhr-page-bg: var(--app-page-bg);
+  --rmjhr-page-bg-accent: #EFE1D7;
+  --rmjhr-border: var(--app-border);
+  --rmjhr-text: var(--app-text-primary);
+  --rmjhr-muted: var(--app-text-secondary);
+  --rmjhr-shadow: rgba(143, 88, 50, 0.18);
 }
 
 @media (min-width: 768px) {
@@ -59,18 +59,18 @@ body {
 }
 
 .btn-primary {
-  background-color: var(--rjhmr-primary);
-  border-color: var(--rjhmr-primary);
+  background-color: var(--rmjhr-primary);
+  border-color: var(--rmjhr-primary);
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
-  background-color: var(--rjhmr-primary-hover);
-  border-color: var(--rjhmr-primary-hover);
+  background-color: var(--rmjhr-primary-hover);
+  border-color: var(--rmjhr-primary-hover);
 }
 
 .bg-primary {
-  background-color: var(--rjhmr-primary) !important;
+  background-color: var(--rmjhr-primary) !important;
 }
 
 @page {

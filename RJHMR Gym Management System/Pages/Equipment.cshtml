@@ -1,17 +1,17 @@
 @page
-@model RJHMR_Gym_Management_System.Pages.EquipmentModel
+@model RMJHR_Gym_Management_System.Pages.EquipmentModel
 @{
     ViewData["Title"] = "Equipment Management";
 }
 
 <style>
     .equipment-page { width: 100%; padding: 2rem clamp(1rem, 3vw, 2.5rem); }
-    .equipment-banner { background: #8F5832; background-color: #8F5832; background-image: none; border-radius: 1rem; color: white; padding: 1.75rem 2rem; box-shadow: 0 12px 30px var(--rjhmr-shadow); }
+    .equipment-banner { background: #8F5832; background-color: #8F5832; background-image: none; border-radius: 1rem; color: white; padding: 1.75rem 2rem; box-shadow: 0 12px 30px var(--rmjhr-shadow); }
     .equipment-card, .equipment-panel { border: 0; border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(15, 23, 42, .06); }
     .equipment-card { padding: 1.25rem 1.35rem; min-height: 116px; }
     .equipment-icon { width: 46px; height: 46px; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; }
-    .icon-blue { color: var(--rjhmr-primary); background: var(--rjhmr-primary-soft); } .icon-green { color: #16a34a; background: #f0fdf4; }
-    .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; } .icon-violet { color: var(--rjhmr-primary-dark); background: var(--rjhmr-primary-soft); }
+    .icon-blue { color: var(--rmjhr-primary); background: var(--rmjhr-primary-soft); } .icon-green { color: #16a34a; background: #f0fdf4; }
+    .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; } .icon-violet { color: var(--rmjhr-primary-dark); background: var(--rmjhr-primary-soft); }
     .equipment-table { table-layout: auto; }
     .equipment-table th {
         color: #64748b;
@@ -30,15 +30,15 @@
         vertical-align: middle;
         line-height: 1.2;
     }
-    .equipment-table tbody tr { cursor: pointer; transition: background .15s ease; } .equipment-table tbody tr:hover { background: var(--rjhmr-page-bg); }
+    .equipment-table tbody tr { cursor: pointer; transition: background .15s ease; } .equipment-table tbody tr:hover { background: var(--rmjhr-page-bg); }
     .equipment-table tbody tr { border-bottom: 1px solid #f1f5f9; }
-    .action-btn { width: 34px; height: 34px; border: 0; border-radius: .6rem; color: var(--rjhmr-primary); background: var(--rjhmr-primary-soft); } .action-btn:hover { background: var(--rjhmr-primary-soft-hover); }
+    .action-btn { width: 34px; height: 34px; border: 0; border-radius: .6rem; color: var(--rmjhr-primary); background: var(--rmjhr-primary-soft); } .action-btn:hover { background: var(--rmjhr-primary-soft-hover); }
     .action-delete { color: #dc2626; background: #fef2f2; } .action-delete:hover { background: #fee2e2; }
     .action-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: .5rem; flex-wrap: nowrap; white-space: nowrap; }
     .empty-state { color: #94a3b8; text-align: center; padding: 3.5rem 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; }
     .search-box { position: relative; } .search-box i { position: absolute; left: 1rem; top: .75rem; color: #94a3b8; } .search-box input { padding-left: 2.7rem; border-radius: .75rem; }
     .condition-badge { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .4rem .7rem; font-size: .78rem; font-weight: 600; }
-    .condition-good { color: #166534; background: #dcfce7; } .condition-repair { color: #92400e; background: #fef3c7; } .condition-damaged { color: #991b1b; background: #fee2e2; } .condition-broken { color: var(--rjhmr-primary-dark); background: var(--rjhmr-primary-soft); }
+    .condition-good { color: #166534; background: #dcfce7; } .condition-repair { color: #92400e; background: #fef3c7; } .condition-damaged { color: #991b1b; background: #fee2e2; } .condition-broken { color: var(--rmjhr-primary-dark); background: var(--rmjhr-primary-soft); }
 </style>
 
 <div class="equipment-page">

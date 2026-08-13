@@ -1,7 +1,7 @@
 using System.Security.Claims;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public static class StaffDisplayName
 {
@@ -9,13 +9,13 @@ public static class StaffDisplayName
     [
         "admin",
         "rmjhr",
-        "rjhmr",
+        "rmjhr",
         "rmjhr admin",
-        "rjhmr admin",
+        "rmjhr admin",
         "leahmaecortes10",
         "leah mae cortes",
         "admin@rmjhrgym.com",
-        "admin@rjhmrgym.com"
+        "admin@rmjhrgym.com"
     ];
 
     public static string FromClaims(ClaimsPrincipal? user, string fallback = "User")

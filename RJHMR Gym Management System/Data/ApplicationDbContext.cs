@@ -1,7 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
-using RJHMR_Gym_Management_System.Models;
+using Microsoft.EntityFrameworkCore;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Data;
+namespace RMJHR_Gym_Management_System.Data;
 
 public class ApplicationDbContext : DbContext
 {

@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using RJHMR_Gym_Management_System.Models;
-using RJHMR_Gym_Management_System.Services;
-using InventoryItemModel = RJHMR_Gym_Management_System.Models.InventoryItem;
+using RMJHR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Services;
+using InventoryItemModel = RMJHR_Gym_Management_System.Models.InventoryItem;
 
-namespace RJHMR_Gym_Management_System.Pages;
+namespace RMJHR_Gym_Management_System.Pages;
 
 public class InventoryManagementModel : PageModel
 {

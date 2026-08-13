@@ -1,7 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
-using RJHMR_Gym_Management_System.Models;
+using System.ComponentModel.DataAnnotations;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed record MembershipTypeSummary(
     int Id,

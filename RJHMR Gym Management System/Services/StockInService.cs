@@ -1,10 +1,10 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class StockInService : IStockInService
 {
@@ -244,7 +244,7 @@ public sealed class StockInService : IStockInService
         await _db.Database.ExecuteSqlRawAsync(@"
 DECLARE @lockResult int;
 EXEC @lockResult = sys.sp_getapplock
-    @Resource = N'RJHMR.StockInNumberGeneration',
+    @Resource = N'RMJHR.StockInNumberGeneration',
     @LockMode = N'Exclusive',
     @LockOwner = N'Transaction',
     @LockTimeout = 10000;

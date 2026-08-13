@@ -1,10 +1,10 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class InventoryService : IInventoryService
 {

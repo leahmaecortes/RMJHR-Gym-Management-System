@@ -2,10 +2,10 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class EquipmentService : IEquipmentService
 {
@@ -205,7 +205,7 @@ public sealed class EquipmentService : IEquipmentService
             _db.Database.ExecuteSqlRaw(@"
 DECLARE @lockResult int;
 EXEC @lockResult = sys.sp_getapplock
-    @Resource = N'RJHMR.EquipmentIdGeneration',
+    @Resource = N'RMJHR.EquipmentIdGeneration',
     @LockMode = N'Exclusive',
     @LockOwner = N'Transaction',
     @LockTimeout = 10000;

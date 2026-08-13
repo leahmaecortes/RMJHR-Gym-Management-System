@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed record UserAccountSummary(
     int Id,

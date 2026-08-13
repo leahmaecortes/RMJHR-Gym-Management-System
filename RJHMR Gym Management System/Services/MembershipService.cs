@@ -1,11 +1,11 @@
-﻿using System.Data;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class MembershipService : IMembershipService
 {
@@ -977,7 +977,7 @@ public sealed class MembershipService : IMembershipService
     private void AcquireMemberCodeGenerationLock() => _db.Database.ExecuteSqlRaw(@"
 DECLARE @lockResult int;
 EXEC @lockResult = sys.sp_getapplock
-    @Resource = N'RJHMR.MemberCodeGeneration',
+    @Resource = N'RMJHR.MemberCodeGeneration',
     @LockMode = N'Exclusive',
     @LockOwner = N'Transaction',
     @LockTimeout = 10000;
@@ -985,7 +985,7 @@ IF @lockResult < 0 THROW 51002, 'Member ID generation is busy.', 1;");
 
     private void AcquireRenewalLock(int memberId)
     {
-        var lockName = $"RJHMR.MemberRenewal.{memberId}";
+        var lockName = $"RMJHR.MemberRenewal.{memberId}";
         _db.Database.ExecuteSqlInterpolated($@"
 DECLARE @lockResult int;
 EXEC @lockResult = sys.sp_getapplock

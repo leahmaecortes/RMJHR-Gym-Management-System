@@ -1,4 +1,4 @@
-namespace RJHMR_Gym_Management_System.Models;
+namespace RMJHR_Gym_Management_System.Models;
 
 public static class InventoryStockStatus
 {

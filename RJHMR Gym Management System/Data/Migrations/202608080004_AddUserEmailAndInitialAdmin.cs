@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace RJHMR_Gym_Management_System.Data.Migrations;
+namespace RMJHR_Gym_Management_System.Data.Migrations;
 
 [Migration("202608080004_AddUserEmailAndInitialAdmin")]
 public partial class AddUserEmailAndInitialAdmin : Migration
@@ -15,7 +15,7 @@ public partial class AddUserEmailAndInitialAdmin : Migration
 
             EXEC(N'
                 UPDATE dbo.Users
-                SET Email = CONCAT(N''user'', Id, N''@rjhmrgym.local'')
+                SET Email = CONCAT(N''user'', Id, N''@rmjhrgym.local'')
                 WHERE Email IS NULL OR LTRIM(RTRIM(Email)) = N'''';
             ');
 

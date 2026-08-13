@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using RJHMR_Gym_Management_System.Services;
+using RMJHR_Gym_Management_System.Services;
 
-namespace RJHMR_Gym_Management_System.Pages.Reports;
+namespace RMJHR_Gym_Management_System.Pages.Reports;
 
 public class SalesModel : PageModel
 {

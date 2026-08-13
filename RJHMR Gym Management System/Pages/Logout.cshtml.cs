@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using RJHMR_Gym_Management_System.Services;
+using RMJHR_Gym_Management_System.Services;
 
-namespace RJHMR_Gym_Management_System.Pages;
+namespace RMJHR_Gym_Management_System.Pages;
 
 public class LogoutModel : PageModel
 {

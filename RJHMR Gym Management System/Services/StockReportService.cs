@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using RJHMR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Data;
 using System.Text.RegularExpressions;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class StockReportService : IStockReportService
 {

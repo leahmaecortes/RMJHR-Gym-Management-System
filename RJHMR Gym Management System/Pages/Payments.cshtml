@@ -1,37 +1,37 @@
 @page
-@model RJHMR_Gym_Management_System.Pages.PaymentsModel
+@model RMJHR_Gym_Management_System.Pages.PaymentsModel
 @{
     ViewData["Title"] = "Payments";
-    var currentStaffDisplayName = RJHMR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "System");
+    var currentStaffDisplayName = RMJHR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "System");
 }
 
 <style>
     .payments-shell { width: 100%; padding: 2rem clamp(1rem,3vw,2.5rem); }
-    .payments-hero { background: #8F5832; color: #fff; border-radius: 1rem; padding: 1.75rem 2rem; box-shadow: 0 12px 30px var(--rjhmr-shadow); }
+    .payments-hero { background: #8F5832; color: #fff; border-radius: 1rem; padding: 1.75rem 2rem; box-shadow: 0 12px 30px var(--rmjhr-shadow); }
     .panel-card { border: 0; border-radius: 1rem; background: #fff; box-shadow: 0 5px 18px rgba(15,23,42,.06); }
     .search-box { position: relative; }
     .search-box i { position: absolute; left: 1rem; top: .75rem; color: #94a3b8; }
     .search-box input { padding-left: 2.7rem; border-radius: .75rem; }
     .member-result { width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: .85rem; padding: .85rem 1rem; text-align: left; margin-bottom: .5rem; }
-    .member-result:hover, .member-result.active { border-color: var(--rjhmr-primary); background: var(--rjhmr-primary-soft); }
+    .member-result:hover, .member-result.active { border-color: var(--rmjhr-primary); background: var(--rmjhr-primary-soft); }
     .receipt-paper { max-width: 420px; margin: 0 auto; background: #fff; color: #111; font-family: Consolas,'Courier New',monospace; font-size: .9rem; line-height: 1.35; }
     .receipt-line { border-top: 1px dashed #555; margin: .9rem 0; }
     .receipt-row { display: flex; justify-content: space-between; gap: 1rem; }
     .receipt-row span:last-child { text-align: right; font-weight: 700; }
     .payment-tabs .nav-link {
         min-height: 44px;
-        border: 1px solid var(--rjhmr-border);
+        border: 1px solid var(--rmjhr-border);
         border-radius: .75rem;
         background: #fff;
-        color: var(--rjhmr-primary);
+        color: var(--rmjhr-primary);
         font-weight: 700;
         padding: .65rem 1rem;
         transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
     }
     .payment-tabs .nav-link:hover {
-        border-color: var(--rjhmr-primary);
-        background: var(--rjhmr-primary-soft);
-        color: var(--rjhmr-primary-dark);
+        border-color: var(--rmjhr-primary);
+        background: var(--rmjhr-primary-soft);
+        color: var(--rmjhr-primary-dark);
     }
     .payment-tabs .nav-link:focus-visible {
         outline: 0;
@@ -39,8 +39,8 @@
     }
     .payment-tabs .nav-link.active,
     .payment-tabs .show > .nav-link {
-        border-color: var(--rjhmr-primary);
-        background: var(--rjhmr-primary);
+        border-color: var(--rmjhr-primary);
+        background: var(--rmjhr-primary);
         color: #fff;
         box-shadow: 0 8px 18px rgba(143, 88, 50, .18);
     }

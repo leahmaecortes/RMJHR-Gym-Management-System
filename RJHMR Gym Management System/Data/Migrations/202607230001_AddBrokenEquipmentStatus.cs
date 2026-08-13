@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using RJHMR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Data;
 
 #nullable disable
 
-namespace RJHMR_Gym_Management_System.Data.Migrations;
+namespace RMJHR_Gym_Management_System.Data.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
 [Migration("202607230001_AddBrokenEquipmentStatus")]

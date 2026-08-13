@@ -4,7 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>RJHMR_Gym_Management_System</RootNamespace>
+    <RootNamespace>RMJHR_Gym_Management_System</RootNamespace>
+    <AssemblyName>RMJHR Gym Management System</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

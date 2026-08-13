@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using RJHMR_Gym_Management_System.Data;
-using RJHMR_Gym_Management_System.Models;
+using RMJHR_Gym_Management_System.Data;
+using RMJHR_Gym_Management_System.Models;
 
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class AttendanceService : IAttendanceService
 {

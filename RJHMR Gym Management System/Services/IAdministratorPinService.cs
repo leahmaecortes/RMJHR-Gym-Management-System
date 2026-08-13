@@ -1,4 +1,4 @@
-namespace RJHMR_Gym_Management_System.Services;
+namespace RMJHR_Gym_Management_System.Services;
 
 public sealed record AdministratorPinResult(bool Success, string Message, string AuthorisedBy = "");
 

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
-namespace RJHMR_Gym_Management_System.Pages;
+namespace RMJHR_Gym_Management_System.Pages;
 
 // Compatibility endpoint for the original /Inventory route. The persistent
 // implementation lives at /InventoryManagement; keeping this redirect avoids

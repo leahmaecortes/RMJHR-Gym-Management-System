@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace RJHMR_Gym_Management_System.Models;
+namespace RMJHR_Gym_Management_System.Models;
 
 public class WalkInTransaction
 {
