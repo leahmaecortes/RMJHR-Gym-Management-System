@@ -24,7 +24,7 @@ public class LoginModel : PageModel
 
     public IActionResult OnGet()
     {
-        if (User.Identity?.IsAuthenticated == true) return RedirectToPage("/Members");
+        if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin")) return RedirectToPage("/Continue");
         SetNoCache();
         return Page();
     }
@@ -58,7 +58,7 @@ public class LoginModel : PageModel
             ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
         });
 
-        return RedirectToPage("/Members");
+        return RedirectToPage("/Continue");
     }
 
     private void SetNoCache()

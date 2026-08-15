@@ -7,7 +7,7 @@ namespace RMJHR_Gym_Management_System.Pages.Attendance;
 
 public class LogoutModel : PageModel
 {
-    public IActionResult OnGet() => RedirectToPage("/Attendance/Login");
+    public IActionResult OnGet() => RedirectToPage("/Login");
 
     public async Task<IActionResult> OnPostAsync()
     {

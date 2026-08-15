@@ -38,8 +38,8 @@ builder.Services
     })
     .AddCookie(AttendanceQueueAuth.Scheme, options =>
     {
-        options.LoginPath = "/Attendance/Login";
-        options.AccessDeniedPath = "/Attendance/Login";
+        options.LoginPath = "/Login";
+        options.AccessDeniedPath = "/Login";
         options.Cookie.Name = "RMJHR.AttendanceQueue";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;

@@ -19,7 +19,7 @@ public class QueueModel : PageModel
 
     public IActionResult OnGet()
     {
-        if (!AttendanceQueueAuth.IsQueueUser(User)) return RedirectToPage("/Attendance/Login");
+        if (!AttendanceQueueAuth.IsQueueUser(User)) return RedirectToPage("/Login");
         SetNoCache();
         Queue = _attendanceService.GetQueueState();
         return Page();

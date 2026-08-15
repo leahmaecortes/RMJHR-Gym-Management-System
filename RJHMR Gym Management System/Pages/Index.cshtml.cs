@@ -9,7 +9,7 @@ public class IndexModel : PageModel
     {
         if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
         {
-            return RedirectToPage("/Members");
+            return RedirectToPage("/Continue");
         }
 
         return RedirectToPage("/Login");

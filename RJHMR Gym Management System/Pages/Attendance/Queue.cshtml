@@ -139,7 +139,7 @@ cancelServingButton.addEventListener('click',()=>{if(!currentNowServing)return;p
 waitingQueue.addEventListener('click',event=>{const button=event.target.closest('[data-cancel-id]');if(!button)return;postAction(endpoints.cancel,{queueEntryId:button.dataset.cancelId}).then(handleQueueAction);});
 function handleQueueAction(data){if(!data)return;showStatus(data.message||'Queue updated.',!data.success);if(data.queue)renderQueue(data.queue);}
 function postAction(url,fields={}){const data=new FormData(queueActionForm);Object.entries(fields).forEach(([key,value])=>data.append(key,value));return postForm(url,data);}
-function postForm(url,data){return fetch(url,{method:'POST',body:data,headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>{if(r.status===401){window.location.href='@Url.Page("/Attendance/Login")';return null;}return r.json();});}
+function postForm(url,data){return fetch(url,{method:'POST',body:data,headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>{if(r.status===401){window.location.href='@Url.Page("/Login")';return null;}return r.json();});}
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 renderQueue(initialQueue);
 setTimeout(()=>memberSearch.focus(),100);
