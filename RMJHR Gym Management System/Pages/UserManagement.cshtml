@@ -5,7 +5,7 @@
 }
 
 <style>
-.users-page{width:100%;padding:2rem clamp(1rem,3vw,2.5rem)}.users-banner{background:#8F5832;border-radius:1rem;color:#fff;padding:1.75rem 2rem;box-shadow:0 12px 30px var(--rmjhr-shadow)}.users-panel{border:0;border-radius:1rem;background:#fff;box-shadow:0 5px 18px rgba(15,23,42,.06)}.users-table{table-layout:fixed;width:100%;min-width:1040px}.users-table th{color:#64748b;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}.users-table th,.users-table td{padding:.9rem .85rem;border-color:#f1f5f9;vertical-align:middle;line-height:1.35}.users-table td{overflow:hidden;text-overflow:ellipsis}.users-table .users-status-cell{text-align:center}.users-table .users-actions-cell{text-align:right}.users-table .status-pill{min-width:76px;justify-content:center}.action-group{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;flex-wrap:nowrap}.action-group form{display:inline-flex;margin:0}.action-btn{width:34px;height:34px;min-width:34px;padding:0;border:0;border-radius:.6rem;color:var(--rmjhr-primary);background:var(--rmjhr-primary-soft);display:inline-flex;align-items:center;justify-content:center;line-height:1}.status-pill{display:inline-flex;border-radius:999px;padding:.38rem .7rem;font-size:.78rem;font-weight:700}.status-active{color:#166534;background:#dcfce7}.status-muted{color:#475569;background:#f1f5f9}.search-box{position:relative}.search-box i{position:absolute;left:1rem;top:.75rem;color:#94a3b8}.search-box input{padding-left:2.7rem;border-radius:.75rem}.empty-state{color:#94a3b8;text-align:center;padding:3rem 1rem}.password-field{position:relative}.password-toggle{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#64748b;padding:.25rem}.password-field input{padding-right:2.5rem}
+.users-page{width:100%;padding:2rem clamp(1rem,3vw,2.5rem)}.users-banner{background:#8F5832;border-radius:1rem;color:#fff;padding:1.75rem 2rem;box-shadow:0 12px 30px var(--rmjhr-shadow)}.users-panel{border:0;border-radius:1rem;background:#fff;box-shadow:0 5px 18px rgba(15,23,42,.06)}.users-filter-row{--bs-gutter-x:.65rem;--bs-gutter-y:.65rem}.users-filter-row .form-control,.users-filter-row .form-select,.users-filter-row .btn{min-height:42px}.users-table{table-layout:fixed;width:100%;min-width:960px}.users-table th{color:#64748b;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}.users-table th,.users-table td{padding:10px 12px;border-color:#f1f5f9;vertical-align:middle;line-height:1.32}.users-table td{overflow:hidden;text-overflow:ellipsis}.users-table .users-status-cell{text-align:left}.users-table .users-actions-cell{text-align:right}.users-table .status-pill{min-width:74px;justify-content:center}.action-group{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;flex-wrap:nowrap}.action-group form{display:inline-flex;margin:0}.action-btn{width:34px;height:34px;min-width:34px;padding:0;border:0;border-radius:.6rem;color:var(--rmjhr-primary);background:var(--rmjhr-primary-soft);display:inline-flex;align-items:center;justify-content:center;line-height:1}.status-pill{display:inline-flex;border-radius:999px;padding:.35rem .65rem;font-size:.78rem;font-weight:700}.status-active{color:#166534;background:#dcfce7}.status-muted{color:#475569;background:#f1f5f9}.search-box{position:relative}.search-box i{position:absolute;left:1rem;top:50%;transform:translateY(-50%);color:#94a3b8}.search-box input{padding-left:2.7rem;border-radius:.75rem}.empty-state{color:#94a3b8;text-align:center;padding:3rem 1rem}.password-field{position:relative}.password-toggle{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#64748b;padding:.25rem}.password-field input{padding-right:2.5rem}
 </style>
 
 <div class="users-page">
@@ -24,7 +24,7 @@
     }
 
     <div class="users-panel p-3 p-md-4">
-        <form method="get" class="row g-2 mb-3 align-items-center">
+        <form method="get" class="row users-filter-row mb-3 align-items-center">
             <div class="col-lg-6"><div class="search-box"><i class="bi bi-search"></i><input asp-for="SearchTerm" class="form-control" placeholder="Search users by name, username, or email..." /></div></div>
             <div class="col-sm-6 col-lg-2"><select asp-for="RoleFilter" class="form-select"><option value="">All Roles</option><option>Admin</option><option>Employee</option></select></div>
             <div class="col-sm-6 col-lg-2"><select asp-for="StatusFilter" class="form-select"><option value="">All Statuses</option><option>Active</option><option>Inactive</option></select></div>
@@ -34,13 +34,13 @@
         <div class="table-responsive">
             <table class="table users-table align-middle mb-0">
                 <colgroup>
-                    <col style="width: 10%;">
-                    <col style="width: 12%;">
+                    <col style="width: 15%;">
+                    <col style="width: 14%;">
                     <col style="width: 22%;">
+                    <col style="width: 12%;">
                     <col style="width: 11%;">
+                    <col style="width: 15%;">
                     <col style="width: 11%;">
-                    <col style="width: 16%;">
-                    <col style="width: 18%;">
                 </colgroup>
                 <thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Role</th><th class="users-status-cell">Status</th><th>Date Created</th><th class="users-actions-cell">Actions</th></tr></thead>
                 <tbody>
