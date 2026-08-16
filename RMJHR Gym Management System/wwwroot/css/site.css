@@ -3,6 +3,15 @@ html {
 }
 
 :root {
+  --app-font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --type-page-title: 1.75rem;
+  --type-section-title: 1.125rem;
+  --type-card-title: 1rem;
+  --type-body: 1rem;
+  --type-helper: .875rem;
+  --type-table-header: .78rem;
+  --type-table-body: .95rem;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -64,8 +73,206 @@ html {
 
 body {
   margin-bottom: 0;
+  font-family: var(--app-font-family);
+  font-size: var(--type-body);
   line-height: 1.5;
   overflow-wrap: break-word;
+}
+
+button,
+input,
+select,
+textarea,
+table,
+.btn,
+.form-control,
+.form-select,
+.dropdown-menu,
+.modal-content,
+.toast,
+.alert,
+.popover,
+.tooltip {
+  font-family: inherit;
+}
+
+.app-shell,
+.sidebar,
+.navbar,
+.app-main,
+.login-shell,
+.queue-shell {
+  font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  overflow-wrap: anywhere;
+}
+
+h1,
+.h1 {
+  font-size: var(--type-page-title) !important;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h2,
+.h2 {
+  font-size: 1.5rem !important;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h3,
+.h3 {
+  font-size: 1.375rem !important;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h4,
+.h4,
+.modal-title {
+  font-size: var(--type-section-title) !important;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h5,
+.h5,
+.section-heading {
+  font-size: var(--type-card-title) !important;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+h6,
+.h6 {
+  font-size: .95rem !important;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.small,
+small,
+.form-text,
+.text-muted.small {
+  font-size: var(--type-helper) !important;
+  line-height: 1.4;
+}
+
+.form-label {
+  margin-bottom: .35rem;
+  font-size: .9rem !important;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.form-control,
+.form-select {
+  font-size: .95rem !important;
+  line-height: 1.45;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  font-size: .95rem !important;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.btn i,
+.nav-link i,
+.dropdown-item i,
+.action-btn i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.table {
+  font-size: var(--type-table-body) !important;
+}
+
+.table th,
+.members-table th,
+.users-table th,
+.equipment-table th,
+.inventory-table thead th,
+.reports-table thead th,
+.history-card th {
+  font-size: var(--type-table-header) !important;
+  font-weight: 700 !important;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+.table td {
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.table .text-end,
+.table th.text-end,
+.table td.text-end {
+  text-align: right !important;
+}
+
+.table .text-center,
+.table th.text-center,
+.table td.text-center {
+  text-align: center !important;
+}
+
+.receipt-paper,
+.receipt-print-area,
+.stock-receipt-paper {
+  font-family: inherit;
+  font-size: .92rem !important;
+  line-height: 1.4;
+}
+
+.receipt-row,
+.stock-receipt-row {
+  display: grid !important;
+  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr) !important;
+  align-items: start;
+  column-gap: 1rem !important;
+  row-gap: .25rem;
+  width: 100%;
+}
+
+.receipt-row > :first-child,
+.stock-receipt-label {
+  color: var(--rmjhr-muted);
+  white-space: nowrap;
+}
+
+.receipt-row > :last-child,
+.stock-receipt-value {
+  min-width: 0;
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .receipt-row,
+  .stock-receipt-row {
+    grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);
+    column-gap: .75rem;
+  }
 }
 
 .btn-primary {
