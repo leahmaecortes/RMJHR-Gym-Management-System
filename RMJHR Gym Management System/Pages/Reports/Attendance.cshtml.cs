@@ -20,9 +20,24 @@ public class AttendanceModel : PageModel
     public string AttendanceType { get; set; } = string.Empty;
 
     public AttendanceReportResult AttendanceReport { get; private set; } = new(DateTime.Today, 0, 0, 0, Array.Empty<AttendanceReportRow>());
+    public DateTime LocalToday => DateTime.Today;
+    public string ValidationMessage { get; private set; } = string.Empty;
 
     public void OnGet()
     {
+        AttendanceSearchTerm = AttendanceSearchTerm?.Trim() ?? string.Empty;
+        if (AttendanceDate.Date > LocalToday)
+        {
+            ValidationMessage = "Future dates are not available in the attendance report.";
+            AttendanceReport = new AttendanceReportResult(AttendanceDate.Date, 0, 0, 0, Array.Empty<AttendanceReportRow>());
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(AttendanceType) && AttendanceType is not ("Member" or "WalkIn"))
+        {
+            AttendanceType = string.Empty;
+            ValidationMessage = "Invalid attendance type filter was ignored.";
+        }
+
         AttendanceReport = _attendanceService.GetReport(AttendanceDate, AttendanceSearchTerm, AttendanceType);
     }
 }

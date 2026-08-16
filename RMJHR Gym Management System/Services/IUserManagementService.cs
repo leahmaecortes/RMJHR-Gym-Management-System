@@ -11,26 +11,30 @@ public sealed record UserAccountSummary(
     bool IsActive,
     DateTime CreatedAt);
 
-public sealed record UserManagementResult(bool Success, string Message)
+public sealed record UserManagementResult(bool Success, string Message, string? FieldName = null)
 {
     public static UserManagementResult Ok(string message) => new(true, message);
-    public static UserManagementResult Fail(string message) => new(false, message);
+    public static UserManagementResult Fail(string message, string? fieldName = null) => new(false, message, fieldName);
 }
 
 public class UserAccountForm
 {
     public int Id { get; set; }
 
-    [Required, MaxLength(100)]
+    [Required(ErrorMessage = "Full name is required.")]
+    [StringLength(100)]
     public string FullName { get; set; } = string.Empty;
 
-    [Required, MaxLength(50)]
+    [Required(ErrorMessage = "Username is required.")]
+    [StringLength(50)]
     public string Username { get; set; } = string.Empty;
 
-    [Required, EmailAddress, MaxLength(254)]
+    [Required(ErrorMessage = "Email address is required.")]
+    [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+    [StringLength(254)]
     public string Email { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Role is required.")]
     public string Role { get; set; } = "Employee";
 
     public bool IsActive { get; set; } = true;
@@ -38,10 +42,12 @@ public class UserAccountForm
 
 public sealed class CreateUserAccountForm : UserAccountForm
 {
-    [Required, MinLength(6)]
+    [Required(ErrorMessage = "Password is required.")]
+    [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
     public string Password { get; set; } = string.Empty;
 
-    [Required, Compare(nameof(Password), ErrorMessage = "Password confirmation must match.")]
+    [Required(ErrorMessage = "Please confirm the password.")]
+    [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 
@@ -50,10 +56,12 @@ public sealed class ResetUserPasswordForm
     [Required]
     public int Id { get; set; }
 
-    [Required, MinLength(6)]
+    [Required(ErrorMessage = "Password is required.")]
+    [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
     public string NewPassword { get; set; } = string.Empty;
 
-    [Required, Compare(nameof(NewPassword), ErrorMessage = "Password confirmation must match.")]
+    [Required(ErrorMessage = "Please confirm the password.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 

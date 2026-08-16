@@ -537,9 +537,9 @@ public sealed class MembershipService : IMembershipService
 
     public MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? paymentType, string? gCashReferenceNumber, string? userName)
     {
-        var method = PaymentType(paymentType);
-        var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid, method, gCashReferenceNumber);
+        var errors = ValidateRenewal(memberId, membershipTypeId, amountPaid, paymentType, gCashReferenceNumber);
         if (errors.Count > 0) return MembershipOperationResult.Fail(errors);
+        var method = PaymentType(paymentType);
 
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -837,18 +837,27 @@ public sealed class MembershipService : IMembershipService
         if (!isRenewal && string.IsNullOrWhiteSpace(form.LastName)) errors["LastName"] = ["Last name is required."];
         if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Membership Type is required."];
         if (form.StartDate is null) errors["StartDate"] = ["Start Date is required."];
-        if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
-        foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
+        if (!IsAllowedPaymentType(form.PaymentType)) errors["PaymentType"] = ["Select a valid payment method."];
+        else
+        {
+            if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
+            foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
+        }
         return errors;
     }
 
-    private static Dictionary<string, string[]> ValidateRenewal(int memberId, int membershipTypeId, decimal amountPaid, string paymentType, string? gCashReferenceNumber)
+    private static Dictionary<string, string[]> ValidateRenewal(int memberId, int membershipTypeId, decimal amountPaid, string? paymentType, string? gCashReferenceNumber)
     {
         var errors = new Dictionary<string, string[]>();
         if (memberId <= 0) errors["memberId"] = ["Member is required."];
         if (membershipTypeId <= 0) errors["membershipTypeId"] = ["Membership type is required."];
-        if (IsCashPayment(paymentType) && amountPaid <= 0) errors["amountPaid"] = ["Cash received must be greater than zero."];
-        foreach (var error in ValidatePaymentMethod(paymentType, gCashReferenceNumber, "gCashReferenceNumber")) errors[error.Key] = error.Value;
+        if (!IsAllowedPaymentType(paymentType)) errors["paymentType"] = ["Select a valid payment method."];
+        else
+        {
+            var normalizedPaymentType = PaymentType(paymentType);
+            if (IsCashPayment(normalizedPaymentType) && amountPaid <= 0) errors["amountPaid"] = ["Cash received must be greater than zero."];
+            foreach (var error in ValidatePaymentMethod(normalizedPaymentType, gCashReferenceNumber, "gCashReferenceNumber")) errors[error.Key] = error.Value;
+        }
         return errors;
     }
 
@@ -1148,8 +1157,12 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         if (string.IsNullOrWhiteSpace(form.CustomerName)) errors["CustomerName"] = ["Customer name is required."];
         if (form.WalkInDate is null) errors["WalkInDate"] = ["Walk-In date is required."];
         if (form.MembershipTypeId <= 0) errors["MembershipTypeId"] = ["Walk-In plan is required."];
-        if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
-        foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
+        if (!IsAllowedPaymentType(form.PaymentType)) errors["PaymentType"] = ["Select a valid payment method."];
+        else
+        {
+            if (IsCashPayment(form.PaymentType) && form.AmountPaid <= 0) errors["AmountPaid"] = ["Cash received must be greater than zero."];
+            foreach (var error in ValidatePaymentMethod(PaymentType(form.PaymentType), form.GCashReferenceNumber, "GCashReferenceNumber")) errors[error.Key] = error.Value;
+        }
         return errors;
     }
 
@@ -1184,6 +1197,14 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
     {
         var trimmed = Clean(value);
         return string.Equals(trimmed, GCashPaymentType, StringComparison.OrdinalIgnoreCase) ? GCashPaymentType : DefaultPaymentType;
+    }
+
+    private static bool IsAllowedPaymentType(string? value)
+    {
+        var trimmed = Clean(value);
+        return string.IsNullOrWhiteSpace(trimmed) ||
+               string.Equals(trimmed, DefaultPaymentType, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmed, GCashPaymentType, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsCashPayment(string? paymentType) => string.Equals(PaymentType(paymentType), DefaultPaymentType, StringComparison.OrdinalIgnoreCase);

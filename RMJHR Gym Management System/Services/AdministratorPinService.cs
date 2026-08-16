@@ -58,6 +58,8 @@ public sealed class AdministratorPinService : IAdministratorPinService
             return new AdministratorPinResult(false, "You must be signed in as an administrator.");
         if (string.IsNullOrWhiteSpace(pin) || pin.Trim().Length < 4 || pin.Trim().Length > 32)
             return new AdministratorPinResult(false, "PIN must be 4 to 32 characters.");
+        if (!pin.Trim().All(char.IsDigit))
+            return new AdministratorPinResult(false, "PIN must contain digits only.");
 
         var administrator = _db.Users
             .SingleOrDefault(user => user.Username == userName && user.Role == "Admin" && user.IsActive);

@@ -20,6 +20,7 @@ public class UserManagementModel : PageModel
     [BindProperty] public ResetUserPasswordForm ResetPassword { get; set; } = new();
 
     public IReadOnlyList<UserAccountSummary> Users { get; private set; } = Array.Empty<UserAccountSummary>();
+    public bool OpenAddUserModal { get; private set; }
 
     [TempData] public string? StatusMessage { get; set; }
     [TempData] public bool IsErrorMessage { get; set; }
@@ -35,10 +36,13 @@ public class UserManagementModel : PageModel
     {
         if (!IsAdmin()) return Forbid();
         RemoveUnrelatedModelStateErrors(nameof(NewUser));
-        if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true);
+        if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true, openAddUserModal: true);
 
         var result = _userManagementService.CreateUser(NewUser);
-        return ResultResponse(result);
+        if (result.Success) return ResultResponse(result);
+
+        AddServiceModelError(nameof(NewUser), result);
+        return PageWithMessage("Please correct the highlighted user details.", true, openAddUserModal: true);
     }
 
     public IActionResult OnPostUpdateUser()
@@ -77,10 +81,11 @@ public class UserManagementModel : PageModel
         return RedirectToPage();
     }
 
-    private IActionResult PageWithMessage(string message, bool isError)
+    private IActionResult PageWithMessage(string message, bool isError, bool openAddUserModal = false)
     {
         StatusMessage = message;
         IsErrorMessage = isError;
+        OpenAddUserModal = openAddUserModal;
         ResolvePageState();
         return Page();
     }
@@ -99,5 +104,11 @@ public class UserManagementModel : PageModel
     {
         foreach (var key in ModelState.Keys.Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase)).ToList())
             ModelState.Remove(key);
+    }
+
+    private void AddServiceModelError(string propertyPrefix, UserManagementResult result)
+    {
+        var key = string.IsNullOrWhiteSpace(result.FieldName) ? string.Empty : $"{propertyPrefix}.{result.FieldName}";
+        ModelState.AddModelError(key, result.Message);
     }
 }

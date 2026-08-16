@@ -58,10 +58,12 @@ namespace RMJHR_Gym_Management_System.Models
     {
         [Required(ErrorMessage = "PIN is required.")]
         [StringLength(32, MinimumLength = 4, ErrorMessage = "PIN must be 4 to 32 characters.")]
+        [RegularExpression(@"^\d+$", ErrorMessage = "PIN must contain digits only.")]
         public string NewPin { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Confirm the PIN.")]
         [Compare(nameof(NewPin), ErrorMessage = "PIN confirmation must match.")]
+        [RegularExpression(@"^\d+$", ErrorMessage = "PIN must contain digits only.")]
         public string ConfirmPin { get; set; } = string.Empty;
     }
 }

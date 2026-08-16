@@ -47,14 +47,14 @@ public sealed class UserManagementService : IUserManagementService
     {
         var validation = ValidateUserForm(form);
         if (!validation.Success) return validation;
-        if (string.IsNullOrWhiteSpace(form.Password)) return UserManagementResult.Fail("Password is required.");
-        if (form.Password != form.ConfirmPassword) return UserManagementResult.Fail("Password confirmation must match.");
-        if (form.Password.Length < 6) return UserManagementResult.Fail("Password must be at least 6 characters.");
+        if (string.IsNullOrWhiteSpace(form.Password)) return UserManagementResult.Fail("Password is required.", nameof(CreateUserAccountForm.Password));
+        if (form.Password != form.ConfirmPassword) return UserManagementResult.Fail("Passwords do not match.", nameof(CreateUserAccountForm.ConfirmPassword));
+        if (form.Password.Length < 6) return UserManagementResult.Fail("Password must be at least 6 characters.", nameof(CreateUserAccountForm.Password));
 
         var username = form.Username.Trim();
         var email = form.Email.Trim();
-        if (UsernameExists(username)) return UserManagementResult.Fail("Username already exists.");
-        if (EmailExists(email)) return UserManagementResult.Fail("Email address is already in use.");
+        if (UsernameExists(username)) return UserManagementResult.Fail("Username is already in use.", nameof(CreateUserAccountForm.Username));
+        if (EmailExists(email)) return UserManagementResult.Fail("Email address is already in use.", nameof(CreateUserAccountForm.Email));
 
         _db.Users.Add(new User
         {
@@ -80,8 +80,8 @@ public sealed class UserManagementService : IUserManagementService
 
         var username = form.Username.Trim();
         var email = form.Email.Trim();
-        if (UsernameExists(username, user.Id)) return UserManagementResult.Fail("Username already exists.");
-        if (EmailExists(email, user.Id)) return UserManagementResult.Fail("Email address is already in use.");
+        if (UsernameExists(username, user.Id)) return UserManagementResult.Fail("Username is already in use.", nameof(UserAccountForm.Username));
+        if (EmailExists(email, user.Id)) return UserManagementResult.Fail("Email address is already in use.", nameof(UserAccountForm.Email));
 
         var requestedActive = form.IsActive;
         if (user.Id == currentUserId && !requestedActive) return UserManagementResult.Fail("You cannot deactivate your own account.");
@@ -110,9 +110,9 @@ public sealed class UserManagementService : IUserManagementService
 
     public UserManagementResult ResetPassword(ResetUserPasswordForm form)
     {
-        if (form.NewPassword != form.ConfirmPassword) return UserManagementResult.Fail("Password confirmation must match.");
+        if (form.NewPassword != form.ConfirmPassword) return UserManagementResult.Fail("Passwords do not match.", nameof(ResetUserPasswordForm.ConfirmPassword));
         if (string.IsNullOrWhiteSpace(form.NewPassword) || form.NewPassword.Length < 6)
-            return UserManagementResult.Fail("Password must be at least 6 characters.");
+            return UserManagementResult.Fail("Password must be at least 6 characters.", nameof(ResetUserPasswordForm.NewPassword));
 
         var user = _db.Users.SingleOrDefault(item => item.Id == form.Id);
         if (user is null) return UserManagementResult.Fail("User account could not be found.");
@@ -133,11 +133,12 @@ public sealed class UserManagementService : IUserManagementService
 
     private UserManagementResult ValidateUserForm(UserAccountForm form)
     {
-        if (string.IsNullOrWhiteSpace(form.FullName)) return UserManagementResult.Fail("Full name is required.");
-        if (string.IsNullOrWhiteSpace(form.Username)) return UserManagementResult.Fail("Username is required.");
-        if (string.IsNullOrWhiteSpace(form.Email)) return UserManagementResult.Fail("Email address is required.");
-        if (!new EmailAddressAttribute().IsValid(form.Email)) return UserManagementResult.Fail("Enter a valid email address.");
-        if (!AllowedRoles.Contains(form.Role ?? string.Empty, StringComparer.OrdinalIgnoreCase)) return UserManagementResult.Fail("Select a valid role.");
+        if (string.IsNullOrWhiteSpace(form.FullName)) return UserManagementResult.Fail("Full name is required.", nameof(UserAccountForm.FullName));
+        if (string.IsNullOrWhiteSpace(form.Username)) return UserManagementResult.Fail("Username is required.", nameof(UserAccountForm.Username));
+        if (string.IsNullOrWhiteSpace(form.Email)) return UserManagementResult.Fail("Email address is required.", nameof(UserAccountForm.Email));
+        if (!new EmailAddressAttribute().IsValid(form.Email.Trim())) return UserManagementResult.Fail("Enter a valid email address.", nameof(UserAccountForm.Email));
+        if (string.IsNullOrWhiteSpace(form.Role)) return UserManagementResult.Fail("Role is required.", nameof(UserAccountForm.Role));
+        if (!AllowedRoles.Contains(form.Role, StringComparer.OrdinalIgnoreCase)) return UserManagementResult.Fail("Select a valid role.", nameof(UserAccountForm.Role));
         return UserManagementResult.Ok(string.Empty);
     }
 
