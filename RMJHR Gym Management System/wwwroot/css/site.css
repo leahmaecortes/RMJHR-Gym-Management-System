@@ -3,6 +3,14 @@ html {
 }
 
 :root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
   --app-primary: #8F5832;
   --app-primary-hover: #75472A;
   --app-primary-active: #663B24;
@@ -56,6 +64,8 @@ html {
 
 body {
   margin-bottom: 0;
+  line-height: 1.5;
+  overflow-wrap: break-word;
 }
 
 .btn-primary {

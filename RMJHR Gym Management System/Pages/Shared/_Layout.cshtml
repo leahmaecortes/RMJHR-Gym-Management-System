@@ -20,6 +20,7 @@
             background-color: var(--rmjhr-page-bg);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: var(--rmjhr-text);
+            line-height: 1.5;
             overflow-x: hidden;
             overflow-y: hidden;
             min-height: 100vh;
@@ -337,6 +338,9 @@
             background-color: #FFFFFF;
             border-bottom: 1px solid #e2e8f0;
             color: var(--app-text-primary);
+            min-height: 68px;
+            gap: var(--space-4);
+            flex-wrap: wrap;
         }
 
         .search-input {
@@ -345,10 +349,14 @@
             border-radius: 20px;
             padding-left: 2.5rem;
             color: var(--app-text-primary);
+            min-height: 42px;
         }
 
         .search-container {
             position: relative;
+            width: min(32vw, 420px) !important;
+            min-width: 260px;
+            max-width: 420px;
         }
 
         .search-container .bi-search {
@@ -467,6 +475,7 @@
             align-items: center;
             gap: 0.55rem;
             text-align: left;
+            min-width: 0;
         }
 
         .sidebar-account .profile-trigger {
@@ -502,6 +511,32 @@
             align-items: center;
             justify-content: center;
             font-weight: 800;
+        }
+
+        .profile-name {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+
+        .profile-name-main,
+        .profile-name-role {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .profile-name-main {
+            font-size: .88rem;
+            font-weight: 800;
+        }
+
+        .profile-name-role {
+            margin-top: 2px;
+            font-size: .74rem;
+            color: rgba(255, 255, 255, .72);
         }
 
         .profile-menu {
@@ -562,6 +597,13 @@
             display: none;
         }
 
+        @@media (max-width: 991.98px) {
+            .top-navbar .search-container {
+                width: min(100%, 420px) !important;
+                flex: 1 1 260px;
+            }
+        }
+
     </style>
 </head>
 <body>
@@ -614,8 +656,8 @@
                     <button class="profile-trigger dropdown-toggle" type="button" id="sidebarProfileMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
                         <span class="profile-avatar">@initial</span>
                         <span class="profile-name">
-                            <span class="fw-bold d-block" style="font-size: 0.88rem;">@fullName</span>
-                            <span class="d-block" style="font-size: 0.74rem; color: rgba(255,255,255,.72);">@role</span>
+                            <span class="profile-name-main">@fullName</span>
+                            <span class="profile-name-role">@role</span>
                         </span>
                         <i class="bi bi-chevron-down small ms-auto" aria-hidden="true"></i>
                     </button>
@@ -677,7 +719,7 @@
                                     {
                                         <a class="notification-item" href="@notification.Url">
                                             <span class="notification-item-icon"><i class="bi @notification.Icon" aria-hidden="true"></i></span>
-                                            <span class="min-w-0">
+                                            <span>
                                                 <span class="fw-bold d-block">@notification.Title</span>
                                                 <span class="small d-block">@notification.Message</span>
                                                 <span class="small text-muted d-block">@notification.Detail</span>
