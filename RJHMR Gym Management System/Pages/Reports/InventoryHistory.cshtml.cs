@@ -14,21 +14,24 @@ public class InventoryHistoryModel : PageModel
     public string EquipmentId { get; set; } = string.Empty;
 
     [BindProperty(SupportsGet = true)]
-    public DateTime? DateFrom { get; set; }
+    public DateTime? ReportDate { get; set; }
 
     [BindProperty(SupportsGet = true)]
-    public DateTime? DateTo { get; set; }
-
-    [BindProperty(SupportsGet = true)]
-    public string TransactionType { get; set; } = string.Empty;
+    public string InventorySearchTerm { get; set; } = string.Empty;
 
     public StockReportInventoryOption? Equipment { get; private set; }
+    public DateTime LocalToday => DateTime.Today;
+    public string ValidationMessage { get; private set; } = string.Empty;
+    public InventoryDailyReportRow? DailyReport => InventoryReport.DailyRows.FirstOrDefault();
 
     public InventoryReportResult InventoryReport { get; private set; } = new(
         new InventoryReportSummary(0, 0, 0, 0, 0, 0),
         Array.Empty<InventoryReportItemRow>(),
         Array.Empty<InventoryReportMovementRow>(),
-        Array.Empty<StockReportInventoryOption>());
+        Array.Empty<StockReportInventoryOption>(),
+        DateTime.Today,
+        string.Empty,
+        Array.Empty<InventoryDailyReportRow>());
 
     public async Task<IActionResult> OnGet()
     {
@@ -37,13 +40,14 @@ public class InventoryHistoryModel : PageModel
         if (Equipment is null)
             return NotFound();
 
+        ReportDate ??= LocalToday;
         InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
         {
-            DateFrom = DateFrom,
-            DateTo = DateTo,
+            ReportDate = ReportDate,
             InventoryItemId = Equipment.InventoryItemId,
-            TransactionType = TransactionType
+            SearchTerm = InventorySearchTerm
         });
+        ValidationMessage = InventoryReport.ValidationMessage;
 
         return Page();
     }

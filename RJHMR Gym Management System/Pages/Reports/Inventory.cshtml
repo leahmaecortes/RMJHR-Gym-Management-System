@@ -11,7 +11,7 @@
         <div class="position-relative" style="z-index: 1;">
             <div class="reports-chip mb-3"><i class="bi bi-box-seam"></i>Reports</div>
             <h2 class="fw-bold mb-2">Inventory Report</h2>
-            <p class="mb-0 text-white-50" style="max-width: 760px;">View current equipment inventory. Select a row to view that equipment's history.</p>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View end-of-day equipment inventory balances for a selected report date.</p>
         </div>
     </div>
 
@@ -19,20 +19,30 @@
 
     <div class="panel-card p-3 p-md-4 mb-4">
         <div class="mb-3">
-            <div class="section-heading mb-1">Inventory Search</div>
-            <div class="text-muted small">Search by equipment ID, equipment name, or description.</div>
+            <div class="section-heading mb-1">Inventory Report Filters</div>
+            <div class="text-muted small">Select a report date and optionally search by equipment ID, equipment name, or description.</div>
         </div>
         <form method="get" class="row g-3 align-items-end">
-            <div class="col-xl-8 col-lg-8">
+            <div class="col-xl-3 col-lg-4">
+                <label asp-for="ReportDate" class="form-label fw-semibold">Report Date *</label>
+                <input asp-for="ReportDate" type="date" class="form-control filter-input" max="@Model.LocalToday.ToString("yyyy-MM-dd")" required />
+                <span asp-validation-for="ReportDate" class="text-danger small"></span>
+            </div>
+            <div class="col-xl-6 col-lg-5">
                 <label asp-for="InventorySearchTerm" class="form-label fw-semibold">Search Equipment</label>
                 <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="InventorySearchTerm" class="form-control search-input" placeholder="Search equipment ID, name, or description..." /></div>
             </div>
-            <div class="col-xl-4 col-lg-4 d-flex gap-2 justify-content-xl-end">
+            <div class="col-xl-3 col-lg-3 d-flex gap-2 justify-content-xl-end">
                 <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
                 <a asp-page="/Reports/Inventory" class="btn btn-light px-3">Reset</a>
             </div>
         </form>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ValidationMessage))
+    {
+        <div class="alert alert-warning border-0 panel-card p-3 mb-4">@Model.ValidationMessage</div>
+    }
 
     <div class="row g-3 mb-4">
         <div class="col-md-6"><div class="panel-card p-3"><div class="small text-muted fw-semibold">Inventory Items</div><div class="fs-4 fw-bold">@Model.InventoryReport.Summary.TotalInventoryItems</div></div></div>
@@ -42,20 +52,20 @@
     <div class="panel-card table-shell">
         <div class="table-responsive">
             <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 720px;">
-                <thead><tr><th>Equipment ID</th><th>Description</th><th class="text-center">Quantity</th></tr></thead>
+                <thead><tr><th>Equipment ID</th><th>Equipment</th><th>Description</th><th class="text-center">Quantity</th></tr></thead>
                 <tbody>
                     @if (!Model.InventoryReport.Items.Any())
                     {
-                        <tr><td colspan="3"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory records match your filters.</div></td></tr>
+                        <tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory records match your filters.</div></td></tr>
                     }
                     else
                     {
                         foreach (var item in Model.InventoryReport.Items)
                         {
-                            var description = !string.IsNullOrWhiteSpace(item.EquipmentName) ? item.EquipmentName : item.Description;
-                            <tr class="report-clickable-row" tabindex="0" role="link" title="View inventory history" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId })">
+                            <tr class="report-clickable-row" tabindex="0" role="link" title="View daily inventory report" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId, reportDate = Model.InventoryReport.ReportDate.ToString("yyyy-MM-dd"), inventorySearchTerm = Model.InventorySearchTerm })">
                                 <td class="fw-bold text-dark">@item.EquipmentId</td>
-                                <td class="fw-semibold">@description</td>
+                                <td class="fw-semibold">@item.EquipmentName</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
                                 <td class="text-center fw-bold">@item.CurrentQuantity</td>
                             </tr>
                         }

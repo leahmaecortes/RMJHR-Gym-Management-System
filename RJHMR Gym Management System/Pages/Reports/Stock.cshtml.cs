@@ -1,0 +1,55 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using RMJHR_Gym_Management_System.Services;
+
+namespace RMJHR_Gym_Management_System.Pages.Reports;
+
+public class StockModel : PageModel
+{
+    private const string StockInTransactionType = "Stock In";
+    private readonly IStockReportService _stockReportService;
+
+    public StockModel(IStockReportService stockReportService) => _stockReportService = stockReportService;
+
+    [BindProperty(SupportsGet = true)]
+    public DateTime? DateFrom { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public DateTime? DateTo { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public string SearchTerm { get; set; } = string.Empty;
+
+    [BindProperty(SupportsGet = true)]
+    public int PageIndex { get; set; } = 1;
+
+    public int PageSize { get; } = 10;
+    public DateTime LocalToday => DateTime.Today;
+    public StockReportResult StockReport { get; private set; } = new(Array.Empty<StockReportDeliverySummary>(), 0, 1, 10);
+
+    public async Task OnGet()
+    {
+        StockReport = await _stockReportService.GetDeliveriesAsync(new StockReportFilter
+        {
+            DateFrom = DateFrom,
+            DateTo = DateTo,
+            SearchTerm = SearchTerm,
+            TransactionType = StockInTransactionType,
+            PageIndex = PageIndex,
+            PageSize = PageSize
+        });
+    }
+
+    public async Task<IActionResult> OnGetReceipt(string stockNumber)
+    {
+        var details = await _stockReportService.GetDeliveryDetailsAsync(stockNumber, StockInTransactionType);
+        if (details is null) return NotFound("The selected stock-in transaction could not be found.");
+
+        return new PartialViewResult
+        {
+            ViewName = "_StockInSummaryReceipt",
+            ViewData = new ViewDataDictionary<StockReportDeliveryDetails>(ViewData, details)
+        };
+    }
+}

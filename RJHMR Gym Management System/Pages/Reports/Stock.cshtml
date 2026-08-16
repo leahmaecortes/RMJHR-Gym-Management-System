@@ -1,0 +1,163 @@
+@page
+@model RMJHR_Gym_Management_System.Pages.Reports.StockModel
+@{
+    ViewData["Title"] = "Stock Report";
+}
+
+<partial name="_ReportStyles" />
+
+<style>
+    @@media print {
+        body * { visibility: hidden !important; }
+        #stockReceiptPrintArea, #stockReceiptPrintArea * { visibility: visible !important; }
+        #stockReceiptPrintArea { position: absolute; left: 0; top: 0; width: 100%; padding: 1rem; }
+        .stock-receipt-actions { display: none !important; }
+    }
+</style>
+
+<div class="reports-shell">
+    <div class="reports-hero mb-4">
+        <div class="position-relative" style="z-index: 1;">
+            <div class="reports-chip mb-3"><i class="bi bi-box-arrow-in-down"></i>Reports</div>
+            <h2 class="fw-bold mb-2">Stock Report</h2>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View Stock In deliveries grouped by stock number.</p>
+        </div>
+    </div>
+
+    <partial name="_ReportNav" />
+
+    <div class="panel-card p-3 p-md-4 mb-4">
+        <div class="mb-3">
+            <div class="section-heading mb-1">Stock Report Filters</div>
+            <div class="text-muted small">Search by stock number or supplier, and filter by delivery date range.</div>
+        </div>
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-xl-2 col-lg-3">
+                <label asp-for="DateFrom" class="form-label fw-semibold">Date From</label>
+                <input asp-for="DateFrom" type="date" class="form-control filter-input" max="@Model.LocalToday.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-xl-2 col-lg-3">
+                <label asp-for="DateTo" class="form-label fw-semibold">Date To</label>
+                <input asp-for="DateTo" type="date" class="form-control filter-input" max="@Model.LocalToday.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-xl-5 col-lg-4">
+                <label asp-for="SearchTerm" class="form-label fw-semibold">Search Stock Number or Supplier</label>
+                <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="SearchTerm" class="form-control search-input" placeholder="Search stock number or supplier..." /></div>
+            </div>
+            <div class="col-xl-3 col-lg-2 d-flex gap-2 justify-content-xl-end">
+                <button type="submit" class="btn btn-primary px-3"><i class="bi bi-funnel me-2"></i>Apply</button>
+                <a asp-page="/Reports/Stock" class="btn btn-light px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="panel-card table-shell">
+        <div class="table-responsive">
+            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 920px;">
+                <thead>
+                    <tr>
+                        <th>Stock Number</th>
+                        <th>Delivery Date</th>
+                        <th>Supplier</th>
+                        <th class="text-center">Total Items</th>
+                        <th class="text-center">Total Qty</th>
+                        <th>Performed By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.StockReport.Deliveries.Any())
+                    {
+                        <tr><td colspan="6"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No stock-in records found.</div></td></tr>
+                    }
+                    else
+                    {
+                        foreach (var delivery in Model.StockReport.Deliveries)
+                        {
+                            <tr class="report-clickable-row" tabindex="0" role="button" title="View Stock In Summary" data-stock-number="@delivery.StockNumber">
+                                <td class="fw-bold text-dark">@delivery.StockNumber</td>
+                                <td>@delivery.DeliveryDate.ToString("MMM dd, yyyy")</td>
+                                <td>@(string.IsNullOrWhiteSpace(delivery.Supplier) ? "-" : delivery.Supplier)</td>
+                                <td class="text-center fw-semibold">@delivery.TotalItems</td>
+                                <td class="text-center fw-bold">@delivery.TotalQuantity</td>
+                                <td>@delivery.CreatedBy</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.StockReport.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-4">
+            <div class="text-muted small">Page @Model.StockReport.PageIndex of @Model.StockReport.TotalPages</div>
+            <nav>
+                <ul class="pagination mb-0">
+                    @for (var pageNumber = 1; pageNumber <= Model.StockReport.TotalPages; pageNumber++)
+                    {
+                        <li class="page-item @(pageNumber == Model.StockReport.PageIndex ? "active" : "")">
+                            <a class="page-link" asp-page="/Reports/Stock" asp-route-DateFrom="@Model.DateFrom?.ToString("yyyy-MM-dd")" asp-route-DateTo="@Model.DateTo?.ToString("yyyy-MM-dd")" asp-route-SearchTerm="@Model.SearchTerm" asp-route-PageIndex="@pageNumber">@pageNumber</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<div class="modal fade" id="stockReceiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0 pt-3 px-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1">Stock In Receipt</h5>
+                    <small class="text-muted">Stock delivery transaction details</small>
+                </div>
+                <button type="button" class="btn-close stock-receipt-actions" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div id="stockReceiptPrintArea"></div>
+                <div id="stockReceiptMessage" class="text-danger small"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4 stock-receipt-actions">
+                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary px-4" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-stock-number]').forEach(function (row) {
+                row.addEventListener('click', function () { openStockReceipt(row.dataset.stockNumber); });
+                row.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openStockReceipt(row.dataset.stockNumber);
+                    }
+                });
+            });
+        });
+
+        async function openStockReceipt(stockNumber) {
+            var content = document.getElementById('stockReceiptPrintArea');
+            var message = document.getElementById('stockReceiptMessage');
+            if (content) content.innerHTML = '<div class="text-muted text-center py-4">Loading receipt...</div>';
+            if (message) message.innerText = '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('stockReceiptModal')).show();
+
+            try {
+                var response = await fetch('?handler=Receipt&stockNumber=' + encodeURIComponent(stockNumber), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                var html = await response.text();
+                if (!response.ok) throw new Error(html || 'Receipt could not be loaded.');
+                if (content) content.innerHTML = html;
+            } catch (error) {
+                if (content) content.innerHTML = '';
+                if (message) message.innerText = 'The stock-in summary could not be loaded. Please refresh and try again.';
+            }
+        }
+    </script>
+}

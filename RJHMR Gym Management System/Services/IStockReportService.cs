@@ -3,6 +3,8 @@ namespace RMJHR_Gym_Management_System.Services;
 public sealed class StockReportFilter
 {
     public DateTime? DeliveryDate { get; set; }
+    public DateTime? DateFrom { get; set; }
+    public DateTime? DateTo { get; set; }
     public string SearchTerm { get; set; } = string.Empty;
     public string TransactionType { get; set; } = string.Empty;
     public int PageIndex { get; set; } = 1;
@@ -11,6 +13,7 @@ public sealed class StockReportFilter
 
 public sealed class InventoryReportFilter
 {
+    public DateTime? ReportDate { get; set; }
     public DateTime? DateFrom { get; set; }
     public DateTime? DateTo { get; set; }
     public string InventoryItemId { get; set; } = string.Empty;
@@ -90,10 +93,10 @@ public sealed record StockReportInventoryOption(
 
 public sealed record InventoryReportSummary(
     int TotalInventoryItems,
-    int TotalTrackedQuantity,
-    int TotalStockIn,
-    int TotalStockOut,
-    int TotalAdjustments,
+    long TotalTrackedQuantity,
+    long TotalStockIn,
+    long TotalStockOut,
+    long TotalAdjustments,
     int LowStockItems);
 
 public sealed record InventoryReportItemRow(
@@ -124,11 +127,26 @@ public sealed record InventoryReportMovementRow(
     string PerformedBy,
     string Notes);
 
+public sealed record InventoryDailyReportRow(
+    DateTime ReportDate,
+    string InventoryId,
+    string EquipmentId,
+    string EquipmentName,
+    string Description,
+    long PreviousQuantity,
+    long StockIn,
+    long StockOut,
+    long Adjustment,
+    long EndingQuantity);
+
 public sealed record InventoryReportResult(
     InventoryReportSummary Summary,
     IReadOnlyList<InventoryReportItemRow> Items,
     IReadOnlyList<InventoryReportMovementRow> Movements,
-    IReadOnlyList<StockReportInventoryOption> InventoryOptions);
+    IReadOnlyList<StockReportInventoryOption> InventoryOptions,
+    DateTime ReportDate,
+    string ValidationMessage,
+    IReadOnlyList<InventoryDailyReportRow> DailyRows);
 
 public interface IStockReportService
 {

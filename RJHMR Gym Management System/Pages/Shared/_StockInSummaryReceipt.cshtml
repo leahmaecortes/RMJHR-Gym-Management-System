@@ -1,0 +1,173 @@
+@model RMJHR_Gym_Management_System.Services.StockReportDeliveryDetails
+
+<style>
+    .stock-receipt-paper {
+        max-width: 500px;
+        margin: 0 auto;
+        background: #fff;
+        color: #1f2933;
+        border: 1px solid rgba(143, 88, 50, 0.22);
+        border-radius: 10px;
+        padding: 1.25rem;
+        font-size: .92rem;
+        line-height: 1.35;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .stock-receipt-title {
+        font-size: .95rem;
+        font-weight: 800;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .stock-receipt-subtitle {
+        font-size: .86rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #8F5832;
+    }
+
+    .stock-receipt-line {
+        border-top: 1px dashed rgba(31, 41, 51, .45);
+        margin: .9rem 0;
+    }
+
+    .stock-receipt-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin: .3rem 0;
+        width: 100%;
+    }
+
+    .stock-receipt-label {
+        color: #667085;
+        white-space: nowrap;
+    }
+
+    .stock-receipt-value {
+        min-width: 0;
+        text-align: right;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    .stock-receipt-item {
+        padding: .25rem 0;
+    }
+
+    .stock-receipt-item-name {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: .35rem;
+    }
+
+    .stock-receipt-item-name strong {
+        min-width: 0;
+        font-size: .98rem;
+        overflow-wrap: anywhere;
+        text-transform: uppercase;
+    }
+
+    .stock-receipt-section-title {
+        font-size: .78rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #8F5832;
+        margin-bottom: .45rem;
+    }
+
+    .stock-receipt-footer {
+        color: #667085;
+        font-size: .84rem;
+        text-align: center;
+    }
+
+    @@media (max-width: 576px) {
+        .stock-receipt-paper { padding: 1rem; }
+        .stock-receipt-row { gap: .75rem; }
+    }
+
+    @@media print {
+        .stock-receipt-paper {
+            width: 500px;
+            max-width: 500px;
+            margin: 0 auto;
+            box-shadow: none;
+        }
+    }
+</style>
+
+<div class="stock-receipt-paper">
+    <div class="text-center">
+        <div class="stock-receipt-title">RMJHR GYM MANAGEMENT SYSTEM</div>
+        <div class="stock-receipt-subtitle">Stock In Receipt</div>
+    </div>
+
+    <div class="stock-receipt-line"></div>
+
+    <div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Stock Number</span>
+            <span class="stock-receipt-value">@Model.StockNumber</span>
+        </div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Delivery Date</span>
+            <span class="stock-receipt-value">@Model.DeliveryDate.ToString("MMM dd, yyyy")</span>
+        </div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Supplier</span>
+            <span class="stock-receipt-value">@(string.IsNullOrWhiteSpace(Model.Supplier) ? "-" : Model.Supplier)</span>
+        </div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Performed By</span>
+            <span class="stock-receipt-value">@Model.CreatedBy</span>
+        </div>
+    </div>
+
+    <div class="stock-receipt-line"></div>
+
+    @foreach (var item in Model.Items)
+    {
+        <div class="stock-receipt-item">
+            <div class="stock-receipt-item-name">
+                <strong>@item.EquipmentName</strong>
+            </div>
+            <div class="stock-receipt-row">
+                <span class="stock-receipt-label">Equipment ID</span>
+                <span class="stock-receipt-value">@item.EquipmentId</span>
+            </div>
+            <div class="stock-receipt-row">
+                <span class="stock-receipt-label">Description</span>
+                <span class="stock-receipt-value">@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</span>
+            </div>
+            <div class="stock-receipt-row mb-0">
+                <span class="stock-receipt-label">Quantity Received</span>
+                <span class="stock-receipt-value">@item.Quantity</span>
+            </div>
+        </div>
+        <div class="stock-receipt-line"></div>
+    }
+
+    <div>
+        <div class="stock-receipt-section-title">Summary</div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Total Items</span>
+            <span class="stock-receipt-value">@Model.Items.Count</span>
+        </div>
+        <div class="stock-receipt-row">
+            <span class="stock-receipt-label">Total Quantity Received</span>
+            <span class="stock-receipt-value">@Model.Items.Sum(item => item.Quantity)</span>
+        </div>
+    </div>
+
+    <div class="stock-receipt-line"></div>
+
+    <div class="stock-receipt-footer">Stock successfully received and recorded.</div>
+</div>

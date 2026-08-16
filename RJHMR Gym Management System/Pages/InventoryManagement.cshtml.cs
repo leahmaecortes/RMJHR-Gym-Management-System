@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using RMJHR_Gym_Management_System.Models;
 using RMJHR_Gym_Management_System.Services;
 using InventoryItemModel = RMJHR_Gym_Management_System.Models.InventoryItem;
@@ -239,6 +240,20 @@ public class InventoryManagementModel : PageModel
         return details is null
             ? NotFound(new { success = false, message = "The selected stock transaction could not be found." })
             : new JsonResult(new { success = true, delivery = details });
+    }
+
+    public async Task<IActionResult> OnGetStockInReceipt(string stockNumber)
+    {
+        if (!CanInitiateAdjustment) return Forbid();
+
+        var details = await _stockReportService.GetDeliveryDetailsAsync(stockNumber, "Stock In");
+        if (details is null) return NotFound("The selected stock-in transaction could not be found.");
+
+        return new PartialViewResult
+        {
+            ViewName = "_StockInSummaryReceipt",
+            ViewData = new ViewDataDictionary<StockReportDeliveryDetails>(ViewData, details)
+        };
     }
 
     private void ResolvePageState()
