@@ -10,14 +10,19 @@ public class SalesModel : PageModel
     private static readonly string[] AllowedPaymentMethods = ["Cash", "GCash"];
     private static readonly string[] AllowedStatuses = ["Paid", "Voided", "Cancelled"];
     private readonly IMembershipService _membershipService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public SalesModel(IMembershipService membershipService) => _membershipService = membershipService;
+    public SalesModel(IMembershipService membershipService, IAppDateTimeProvider clock)
+    {
+        _membershipService = membershipService;
+        _clock = clock;
+    }
 
     [BindProperty(SupportsGet = true)]
-    public DateTime? SalesDateFrom { get; set; } = DateTime.Today;
+    public DateTime? SalesDateFrom { get; set; }
 
     [BindProperty(SupportsGet = true)]
-    public DateTime? SalesDateTo { get; set; } = DateTime.Today;
+    public DateTime? SalesDateTo { get; set; }
 
     [BindProperty(SupportsGet = true)]
     public string SalesPaymentType { get; set; } = string.Empty;
@@ -41,6 +46,8 @@ public class SalesModel : PageModel
     public void OnGet()
     {
         MembershipTypes = _membershipService.GetActiveMembershipTypes();
+        SalesDateFrom ??= _clock.Today;
+        SalesDateTo ??= _clock.Today;
         NormalizeFilters();
         if (SalesDateFrom.HasValue && SalesDateTo.HasValue && SalesDateFrom.Value.Date > SalesDateTo.Value.Date)
         {

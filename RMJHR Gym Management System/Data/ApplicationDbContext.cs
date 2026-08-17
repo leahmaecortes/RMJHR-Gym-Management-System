@@ -287,7 +287,7 @@ public class ApplicationDbContext : DbContext
         attendance.Property(item => item.AttendanceType).HasMaxLength(20).IsRequired();
         attendance.Property(item => item.WalkInName).HasMaxLength(120);
         attendance.Property(item => item.RecordedByUserId).HasMaxLength(100);
-        attendance.Property(item => item.CreatedAt).HasDefaultValueSql("sysutcdatetime()");
+        attendance.Property(item => item.CreatedAt).HasDefaultValueSql("getdate()");
         attendance.Property(item => item.CheckInDateTime).HasDefaultValueSql("getdate()");
         attendance.HasOne(item => item.Member)
             .WithMany()

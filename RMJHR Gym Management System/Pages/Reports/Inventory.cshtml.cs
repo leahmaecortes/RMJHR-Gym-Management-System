@@ -7,8 +7,13 @@ namespace RMJHR_Gym_Management_System.Pages.Reports;
 public class InventoryModel : PageModel
 {
     private readonly IStockReportService _stockReportService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public InventoryModel(IStockReportService stockReportService) => _stockReportService = stockReportService;
+    public InventoryModel(IStockReportService stockReportService, IAppDateTimeProvider clock)
+    {
+        _stockReportService = stockReportService;
+        _clock = clock;
+    }
 
     [BindProperty(SupportsGet = true)]
     public string InventorySearchTerm { get; set; } = string.Empty;
@@ -16,7 +21,7 @@ public class InventoryModel : PageModel
     [BindProperty(SupportsGet = true)]
     public DateTime? ReportDate { get; set; }
 
-    public DateTime LocalToday => DateTime.Today;
+    public DateTime LocalToday => _clock.Today;
     public string ValidationMessage { get; private set; } = string.Empty;
 
     public InventoryReportResult InventoryReport { get; private set; } = new(
@@ -24,7 +29,7 @@ public class InventoryModel : PageModel
         Array.Empty<InventoryReportItemRow>(),
         Array.Empty<InventoryReportMovementRow>(),
         Array.Empty<StockReportInventoryOption>(),
-        DateTime.Today,
+        DateTime.MinValue,
         string.Empty,
         Array.Empty<InventoryDailyReportRow>());
 

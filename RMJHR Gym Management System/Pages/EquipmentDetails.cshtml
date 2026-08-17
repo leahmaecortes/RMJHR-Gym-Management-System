@@ -83,7 +83,7 @@
                     foreach (var entry in Model.History)
                     {
                         <tr>
-                            <td>@entry.CreatedDate.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                            <td>@entry.CreatedDate.ToString("MMM d, yyyy h:mm tt")</td>
                             <td>
                                 @if (entry.ActionType == EquipmentRepairActionTypes.SentToRepair)
                                 {

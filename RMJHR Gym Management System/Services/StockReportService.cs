@@ -16,8 +16,13 @@ public sealed class StockReportService : IStockReportService
     private const string StockInItemSource = "StockInItem";
     private const string InventoryTransactionSource = "InventoryTransaction";
     private readonly ApplicationDbContext _db;
+    private readonly IAppDateTimeProvider _clock;
 
-    public StockReportService(ApplicationDbContext db) => _db = db;
+    public StockReportService(ApplicationDbContext db, IAppDateTimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     public async Task<StockReportResult> GetDeliveriesAsync(StockReportFilter filter)
     {
@@ -376,8 +381,8 @@ public sealed class StockReportService : IStockReportService
 
     public async Task<InventoryReportResult> GetInventoryReportAsync(InventoryReportFilter filter)
     {
-        var reportDate = (filter.ReportDate ?? filter.DateFrom ?? DateTime.Today).Date;
-        if (reportDate > DateTime.Today)
+        var reportDate = (filter.ReportDate ?? filter.DateFrom ?? _clock.Today).Date;
+        if (reportDate > _clock.Today)
         {
             return new InventoryReportResult(
                 new InventoryReportSummary(0, 0, 0, 0, 0, 0),
@@ -680,7 +685,7 @@ public sealed class StockReportService : IStockReportService
 
             header.DeliveryDate = request.DeliveryDate.Date;
             header.Supplier = Normalize(request.Supplier);
-            header.LastUpdated = DateTime.UtcNow;
+            header.LastUpdated = _clock.Now;
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return new StockReportMutationResult(true, $"Stock In {reference} updated successfully.");
@@ -732,7 +737,7 @@ public sealed class StockReportService : IStockReportService
                 if (newQuantity == 0 && movement is not null)
                 {
                     movement.IsVoided = true;
-                    movement.VoidedAt = DateTime.UtcNow;
+                    movement.VoidedAt = _clock.Now;
                     movement.VoidedBy = UserName(userName);
                 }
                 else if (movement is not null)
@@ -798,9 +803,9 @@ public sealed class StockReportService : IStockReportService
             }
 
             header.Status = Models.StockInStatuses.Voided;
-            header.VoidedAt = DateTime.UtcNow;
+            header.VoidedAt = _clock.Now;
             header.VoidedBy = UserName(userName);
-            header.LastUpdated = DateTime.UtcNow;
+            header.LastUpdated = _clock.Now;
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return new StockReportMutationResult(true, $"Stock In {reference} deleted successfully.");
@@ -832,7 +837,7 @@ public sealed class StockReportService : IStockReportService
                 var adjustedQuantity = checked(inventoryItem.Quantity + movement.Quantity);
                 ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
                 movement.IsVoided = true;
-                movement.VoidedAt = DateTime.UtcNow;
+                movement.VoidedAt = _clock.Now;
                 movement.VoidedBy = UserName(userName);
                 AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName, null,
                     "Stock-out transaction voided and inventory effect reversed.");
@@ -1080,11 +1085,11 @@ public sealed class StockReportService : IStockReportService
         return new DateRange(start, end);
     }
 
-    private static string ValidateEditRequest(StockReportEditRequest request)
+    private string ValidateEditRequest(StockReportEditRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.DeliveryReference)) return "Select a stock transaction to edit.";
         if (request.DeliveryDate == default) return "Delivery date is required.";
-        if (request.DeliveryDate.Date > DateTime.Today) return "Delivery Date cannot be in the future.";
+        if (request.DeliveryDate.Date > _clock.Today) return "Delivery Date cannot be in the future.";
         if (request.Items.Count == 0) return "Add at least one equipment item before saving.";
         if (request.Items.Any(item => string.IsNullOrWhiteSpace(item.InventoryItemId))) return "Select an inventory item for every row.";
         if (request.Items.Any(item => item.Quantity < 1)) return "Quantity must be at least 1.";
@@ -1100,11 +1105,11 @@ public sealed class StockReportService : IStockReportService
         .Where(item => !string.IsNullOrWhiteSpace(item.InventoryItemId) && item.Quantity > 0)
         .ToDictionary(item => Normalize(item.InventoryItemId), item => item.Quantity, StringComparer.OrdinalIgnoreCase);
 
-    private static void ApplyInventoryQuantity(Models.InventoryItem item, int quantity)
+    private void ApplyInventoryQuantity(Models.InventoryItem item, int quantity)
     {
         if (quantity < 0) throw new InvalidOperationException("Quantity cannot be negative.");
         item.Quantity = quantity;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = _clock.Now;
         item.Equipment!.SetTotalQuantityFromInventory(quantity);
     }
 
@@ -1129,7 +1134,7 @@ public sealed class StockReportService : IStockReportService
             ItemName = item.Equipment?.EquipmentName ?? item.ItemName,
             Type = type,
             Quantity = Math.Max(0, quantity),
-            TransactionDate = DateTime.UtcNow,
+            TransactionDate = _clock.Now,
             UserName = initiator,
             ReferenceNumber = reference,
             Purpose = string.Empty,

@@ -8,14 +8,19 @@ namespace RMJHR_Gym_Management_System.Pages;
 public class MembersModel : PageModel
 {
     private readonly IMembershipService _membershipService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public MembersModel(IMembershipService membershipService) => _membershipService = membershipService;
+    public MembersModel(IMembershipService membershipService, IAppDateTimeProvider clock)
+    {
+        _membershipService = membershipService;
+        _clock = clock;
+    }
 
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? MembershipTypeFilter { get; set; }
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
 
-    [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new() { StartDate = DateTime.Today };
+    [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new();
     [BindProperty] public MemberEditForm EditMember { get; set; } = new();
 
     public MembershipManagementData MemberData { get; private set; } = null!;
@@ -119,6 +124,7 @@ public class MembersModel : PageModel
 
     private void ResolvePageState()
     {
+        if (NewMember.StartDate is null) NewMember = NewMember with { StartDate = _clock.Today };
         MemberData = _membershipService.GetMembershipManagementData(SearchTerm, MembershipTypeFilter, StatusFilter);
         ActiveMembershipTypes = _membershipService.GetActiveMembershipTypes();
         ActiveSubscriptionMembershipTypes = _membershipService.GetActiveSubscriptionMembershipTypes();

@@ -11,11 +11,13 @@ public sealed class AttendanceService : IAttendanceService
     private const int DuplicateWalkInMinutes = 2;
     private readonly ApplicationDbContext _db;
     private readonly ILogger<AttendanceService> _logger;
+    private readonly IAppDateTimeProvider _clock;
 
-    public AttendanceService(ApplicationDbContext db, ILogger<AttendanceService> logger)
+    public AttendanceService(ApplicationDbContext db, ILogger<AttendanceService> logger, IAppDateTimeProvider clock)
     {
         _db = db;
         _logger = logger;
+        _clock = clock;
     }
 
     public IReadOnlyList<AttendanceMemberSearchResult> SearchMembers(string? searchTerm, int take = 8)
@@ -63,7 +65,7 @@ public sealed class AttendanceService : IAttendanceService
         if (normalized.Length < 2) return Array.Empty<AttendanceWalkInSearchResult>();
 
         var upper = normalized.ToUpperInvariant();
-        var today = DateTime.Today;
+        var today = _clock.Today;
         return _db.WalkInTransactions
             .AsNoTracking()
             .Include(item => item.Payment)
@@ -104,7 +106,7 @@ public sealed class AttendanceService : IAttendanceService
     {
         if (memberId <= 0) return AttendanceOperationResult.Fail("Select a member before adding to the queue.", GetQueueState());
 
-        var now = DateTime.Now;
+        var now = _clock.Now;
         try
         {
             var member = _db.Members
@@ -152,7 +154,7 @@ public sealed class AttendanceService : IAttendanceService
     {
         if (walkInTransactionId <= 0) return AttendanceOperationResult.Fail("Select a valid Walk-In payment before adding to the queue.", GetQueueState());
 
-        var now = DateTime.Now;
+        var now = _clock.Now;
         try
         {
             var transaction = _db.WalkInTransactions
@@ -218,7 +220,7 @@ public sealed class AttendanceService : IAttendanceService
             if (nextEntry is null) return AttendanceOperationResult.Fail("There is no one waiting in the queue.", GetQueueState());
 
             nextEntry.Status = AttendanceQueueStatuses.Serving;
-            nextEntry.ServedAt = DateTime.Now;
+            nextEntry.ServedAt = _clock.Now;
             nextEntry.UpdatedBy = UserName(updatedBy);
             _db.SaveChanges();
             transaction.Commit();
@@ -241,7 +243,7 @@ public sealed class AttendanceService : IAttendanceService
     public AttendanceOperationResult ConfirmServing(string? recordedBy)
     {
         using var transaction = _db.Database.BeginTransaction();
-        var now = DateTime.Now;
+        var now = _clock.Now;
         try
         {
             var entry = _db.AttendanceQueueEntries
@@ -275,7 +277,7 @@ public sealed class AttendanceService : IAttendanceService
                     Date = now.Date,
                     TimeIn = now.TimeOfDay,
                     RecordedByUserId = UserName(recordedBy),
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = now
                 };
                 memberCode = entry.Member?.MemberCode ?? string.Empty;
             }
@@ -304,7 +306,7 @@ public sealed class AttendanceService : IAttendanceService
                     Date = now.Date,
                     TimeIn = now.TimeOfDay,
                     RecordedByUserId = UserName(recordedBy),
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = now
                 };
             }
 
@@ -342,7 +344,7 @@ public sealed class AttendanceService : IAttendanceService
                 return AttendanceOperationResult.Fail("This queue entry is no longer active.", GetQueueState());
 
             entry.Status = AttendanceQueueStatuses.Cancelled;
-            entry.CancelledAt = DateTime.Now;
+            entry.CancelledAt = _clock.Now;
             entry.UpdatedBy = UserName(updatedBy);
             _db.SaveChanges();
             return AttendanceOperationResult.Ok("Queue entry cancelled.", GetQueueState());
@@ -360,7 +362,7 @@ public sealed class AttendanceService : IAttendanceService
         if (string.IsNullOrWhiteSpace(name)) return AttendanceOperationResult.Fail("Walk-In name is required.");
         if (name.Length > 120) return AttendanceOperationResult.Fail("Please enter a valid name.");
 
-        var now = DateTime.Now;
+        var now = _clock.Now;
         try
         {
             var recentCutoff = now.AddMinutes(-DuplicateWalkInMinutes);
@@ -382,7 +384,7 @@ public sealed class AttendanceService : IAttendanceService
                 Date = now.Date,
                 TimeIn = now.TimeOfDay,
                 RecordedByUserId = UserName(recordedBy),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now
             };
             _db.Attendance.Add(attendance);
             _db.SaveChanges();
@@ -406,7 +408,7 @@ public sealed class AttendanceService : IAttendanceService
 
         if (transaction is null || transaction.Payment is null || transaction.Payment.Status != "Paid")
             return AttendanceOperationResult.Fail("The selected Walk-In payment could not be validated.");
-        if (transaction.WalkInDate.Date != DateTime.Today)
+        if (transaction.WalkInDate.Date != _clock.Today)
             return AttendanceOperationResult.Fail("This Walk-In payment is not valid for today's attendance.");
 
         return RecordWalkIn(transaction.CustomerName, recordedBy);
@@ -416,7 +418,7 @@ public sealed class AttendanceService : IAttendanceService
     {
         if (memberId <= 0) return AttendanceOperationResult.Fail("Select a member before logging attendance.");
 
-        var now = DateTime.Now;
+        var now = _clock.Now;
         try
         {
             var member = _db.Members
@@ -445,7 +447,7 @@ public sealed class AttendanceService : IAttendanceService
                 Date = now.Date,
                 TimeIn = now.TimeOfDay,
                 RecordedByUserId = UserName(recordedBy),
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now
             };
             _db.Attendance.Add(attendance);
             _db.SaveChanges();

@@ -9,8 +9,13 @@ public sealed class UserManagementService : IUserManagementService
 {
     private static readonly string[] AllowedRoles = ["Admin", "Employee"];
     private readonly ApplicationDbContext _db;
+    private readonly IAppDateTimeProvider _clock;
 
-    public UserManagementService(ApplicationDbContext db) => _db = db;
+    public UserManagementService(ApplicationDbContext db, IAppDateTimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     public IReadOnlyList<UserAccountSummary> GetUsers(string? searchTerm = null, string? roleFilter = null, string? statusFilter = null)
     {
@@ -64,7 +69,7 @@ public sealed class UserManagementService : IUserManagementService
             Role = NormalizeRole(form.Role),
             IsActive = true,
             Password = AttendanceQueueAuthService.HashPassword(form.Password),
-            CreatedAt = DateTime.Now
+            CreatedAt = _clock.Now
         });
         _db.SaveChanges();
         return UserManagementResult.Ok("User account created successfully.");

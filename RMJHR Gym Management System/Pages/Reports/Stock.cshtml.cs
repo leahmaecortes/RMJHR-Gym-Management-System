@@ -9,8 +9,13 @@ public class StockModel : PageModel
 {
     private const string StockInTransactionType = "Stock In";
     private readonly IStockReportService _stockReportService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public StockModel(IStockReportService stockReportService) => _stockReportService = stockReportService;
+    public StockModel(IStockReportService stockReportService, IAppDateTimeProvider clock)
+    {
+        _stockReportService = stockReportService;
+        _clock = clock;
+    }
 
     [BindProperty(SupportsGet = true)]
     public DateTime? DateFrom { get; set; }
@@ -25,7 +30,7 @@ public class StockModel : PageModel
     public int PageIndex { get; set; } = 1;
 
     public int PageSize { get; } = 10;
-    public DateTime LocalToday => DateTime.Today;
+    public DateTime LocalToday => _clock.Today;
     public StockReportResult StockReport { get; private set; } = new(Array.Empty<StockReportDeliverySummary>(), 0, 1, 10);
     public string ValidationMessage { get; private set; } = string.Empty;
 

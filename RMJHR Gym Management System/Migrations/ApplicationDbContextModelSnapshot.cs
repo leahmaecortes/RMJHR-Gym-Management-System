@@ -85,7 +85,7 @@ namespace RMJHR_Gym_Management_System.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
-                        .HasDefaultValueSql("sysutcdatetime()");
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");

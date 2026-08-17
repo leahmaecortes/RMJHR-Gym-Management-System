@@ -8,11 +8,16 @@ namespace RMJHR_Gym_Management_System.Pages;
 public class PaymentsModel : PageModel
 {
     private readonly IMembershipService _membershipService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public PaymentsModel(IMembershipService membershipService) => _membershipService = membershipService;
+    public PaymentsModel(IMembershipService membershipService, IAppDateTimeProvider clock)
+    {
+        _membershipService = membershipService;
+        _clock = clock;
+    }
 
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
-    [BindProperty] public WalkInPaymentForm WalkInPayment { get; set; } = new() { WalkInDate = DateTime.Today };
+    [BindProperty] public WalkInPaymentForm WalkInPayment { get; set; } = new();
 
     public MembershipTypeSummary? WalkInMembershipType { get; private set; }
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
@@ -70,6 +75,7 @@ public class PaymentsModel : PageModel
 
     private void ResolvePageState()
     {
+        if (WalkInPayment.WalkInDate is null) WalkInPayment = WalkInPayment with { WalkInDate = _clock.Today };
         WalkInMembershipType = _membershipService.GetMembershipTypes(statusFilter: "Active", categoryFilter: MembershipPlanCategories.WalkIn).FirstOrDefault();
         ActiveSubscriptionMembershipTypes = _membershipService.GetActiveSubscriptionMembershipTypes();
     }

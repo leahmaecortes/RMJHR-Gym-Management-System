@@ -9,13 +9,18 @@ namespace RMJHR_Gym_Management_System.Services;
 public sealed class StockInService : IStockInService
 {
     private readonly ApplicationDbContext _db;
+    private readonly IAppDateTimeProvider _clock;
 
-    public StockInService(ApplicationDbContext db) => _db = db;
+    public StockInService(ApplicationDbContext db, IAppDateTimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     public async Task<string> PreviewNextStockNumberAsync()
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var stockNumber = await ResolveStockNumberAsync(DateTime.UtcNow.Year, null);
+        var stockNumber = await ResolveStockNumberAsync(_clock.Now.Year, null);
         await transaction.CommitAsync();
         return stockNumber;
     }
@@ -41,7 +46,7 @@ public sealed class StockInService : IStockInService
                 return Failure("One or more selected inventory items could not be found.");
             }
 
-            var now = DateTime.UtcNow;
+            var now = _clock.Now;
             var stockNumber = await ResolveStockNumberAsync(now.Year, form.StockNumber);
             var createdBy = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
             var header = BuildHeader(form, stockNumber, createdBy, now);
@@ -179,7 +184,7 @@ public sealed class StockInService : IStockInService
     private string ValidateForm(InventoryStockInForm form)
     {
         if (form.DeliveryDate == default) return "Delivery date is required.";
-        if (form.DeliveryDate.Date > DateTime.Today) return "Delivery Date cannot be in the future.";
+        if (form.DeliveryDate.Date > _clock.Today) return "Delivery Date cannot be in the future.";
         if (form.Items.Count == 0) return "Add at least one equipment item before saving.";
         if (form.Items.Any(item => string.IsNullOrWhiteSpace(item.ItemId))) return "Select an inventory item for every row.";
         if (form.Items.Any(item => item.QuantityAdded < 1)) return "Quantity added must be at least 1.";

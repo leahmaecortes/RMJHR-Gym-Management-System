@@ -17,11 +17,13 @@ public sealed class MembershipService : IMembershipService
     private const int NearExpiryDays = 7;
     private readonly ApplicationDbContext _db;
     private readonly ILogger<MembershipService> _logger;
+    private readonly IAppDateTimeProvider _clock;
 
-    public MembershipService(ApplicationDbContext db, ILogger<MembershipService> logger)
+    public MembershipService(ApplicationDbContext db, ILogger<MembershipService> logger, IAppDateTimeProvider clock)
     {
         _db = db;
         _logger = logger;
+        _clock = clock;
     }
 
     public IReadOnlyList<MembershipTypeSummary> GetMembershipTypes(string? searchTerm = null, string? statusFilter = null, string? categoryFilter = null, string? sortBy = null)
@@ -86,8 +88,8 @@ public sealed class MembershipService : IMembershipService
             DurationUnit = form.DurationUnit,
             IsSubscription = true,
             IsActive = form.IsActive,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = _clock.Now,
+            UpdatedAt = _clock.Now,
             CreatedByUserId = UserName(userName),
             UpdatedByUserId = UserName(userName)
         };
@@ -120,7 +122,7 @@ public sealed class MembershipService : IMembershipService
         item.DurationUnit = form.DurationUnit;
         item.IsSubscription = true;
         item.IsActive = form.IsActive;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = _clock.Now;
         item.UpdatedByUserId = UserName(userName);
 
         try
@@ -155,7 +157,7 @@ public sealed class MembershipService : IMembershipService
         item.DurationUnit = MembershipDurationUnits.Day;
         item.IsSubscription = false;
         item.IsActive = form.IsActive;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = _clock.Now;
         item.UpdatedByUserId = UserName(userName);
 
         try
@@ -176,7 +178,7 @@ public sealed class MembershipService : IMembershipService
         if (!string.IsNullOrWhiteSpace(rowVersion)) _db.Entry(item).Property(type => type.RowVersion).OriginalValue = Convert.FromBase64String(rowVersion);
 
         item.IsActive = isActive;
-        item.UpdatedAt = DateTime.UtcNow;
+        item.UpdatedAt = _clock.Now;
         item.UpdatedByUserId = UserName(userName);
 
         try
@@ -260,7 +262,7 @@ public sealed class MembershipService : IMembershipService
         var walkInMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.WalkIn);
         var subscriptionMembers = members.Count(member => member.PlanCategory == MembershipPlanCategories.Subscription);
 
-        var today = DateTime.Today;
+        var today = _clock.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var payments = _db.Payments.AsNoTracking().Include(payment => payment.Member).ToList();
 
@@ -487,7 +489,7 @@ public sealed class MembershipService : IMembershipService
             var paymentAmounts = CalculatePaymentAmounts(walkInType.Price, form.AmountPaid, paymentMethod);
             if (!paymentAmounts.IsSufficient) return MembershipOperationResult.Fail("Cash received is insufficient for this payment.", "AmountPaid");
 
-            var paymentDate = (form.WalkInDate?.Date ?? DateTime.Today).Add(DateTime.Now.TimeOfDay);
+            var paymentDate = (form.WalkInDate?.Date ?? _clock.Today).Add(_clock.Now.TimeOfDay);
             var payment = new Payment
             {
                 MemberId = null,
@@ -520,7 +522,7 @@ public sealed class MembershipService : IMembershipService
                 WalkInPlanNameSnapshot = walkInType.Name,
                 PriceSnapshot = decimal.Round(walkInType.Price, 2),
                 AmountPaid = paymentAmounts.AmountPaid,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = _clock.Now,
                 ProcessedByUserId = UserName(userName)
             });
             _db.SaveChanges();
@@ -579,7 +581,7 @@ public sealed class MembershipService : IMembershipService
             if (MembershipPeriodOverlaps(member.Id, renewalStartDate, renewalExpirationDate))
                 return MembershipOperationResult.Fail("The renewal period overlaps an existing membership period.");
 
-            var replaceCurrentMembership = member.CurrentMembership is null || member.CurrentMembership.ExpirationDate.Date < DateTime.Today;
+            var replaceCurrentMembership = member.CurrentMembership is null || member.CurrentMembership.ExpirationDate.Date < _clock.Today;
             var transactionRows = CreateMembershipAndPayment(member, membershipType, renewalStartDate, paymentAmounts.AmountPaid, paymentAmounts.CashReceived, paymentAmounts.ChangeAmount, DefaultPaymentStatus, method, gCashReferenceNumber, userName, replaceCurrentMembership);
             _db.SaveChanges();
             if (replaceCurrentMembership)
@@ -610,7 +612,7 @@ public sealed class MembershipService : IMembershipService
 
     public DateTime CalculateRenewalStartDate(int memberId)
     {
-        var today = DateTime.Today;
+        var today = _clock.Today;
         var latestExpiration = _db.MemberMemberships
             .AsNoTracking()
             .Where(membership => membership.MemberId == memberId && membership.Status != MembershipStatuses.Cancelled)
@@ -690,7 +692,7 @@ public sealed class MembershipService : IMembershipService
         if (replaceCurrentMembership && member.CurrentMembership is not null)
         {
             member.CurrentMembership.IsActive = false;
-            member.CurrentMembership.UpdatedAt = DateTime.UtcNow;
+            member.CurrentMembership.UpdatedAt = _clock.Now;
         }
 
         var expiration = CalculateExpiration(startDate, membershipType.DurationValue, membershipType.DurationUnit);
@@ -710,7 +712,7 @@ public sealed class MembershipService : IMembershipService
             Status = status,
             AmountPaid = finalAmountPaid,
             PaymentStatus = finalPaymentStatus,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = _clock.Now,
             CreatedByUserId = UserName(userName),
             IsActive = true,
             CancellationReason = string.Empty
@@ -726,7 +728,7 @@ public sealed class MembershipService : IMembershipService
             Amount = price,
             CashReceived = decimal.Round(cashReceived, 2),
             ChangeAmount = decimal.Round(changeAmount, 2),
-            PaymentDate = DateTime.Now,
+            PaymentDate = _clock.Now,
             PaymentType = PaymentType(paymentType),
             GCashReferenceNumber = IsGCashPayment(paymentType) ? NormalizeOptional(gCashReferenceNumber) : null,
             Status = finalPaymentStatus,
@@ -751,7 +753,7 @@ public sealed class MembershipService : IMembershipService
     private string ResolveStatus(MembershipType type, DateTime startDate, DateTime expiration, decimal amountPaid, string? paymentStatus)
     {
         if (!PaymentStatus(paymentStatus).Equals("Paid", StringComparison.OrdinalIgnoreCase) && amountPaid < type.Price) return MembershipStatuses.PendingPayment;
-        var today = DateTime.Today;
+        var today = _clock.Today;
         if (startDate.Date > today) return MembershipStatuses.Scheduled;
         if (type.PlanCategory == MembershipPlanCategories.WalkIn) return expiration.Date < today ? MembershipStatuses.WalkInCompleted : MembershipStatuses.Active;
         if (expiration.Date < today) return MembershipStatuses.Inactive;
@@ -768,7 +770,7 @@ public sealed class MembershipService : IMembershipService
             var status = ResolveStatus(membership.MembershipType, membership.StartDate, membership.ExpirationDate, membership.AmountPaid, membership.PaymentStatus);
             if (membership.Status == status) continue;
             membership.Status = status;
-            membership.UpdatedAt = DateTime.UtcNow;
+            membership.UpdatedAt = _clock.Now;
             changed = true;
         }
 
@@ -778,7 +780,7 @@ public sealed class MembershipService : IMembershipService
             .ToList();
         foreach (var member in activeMembers)
         {
-            if (member.CurrentMembership is not null && member.CurrentMembership.ExpirationDate.Date >= DateTime.Today)
+            if (member.CurrentMembership is not null && member.CurrentMembership.ExpirationDate.Date >= _clock.Today)
             {
                 var shouldBeActive = IsCurrentMembershipStatus(member.CurrentMembership.Status);
                 if (member.IsActive != shouldBeActive)
@@ -790,7 +792,7 @@ public sealed class MembershipService : IMembershipService
             }
             var nextMembership = _db.MemberMemberships
                 .Include(membership => membership.MembershipType)
-                .Where(membership => membership.MemberId == member.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled && membership.ExpirationDate.Date >= DateTime.Today)
+                .Where(membership => membership.MemberId == member.Id && membership.IsActive && membership.Status != MembershipStatuses.Cancelled && membership.ExpirationDate.Date >= _clock.Today)
                 .OrderBy(membership => membership.StartDate)
                 .FirstOrDefault();
             if (nextMembership is null)
@@ -886,7 +888,7 @@ public sealed class MembershipService : IMembershipService
         member.FirstName = Clean(form.FirstName);
         member.LastName = Clean(form.LastName);
         member.Gender = Clean(form.Gender);
-        member.BirthDate = form.BirthDate?.Date ?? DateTime.Today;
+        member.BirthDate = form.BirthDate?.Date ?? _clock.Today;
         member.ContactNumber = Clean(form.ContactNumber);
         member.Address = Clean(form.Address);
     }
@@ -1022,7 +1024,7 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
 
     private int[] BuildWeeklyAttendance()
     {
-        var today = DateTime.Today;
+        var today = _clock.Today;
         var days = Enumerable.Range(0, 7).Select(offset => today.AddDays(offset - 6)).ToArray();
         if (!_db.Attendance.Any()) return new int[7];
         return days.Select(day => _db.Attendance.Count(attendance => attendance.Date.Date == day.Date)).ToArray();

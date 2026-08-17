@@ -8,12 +8,17 @@ public sealed class NotificationSummaryService : INotificationSummaryService
 {
     private const int NearExpiryDays = 7;
     private readonly ApplicationDbContext _db;
+    private readonly IAppDateTimeProvider _clock;
 
-    public NotificationSummaryService(ApplicationDbContext db) => _db = db;
+    public NotificationSummaryService(ApplicationDbContext db, IAppDateTimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     public HeaderNotificationSummary GetHeaderNotifications(int maxItems = 12)
     {
-        var today = DateTime.Today;
+        var today = _clock.Today;
         var nearExpiryLimit = today.AddDays(NearExpiryDays);
         var notifications = new List<HeaderNotificationItem>();
 
@@ -58,7 +63,7 @@ public sealed class NotificationSummaryService : INotificationSummaryService
                 item.EquipmentId,
                 "bi-exclamation-octagon",
                 $"/EquipmentDetails?EquipmentId={Uri.EscapeDataString(item.EquipmentId)}",
-                DateTime.Today)));
+                _clock.Today)));
 
         notifications.AddRange(equipment
             .Where(item => item.DamagedQuantity > 0)
@@ -68,7 +73,7 @@ public sealed class NotificationSummaryService : INotificationSummaryService
                 item.EquipmentId,
                 "bi-shield-x",
                 $"/EquipmentDetails?EquipmentId={Uri.EscapeDataString(item.EquipmentId)}",
-                DateTime.Today)));
+                _clock.Today)));
 
         notifications.AddRange(equipment
             .Where(item => item.UnderRepairQuantity > 0)
@@ -78,7 +83,7 @@ public sealed class NotificationSummaryService : INotificationSummaryService
                 item.EquipmentId,
                 "bi-wrench-adjustable",
                 $"/EquipmentDetails?EquipmentId={Uri.EscapeDataString(item.EquipmentId)}",
-                DateTime.Today)));
+                _clock.Today)));
 
         notifications.AddRange(_db.InventoryItems
             .AsNoTracking()
@@ -91,7 +96,7 @@ public sealed class NotificationSummaryService : INotificationSummaryService
                 $"Minimum stock: {item.MinimumStockLevel}",
                 "bi-archive",
                 "/InventoryManagement",
-                DateTime.Today)));
+                _clock.Today)));
 
         var ordered = notifications
             .OrderBy(item => SeverityRank(item.Title))

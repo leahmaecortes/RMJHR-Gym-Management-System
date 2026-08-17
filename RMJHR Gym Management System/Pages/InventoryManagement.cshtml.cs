@@ -13,17 +13,20 @@ public class InventoryManagementModel : PageModel
     private readonly IStockInService _stockInService;
     private readonly IAdministratorPinService _administratorPinService;
     private readonly IStockReportService _stockReportService;
+    private readonly IAppDateTimeProvider _clock;
 
     public InventoryManagementModel(
         IInventoryService inventoryService,
         IStockInService stockInService,
         IAdministratorPinService administratorPinService,
-        IStockReportService stockReportService)
+        IStockReportService stockReportService,
+        IAppDateTimeProvider clock)
     {
         _inventoryService = inventoryService;
         _stockInService = stockInService;
         _administratorPinService = administratorPinService;
         _stockReportService = stockReportService;
+        _clock = clock;
     }
 
     [BindProperty(SupportsGet = true)]
@@ -64,7 +67,7 @@ public class InventoryManagementModel : PageModel
     public int TrackedQuantity { get; private set; }
     public int TotalMatchingItems { get; private set; }
     public int TotalPages { get; private set; } = 1;
-    public DateTime LocalToday => DateTime.Today;
+    public DateTime LocalToday => _clock.Today;
 
     public bool CanManageInventory => CanManageAccess();
     public bool CanInitiateAdjustment => User?.Identity?.IsAuthenticated == true &&

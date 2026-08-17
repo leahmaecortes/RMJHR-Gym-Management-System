@@ -8,6 +8,8 @@ using RMJHR_Gym_Management_System.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.Configure<AppDateTimeOptions>(builder.Configuration.GetSection("AppDateTime"));
+builder.Services.AddSingleton<IAppDateTimeProvider, AppDateTimeProvider>();
 builder.Services.AddScoped<IEquipmentService, EquipmentService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IStockInService, StockInService>();
@@ -118,6 +120,7 @@ app.MapRazorPages();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var clock = scope.ServiceProvider.GetRequiredService<IAppDateTimeProvider>();
     db.Database.Migrate();
     var initialAdmin = db.Users.FirstOrDefault(item =>
         item.Username == "rmjhr" ||
@@ -127,7 +130,7 @@ using (var scope = app.Services.CreateScope())
         var setupAdmin = db.Users.FirstOrDefault(item => item.Username == "admin" && item.FullName == "Attendance Administrator");
         if (setupAdmin is null)
         {
-            db.Users.Add(CreateInitialAdmin());
+            db.Users.Add(CreateInitialAdmin(clock));
         }
         else
         {
@@ -144,7 +147,7 @@ using (var scope = app.Services.CreateScope())
 
 app.Run();
 
-static User CreateInitialAdmin() => new()
+static User CreateInitialAdmin(IAppDateTimeProvider clock) => new()
 {
     FullName = "RMJHR",
     Username = "rmjhr",
@@ -152,5 +155,5 @@ static User CreateInitialAdmin() => new()
     Password = AttendanceQueueAuthService.HashPassword("Admin@123"),
     Role = "Admin",
     IsActive = true,
-    CreatedAt = DateTime.Now
+    CreatedAt = clock.Now
 };

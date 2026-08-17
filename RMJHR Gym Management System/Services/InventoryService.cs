@@ -12,11 +12,13 @@ public sealed class InventoryService : IInventoryService
     private const string StockOutTransactionType = "Stock Out";
     private readonly ApplicationDbContext _db;
     private readonly IAdministratorPinService _administratorPinService;
+    private readonly IAppDateTimeProvider _clock;
 
-    public InventoryService(ApplicationDbContext db, IAdministratorPinService administratorPinService)
+    public InventoryService(ApplicationDbContext db, IAdministratorPinService administratorPinService, IAppDateTimeProvider clock)
     {
         _db = db;
         _administratorPinService = administratorPinService;
+        _clock = clock;
     }
 
     public IReadOnlyList<InventoryItem> GetActiveItems() => _db.InventoryItems
@@ -151,8 +153,8 @@ public sealed class InventoryService : IInventoryService
                 Equipment = equipment,
                 Quantity = form.Quantity,
                 MinimumStockLevel = form.MinimumStockLevel,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                CreatedAt = _clock.Now,
+                UpdatedAt = _clock.Now
             };
 
             _db.InventoryItems.Add(item);
@@ -193,7 +195,7 @@ public sealed class InventoryService : IInventoryService
             var previousQuantity = item.Quantity;
             SetInventoryQuantity(item, form.Quantity);
             item.Quantity = form.Quantity;
-            item.UpdatedAt = DateTime.UtcNow;
+            item.UpdatedAt = _clock.Now;
 
             if (previousQuantity != form.Quantity)
                 AddTransaction(item, "Inventory Edited", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory quantity adjustment", userName);
@@ -272,7 +274,7 @@ public sealed class InventoryService : IInventoryService
     public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
     {
         if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
-        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, GenerateNextReference("STO", DateTime.UtcNow.Year));
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, GenerateNextReference("STO", _clock.Now.Year));
     }
 
     public InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization)
@@ -308,7 +310,7 @@ public sealed class InventoryService : IInventoryService
 
             SetInventoryQuantity(item, newQuantity);
             item.Quantity = newQuantity;
-            item.UpdatedAt = DateTime.UtcNow;
+            item.UpdatedAt = _clock.Now;
             var transactionType = adjustmentType switch
             {
                 "Increase" => "Adjustment Increase",
@@ -366,7 +368,7 @@ public sealed class InventoryService : IInventoryService
             if (newQuantity < 0) return Failure("Quantity cannot be negative.");
             SetInventoryQuantity(item, newQuantity);
             item.Quantity = newQuantity;
-            item.UpdatedAt = DateTime.UtcNow;
+            item.UpdatedAt = _clock.Now;
             AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, referenceNumber);
             SaveAndCommit(transaction);
             return Success($"{type} recorded successfully.", LoadForResponse(item.Id));
@@ -461,7 +463,7 @@ public sealed class InventoryService : IInventoryService
             ItemName = item.Equipment?.EquipmentName ?? item.ItemName,
             Type = type,
             Quantity = Math.Max(0, quantity),
-            TransactionDate = DateTime.UtcNow,
+            TransactionDate = _clock.Now,
             UserName = StaffDisplayName.ForInventoryAuditValue(userName),
             ReferenceNumber = Normalize(referenceNumber),
             Purpose = string.Empty,

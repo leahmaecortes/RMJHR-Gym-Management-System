@@ -12,15 +12,20 @@ public sealed class AdministratorPinService : IAdministratorPinService
     private const int PinKeySize = 32;
     private static readonly TimeSpan PinLockoutDuration = TimeSpan.FromMinutes(15);
     private readonly ApplicationDbContext _db;
+    private readonly IAppDateTimeProvider _clock;
 
-    public AdministratorPinService(ApplicationDbContext db) => _db = db;
+    public AdministratorPinService(ApplicationDbContext db, IAppDateTimeProvider clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     public AdministratorPinResult VerifyAdministratorPin(string pin)
     {
         if (string.IsNullOrWhiteSpace(pin))
             return Failure();
 
-        var now = DateTime.UtcNow;
+        var now = _clock.Now;
         var activePins = _db.AdministratorSecurityPins
             .Include(item => item.AdministratorUser)
             .Where(item => item.IsActive &&
@@ -66,7 +71,7 @@ public sealed class AdministratorPinService : IAdministratorPinService
         if (administrator is null)
             return new AdministratorPinResult(false, "Only an active administrator account can set an administrator PIN.");
 
-        var now = DateTime.UtcNow;
+        var now = _clock.Now;
         var existingPins = _db.AdministratorSecurityPins
             .Where(item => item.AdministratorUserId == administrator.Id && item.IsActive)
             .ToList();
