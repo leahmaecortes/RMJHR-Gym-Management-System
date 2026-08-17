@@ -119,7 +119,7 @@ public class ApplicationDbContext : DbContext
         stockInHeader.ToTable("StockInHeaders");
         stockInHeader.HasKey(item => item.Id);
         stockInHeader.Property(item => item.StockNumber).HasMaxLength(30).IsRequired();
-        stockInHeader.Property(item => item.Supplier).HasMaxLength(120).IsRequired();
+        stockInHeader.Property(item => item.Supplier).HasMaxLength(120);
         stockInHeader.Property(item => item.ReferenceNumber).HasMaxLength(120).IsRequired();
         stockInHeader.Property(item => item.Remarks).HasMaxLength(500).IsRequired();
         stockInHeader.Property(item => item.CreatedBy).HasMaxLength(100).IsRequired();

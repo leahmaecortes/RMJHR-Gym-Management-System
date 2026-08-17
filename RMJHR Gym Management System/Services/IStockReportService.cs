@@ -77,7 +77,7 @@ public sealed class StockReportEditRequest
     public string DeliveryReference { get; set; } = string.Empty;
     public string TransactionType { get; set; } = string.Empty;
     public DateTime DeliveryDate { get; set; }
-    public string Supplier { get; set; } = string.Empty;
+    public string? Supplier { get; set; }
     public List<StockReportEditItemRequest> Items { get; set; } = new();
 }
 

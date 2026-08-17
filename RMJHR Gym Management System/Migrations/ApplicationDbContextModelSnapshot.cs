@@ -996,7 +996,6 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("Supplier")
-                        .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 

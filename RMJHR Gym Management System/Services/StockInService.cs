@@ -114,7 +114,7 @@ public sealed class StockInService : IStockInService
             header.Id,
             header.StockNumber,
             header.DeliveryDate,
-            header.Supplier,
+            Supplier = header.Supplier ?? string.Empty,
             ItemCount = header.Items.Count,
             TotalQuantity = header.Items.Sum(item => item.Quantity),
             header.Remarks,
@@ -125,7 +125,7 @@ public sealed class StockInService : IStockInService
             header.Id,
             header.StockNumber,
             header.DeliveryDate,
-            header.Supplier,
+            header.Supplier ?? string.Empty,
             header.ItemCount,
             header.TotalQuantity,
             header.Remarks,
@@ -144,7 +144,7 @@ public sealed class StockInService : IStockInService
             {
                 header.StockNumber,
                 header.DeliveryDate,
-                header.Supplier,
+                Supplier = header.Supplier ?? string.Empty,
                 header.ReferenceNumber,
                 header.Remarks,
                 header.CreatedBy,
@@ -167,7 +167,7 @@ public sealed class StockInService : IStockInService
             : new StockInDeliveryDetails(
                 header.StockNumber,
                 header.DeliveryDate,
-                header.Supplier,
+                header.Supplier ?? string.Empty,
                 header.ReferenceNumber,
                 header.Remarks,
                 StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
@@ -204,7 +204,7 @@ public sealed class StockInService : IStockInService
     {
         StockNumber = stockNumber,
         DeliveryDate = form.DeliveryDate.Date,
-        Supplier = Normalize(form.Supplier),
+        Supplier = NormalizeOptional(form.Supplier),
         ReferenceNumber = string.Empty,
         Remarks = string.Empty,
         CreatedBy = StaffDisplayName.ForInventoryAuditValue(createdBy),
@@ -293,6 +293,11 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
     private static StockInOperationResult Failure(string message) => new(false, message);
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+    private static string? NormalizeOptional(string? value)
+    {
+        var normalized = Normalize(value);
+        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
+    }
 
     private sealed record RequestedStockInItem(string ItemId, int QuantityAdded);
 }

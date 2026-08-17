@@ -93,7 +93,7 @@ public sealed class StockReportService : IStockReportService
                         item.Quantity))),
                 header.Items.Count,
                 header.Items.Sum(item => item.Quantity),
-                header.Supplier,
+                header.Supplier ?? string.Empty,
                 header.ReferenceNumber,
                 header.Remarks,
                 StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
@@ -248,7 +248,7 @@ public sealed class StockReportService : IStockReportService
             header.StockNumber,
             header.DeliveryDate,
             StockIn,
-            header.Supplier,
+            header.Supplier ?? string.Empty,
             header.ReferenceNumber,
             header.Remarks,
             StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
@@ -684,7 +684,7 @@ public sealed class StockReportService : IStockReportService
             }
 
             header.DeliveryDate = request.DeliveryDate.Date;
-            header.Supplier = Normalize(request.Supplier);
+            header.Supplier = NormalizeOptional(request.Supplier);
             header.LastUpdated = _clock.Now;
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -869,7 +869,7 @@ public sealed class StockReportService : IStockReportService
             query = query.Where(item =>
                 item.StockNumber.Contains(search) ||
                 item.ReferenceNumber.Contains(search) ||
-                item.Supplier.Contains(search));
+                (item.Supplier ?? string.Empty).Contains(search));
         }
 
         return query;
@@ -949,7 +949,7 @@ public sealed class StockReportService : IStockReportService
                     item.Quantity,
                     item.BalanceAfter,
                     Date = item.StockInHeader!.DeliveryDate,
-                    Supplier = item.StockInHeader.Supplier,
+                    Supplier = item.StockInHeader.Supplier ?? string.Empty,
                     PerformedBy = item.StockInHeader.CreatedBy,
                     Notes = item.StockInHeader.Remarks
                 })
@@ -1351,6 +1351,11 @@ public sealed class StockReportService : IStockReportService
     private static StockReportMutationResult Failure(string message) => new(false, message);
     private static string UserName(string? userName) => StaffDisplayName.ForInventoryAuditValue(userName);
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+    private static string? NormalizeOptional(string? value)
+    {
+        var normalized = Normalize(value);
+        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
+    }
 
     private sealed record HistoricalLedgerEvent(
         string SourceKind,

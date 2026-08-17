@@ -114,7 +114,7 @@ namespace RMJHR_Gym_Management_System.Models
         public DateTime DeliveryDate { get; set; }
 
         [StringLength(120)]
-        public string Supplier { get; set; } = string.Empty;
+        public string? Supplier { get; set; }
 
         [StringLength(120)]
         public string ReferenceNumber { get; set; } = string.Empty;
@@ -217,7 +217,7 @@ namespace RMJHR_Gym_Management_System.Models
         public DateTime DeliveryDate { get; set; } = DateTime.Today;
 
         [StringLength(120)]
-        public string Supplier { get; set; } = string.Empty;
+        public string? Supplier { get; set; }
 
         public List<InventoryStockInItemForm> Items { get; set; } = new();
     }
@@ -246,7 +246,7 @@ namespace RMJHR_Gym_Management_System.Models
         public DateTime DeliveryDate { get; set; } = DateTime.Today;
 
         [StringLength(120)]
-        public string Supplier { get; set; } = string.Empty;
+        public string? Supplier { get; set; }
 
         public List<InventoryAdjustmentItemForm> Items { get; set; } = new();
 
