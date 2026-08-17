@@ -12,7 +12,7 @@ using RMJHR_Gym_Management_System.Data;
 namespace RMJHR_Gym_Management_System.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260817040718_InitialCreate")]
+    [Migration("20260817063009_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
