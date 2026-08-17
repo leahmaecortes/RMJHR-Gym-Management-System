@@ -75,7 +75,7 @@
                                 <td class="text-end">&#8369;@sale.CashReceived.ToString("N2")</td>
                                 <td class="text-end">&#8369;@sale.ChangeAmount.ToString("N2")</td>
                                 <td>@sale.PaymentMethod</td>
-                                <td>@(string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
+                                <td>@(!string.Equals(sale.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
                                 <td>@sale.PaymentStatus</td>
                                 <td>@sale.ProcessedBy</td>
                             </tr>
@@ -102,9 +102,7 @@
                     <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
                     <div class="receipt-row"><span>Customer:</span><span data-sales-receipt-field="memberName"></span></div>
                     <div class="receipt-row" data-sales-receipt-row="contactNumber"><span>Contact:</span><span data-sales-receipt-field="contactNumber"></span></div>
-                    <div class="receipt-row" data-sales-receipt-row="memberCode"><span>Member ID:</span><span data-sales-receipt-field="memberCode"></span></div>
-                    <div class="receipt-row" data-sales-receipt-row="previousMembershipType"><span>Previous Membership:</span><span data-sales-receipt-field="previousMembershipType"></span></div>
-                    <div class="receipt-row"><span>Plan:</span><span data-sales-receipt-field="membershipType"></span></div>
+                    <div class="receipt-row" data-sales-receipt-anchor="membershipType"><span>Plan:</span><span data-sales-receipt-field="membershipType"></span></div>
                     <div class="receipt-row"><span>Duration:</span><span data-sales-receipt-field="membershipDuration"></span></div>
                     <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
                     <div class="receipt-row"><span>Amount Due:</span><span data-sales-receipt-money="totalAmount"></span></div>
@@ -113,8 +111,7 @@
                     <div class="receipt-row" data-sales-receipt-row="showCashDetails"><span>Change:</span><span data-sales-receipt-money="change"></span></div>
                     <div class="receipt-row"><span>Status:</span><span data-sales-receipt-field="paymentStatus"></span></div>
                     <div class="receipt-row"><span>Method:</span><span data-sales-receipt-field="paymentMethod"></span></div>
-                    <div class="receipt-row" data-sales-receipt-row="gCashReferenceNumber"><span>GCash Reference No.:</span><span data-sales-receipt-field="gCashReferenceNumber"></span></div>
-                    <div style="border-top:1px dashed #555;margin:.9rem 0;"></div>
+                    <div style="border-top:1px dashed #555;margin:.9rem 0;" data-sales-receipt-anchor="afterPaymentInfo"></div>
                     <div class="receipt-row"><span>Processed By:</span><span data-sales-receipt-field="cashierName"></span></div>
                 </div>
             </div>
@@ -141,6 +138,23 @@
             return '₱' + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        function isGCashPayment(receipt) {
+            return String(receipt && receipt.paymentMethod || '').toLowerCase() === 'gcash';
+        }
+
+        function receiptRow(label, value) {
+            var row = document.createElement('div');
+            row.className = 'receipt-row';
+            row.dataset.dynamicSalesReceiptRow = 'true';
+            var name = document.createElement('span');
+            var text = document.createElement('span');
+            name.textContent = label;
+            text.textContent = value || '';
+            row.appendChild(name);
+            row.appendChild(text);
+            return row;
+        }
+
         function openSalesReceipt(paymentId) {
             fetch('?handler=Receipt&paymentId=' + encodeURIComponent(paymentId))
                 .then(function (response) {
@@ -150,9 +164,18 @@
                 .then(function (data) {
                     var receipt = data.receipt;
                     if (!receipt) throw new Error('missing');
+                    document.querySelectorAll('[data-dynamic-sales-receipt-row]').forEach(function (el) { el.remove(); });
                     document.querySelectorAll('[data-sales-receipt-field]').forEach(function (el) { el.textContent = receipt[el.dataset.salesReceiptField] || ''; });
                     document.querySelectorAll('[data-sales-receipt-money]').forEach(function (el) { el.textContent = money(receipt[el.dataset.salesReceiptMoney]); });
-                    document.querySelectorAll('[data-sales-receipt-row]').forEach(function (el) { var value = receipt[el.dataset.salesReceiptRow]; el.classList.toggle('d-none', !value); });
+                    document.querySelectorAll('[data-sales-receipt-row]').forEach(function (el) {
+                        var value = receipt[el.dataset.salesReceiptRow];
+                        el.classList.toggle('d-none', !value);
+                    });
+                    var membershipAnchor = document.querySelector('[data-sales-receipt-anchor="membershipType"]');
+                    if (receipt.memberCode && membershipAnchor) membershipAnchor.before(receiptRow('Member ID:', receipt.memberCode));
+                    if (receipt.previousMembershipType && membershipAnchor) membershipAnchor.before(receiptRow('Previous Membership:', receipt.previousMembershipType));
+                    var paymentAnchor = document.querySelector('[data-sales-receipt-anchor="afterPaymentInfo"]');
+                    if (isGCashPayment(receipt) && receipt.gCashReferenceNumber && paymentAnchor) paymentAnchor.before(receiptRow('GCash Reference No.:', receipt.gCashReferenceNumber));
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('salesReceiptModal')).show();
                 })
                 .catch(function () { alert('Receipt could not be loaded. Please refresh and try again.'); });
