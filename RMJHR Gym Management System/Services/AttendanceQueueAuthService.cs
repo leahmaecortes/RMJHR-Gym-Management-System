@@ -32,7 +32,7 @@ public interface IAttendanceQueueAuthService
 
 public interface IAdminAuthService
 {
-    AttendanceQueueLoginResult ValidateAdminCredentials(string? usernameOrEmail, string? password);
+    AttendanceQueueLoginResult ValidateAccountCredentials(string? usernameOrEmail, string? password);
 }
 
 public sealed class AttendanceQueueAuthService : IAttendanceQueueAuthService, IAdminAuthService
@@ -51,8 +51,11 @@ public sealed class AttendanceQueueAuthService : IAttendanceQueueAuthService, IA
         if (string.IsNullOrWhiteSpace(normalizedUsername) || string.IsNullOrWhiteSpace(submittedPassword))
             return new(false, "Username and password are required.");
 
+        var normalizedLogin = normalizedUsername.ToUpper();
         var user = _db.Users.AsNoTracking()
-            .SingleOrDefault(item => (item.Username == normalizedUsername || item.Email == normalizedUsername) && item.IsActive);
+            .FirstOrDefault(item =>
+                (item.Username.ToUpper() == normalizedLogin || item.Email.ToUpper() == normalizedLogin) &&
+                item.IsActive);
         if (user is null || !VerifyPassword(submittedPassword, user.Password))
             return new(false, "Invalid username or password.");
 
@@ -62,15 +65,18 @@ public sealed class AttendanceQueueAuthService : IAttendanceQueueAuthService, IA
         return new(true, string.Empty, user);
     }
 
-    public AttendanceQueueLoginResult ValidateAdminCredentials(string? usernameOrEmail, string? password)
+    public AttendanceQueueLoginResult ValidateAccountCredentials(string? usernameOrEmail, string? password)
     {
         var normalizedUsername = usernameOrEmail?.Trim() ?? string.Empty;
         var submittedPassword = password ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedUsername) || string.IsNullOrWhiteSpace(submittedPassword))
             return new(false, "Username and password are required.");
 
+        var normalizedLogin = normalizedUsername.ToUpper();
         var user = _db.Users.AsNoTracking()
-            .SingleOrDefault(item => (item.Username == normalizedUsername || item.Email == normalizedUsername) && item.IsActive);
+            .FirstOrDefault(item =>
+                (item.Username.ToUpper() == normalizedLogin || item.Email.ToUpper() == normalizedLogin) &&
+                item.IsActive);
         if (user is null || !VerifyPassword(submittedPassword, user.Password))
             return new(false, "Invalid username or password.");
 

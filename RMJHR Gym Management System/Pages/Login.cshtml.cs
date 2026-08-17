@@ -24,7 +24,7 @@ public class LoginModel : PageModel
 
     public IActionResult OnGet()
     {
-        if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin")) return RedirectToPage("/Continue");
+        if (User.Identity?.IsAuthenticated == true) return RedirectToLandingPage();
         SetNoCache();
         return Page();
     }
@@ -34,7 +34,7 @@ public class LoginModel : PageModel
         SetNoCache();
         if (!ModelState.IsValid) return Page();
 
-        var result = _authService.ValidateAdminCredentials(UsernameOrEmail, Password);
+        var result = _authService.ValidateAccountCredentials(UsernameOrEmail, Password);
         if (!result.Success || result.User is null)
         {
             ErrorMessage = result.Message;
@@ -58,7 +58,15 @@ public class LoginModel : PageModel
             ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
         });
 
-        return RedirectToPage("/Continue");
+        return RedirectToLandingPage(result.User.Role);
+    }
+
+    private IActionResult RedirectToLandingPage(string? role = null)
+    {
+        var userRole = role ?? User.FindFirstValue(ClaimTypes.Role);
+        return string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase)
+            ? RedirectToPage("/Continue")
+            : RedirectToPage("/Members");
     }
 
     private void SetNoCache()

@@ -7,11 +7,13 @@ public class IndexModel : PageModel
 {
     public IActionResult OnGet()
     {
-        if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+        if (User.Identity?.IsAuthenticated != true)
         {
-            return RedirectToPage("/Continue");
+            return RedirectToPage("/Login");
         }
 
-        return RedirectToPage("/Login");
+        return User.IsInRole("Admin")
+            ? RedirectToPage("/Continue")
+            : RedirectToPage("/Members");
     }
 }
