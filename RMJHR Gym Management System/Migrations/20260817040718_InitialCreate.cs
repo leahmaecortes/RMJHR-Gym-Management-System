@@ -297,7 +297,7 @@ namespace RMJHR_Gym_Management_System.Migrations
                     TimeIn = table.Column<TimeSpan>(type: "time", nullable: false),
                     TimeOut = table.Column<TimeSpan>(type: "time", nullable: true),
                     RecordedByUserId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "sysutcdatetime()")
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "getdate()")
                 },
                 constraints: table =>
                 {

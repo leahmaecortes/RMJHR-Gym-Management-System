@@ -12,7 +12,7 @@ using RMJHR_Gym_Management_System.Data;
 namespace RMJHR_Gym_Management_System.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260817032128_InitialCreate")]
+    [Migration("20260817040718_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -88,7 +88,7 @@ namespace RMJHR_Gym_Management_System.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
-                        .HasDefaultValueSql("sysutcdatetime()");
+                        .HasDefaultValueSql("getdate()");
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
