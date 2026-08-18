@@ -39,6 +39,9 @@ public class SalesModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string SalesSearchTerm { get; set; } = string.Empty;
 
+    [BindProperty(SupportsGet = true)]
+    public int? PaymentId { get; set; }
+
     public SalesReportResult SalesReport { get; private set; } = new(Array.Empty<SalesReportRow>(), 0, 0, 0, 0, 0);
     public IReadOnlyList<MembershipTypeSummary> MembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public string ValidationMessage { get; private set; } = string.Empty;

@@ -14,6 +14,7 @@ public class UserManagementModel : PageModel
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public string RoleFilter { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public int? UserId { get; set; }
 
     [BindProperty] public CreateUserAccountForm NewUser { get; set; } = new() { Role = "Employee", IsActive = true };
     [BindProperty] public UserAccountForm EditUser { get; set; } = new();

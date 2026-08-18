@@ -212,6 +212,16 @@ document.getElementById('deleteMemberModal').addEventListener('show.bs.modal',ev
 document.querySelectorAll('form[data-members-refresh="true"]').forEach(form=>form.addEventListener('submit',event=>{if(!form.checkValidity()){form.reportValidity();return;}event.preventDefault();const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;fetch(form.action||window.location.href,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json()).then(data=>{if(!data.success){showStatus(data.message||'The operation could not be completed.',true);return;}renderMembers(data.members);renderStatistics(data.statistics);showStatus(data.message||'Changes saved.',false);const modal=form.closest('.modal');if(modal)bootstrap.Modal.getOrCreateInstance(modal).hide();}).catch(()=>showStatus('The operation could not be completed. Please try again.',true)).finally(()=>{if(button)button.disabled=false;});}));
 document.querySelectorAll('form[data-prevent-double-submit="true"]:not([data-members-refresh="true"])').forEach(form=>form.addEventListener('submit',()=>{const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;}));
 toggleRegistrationPaymentMethod();
+@if (Model.MemberId.HasValue)
+{
+<text>
+(function(){
+    const opener = document.createElement('button');
+    opener.dataset.memberId = '@Model.MemberId.Value';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('viewMemberModal')).show(opener);
+})();
+</text>
+}
 </script>
 }
 

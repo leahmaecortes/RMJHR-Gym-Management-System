@@ -19,6 +19,7 @@ public class MembersModel : PageModel
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? MembershipTypeFilter { get; set; }
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
+    [BindProperty(SupportsGet = true)] public int? MemberId { get; set; }
 
     [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new();
     [BindProperty] public MemberEditForm EditMember { get; set; } = new();

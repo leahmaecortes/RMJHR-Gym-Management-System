@@ -21,6 +21,7 @@ builder.Services.AddScoped<IAttendanceQueueAuthService, AttendanceQueueAuthServi
 builder.Services.AddScoped<IAdminAuthService, AttendanceQueueAuthService>();
 builder.Services.AddScoped<INotificationSummaryService, NotificationSummaryService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
+builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
 builder.Services
     .AddAuthentication(options =>
     {

@@ -119,5 +119,14 @@ document.getElementById('viewUserModal').addEventListener('show.bs.modal',event=
 {
 <text>bootstrap.Modal.getOrCreateInstance(document.getElementById('addUserModal')).show();</text>
 }
+@if (Model.UserId.HasValue)
+{
+<text>
+(function(){
+    const opener = document.querySelector('[data-bs-target="#viewUserModal"][data-id="@Model.UserId.Value"]');
+    if (opener) bootstrap.Modal.getOrCreateInstance(document.getElementById('viewUserModal')).show(opener);
+})();
+</text>
+}
 </script>
 }

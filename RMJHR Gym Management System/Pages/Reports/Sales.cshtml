@@ -180,5 +180,9 @@
                 })
                 .catch(function () { alert('Receipt could not be loaded. Please refresh and try again.'); });
         }
+        @if (Model.PaymentId.HasValue)
+        {
+        <text>openSalesReceipt('@Model.PaymentId.Value');</text>
+        }
     </script>
 }

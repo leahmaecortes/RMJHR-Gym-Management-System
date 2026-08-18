@@ -366,6 +366,94 @@
                 color: var(--rmjhr-muted);
             }
 
+        .global-search-menu {
+            position: absolute;
+            left: 0;
+            top: calc(100% + .45rem);
+            width: min(520px, calc(100vw - 2rem));
+            min-width: 100%;
+            max-height: 430px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid var(--rmjhr-border);
+            border-radius: 8px;
+            box-shadow: 0 18px 38px rgba(47, 33, 26, .16);
+            padding: .45rem 0;
+            z-index: 1050;
+        }
+
+        .global-search-heading {
+            padding: .45rem .85rem .35rem;
+            color: var(--rmjhr-muted);
+            font-size: .74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        .global-search-section {
+            padding-top: .15rem;
+        }
+
+        .global-search-result {
+            width: 100%;
+            border: 0;
+            background: #fff;
+            color: var(--rmjhr-text);
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .65rem .85rem;
+            text-align: left;
+        }
+
+        .global-search-result:hover,
+        .global-search-result:focus,
+        .global-search-result.active {
+            background: var(--rmjhr-primary-soft);
+            outline: 0;
+        }
+
+        .global-search-icon {
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            border-radius: 8px;
+            background: var(--rmjhr-primary-soft);
+            color: var(--rmjhr-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .global-search-text {
+            min-width: 0;
+        }
+
+        .global-search-title,
+        .global-search-subtitle {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .global-search-title {
+            font-weight: 800;
+            line-height: 1.25;
+        }
+
+        .global-search-subtitle {
+            color: var(--rmjhr-muted);
+            font-size: .82rem;
+            margin-top: .1rem;
+        }
+
+        .global-search-message {
+            padding: .85rem 1rem;
+            color: var(--rmjhr-muted);
+            font-size: .9rem;
+        }
+
         .profile-dropdown .dropdown-toggle::after {
             display: none;
         }
@@ -680,7 +768,8 @@
             <div class="top-navbar d-flex align-items-center justify-content-between px-4 py-3">
                 <div class="search-container w-25">
                     <i class="bi bi-search"></i>
-                    <input type="text" class="form-control search-input" placeholder="Search members, payments...">
+                    <input type="text" class="form-control search-input" id="globalSearchInput" placeholder="Search members, payments..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="globalSearchMenu" aria-autocomplete="list">
+                    <div class="global-search-menu d-none" id="globalSearchMenu" role="listbox" aria-label="Global search results"></div>
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     @{
@@ -771,6 +860,172 @@
                 try {
                     localStorage.setItem('rmjhr.sidebarCollapsed', String(collapsed));
                 } catch { }
+            });
+        })();
+
+        (function () {
+            const input = document.getElementById('globalSearchInput');
+            const menu = document.getElementById('globalSearchMenu');
+            if (!input || !menu) return;
+
+            const endpoint = '@Url.Page("/GlobalSearch")';
+            const debounceMs = 300;
+            let timer = null;
+            let activeIndex = -1;
+            let currentResults = [];
+            let requestId = 0;
+
+            function escapeHtml(value) {
+                return String(value ?? '').replace(/[&<>'"]/g, function (character) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character];
+                });
+            }
+
+            function iconFor(type) {
+                if (type === 'Members') return 'bi-person';
+                if (type === 'Payments') return 'bi-receipt';
+                if (type === 'Equipment') return 'bi-box-seam';
+                if (type === 'Users') return 'bi-person-gear';
+                return 'bi-search';
+            }
+
+            function showMenu() {
+                menu.classList.remove('d-none');
+                input.setAttribute('aria-expanded', 'true');
+            }
+
+            function hideMenu() {
+                menu.classList.add('d-none');
+                input.setAttribute('aria-expanded', 'false');
+                activeIndex = -1;
+            }
+
+            function renderMessage(message) {
+                currentResults = [];
+                activeIndex = -1;
+                menu.innerHTML = '<div class="global-search-message">' + escapeHtml(message) + '</div>';
+                showMenu();
+            }
+
+            function setActive(index) {
+                const items = menu.querySelectorAll('[data-global-search-index]');
+                items.forEach(function (item) { item.classList.remove('active'); });
+                if (!items.length) {
+                    activeIndex = -1;
+                    return;
+                }
+                activeIndex = Math.max(0, Math.min(index, items.length - 1));
+                items[activeIndex].classList.add('active');
+                items[activeIndex].scrollIntoView({ block: 'nearest' });
+            }
+
+            function openResult(result) {
+                if (!result || !result.url) return;
+                hideMenu();
+                input.value = '';
+                window.location.href = result.url;
+            }
+
+            function renderResults(results) {
+                const rawResults = results || [];
+                const orderedResults = [];
+                activeIndex = -1;
+                if (!rawResults.length) {
+                    renderMessage('No matching records found.');
+                    return;
+                }
+
+                let html = '<div class="global-search-heading">Search Results</div>';
+                let index = 0;
+                ['Members', 'Payments', 'Equipment', 'Users'].forEach(function (type) {
+                    const group = rawResults.filter(function (result) { return result.type === type; });
+                    if (!group.length) return;
+                    html += '<div class="global-search-section"><div class="global-search-heading">' + escapeHtml(type) + '</div>';
+                    group.forEach(function (result) {
+                        orderedResults.push(result);
+                        html += '<button type="button" class="global-search-result" role="option" data-global-search-index="' + index + '">' +
+                            '<span class="global-search-icon"><i class="bi ' + iconFor(type) + '"></i></span>' +
+                            '<span class="global-search-text"><span class="global-search-title">' + escapeHtml(result.title) + '</span>' +
+                            '<span class="global-search-subtitle">' + escapeHtml(result.subtitle) + '</span></span></button>';
+                        index += 1;
+                    });
+                    html += '</div>';
+                });
+                currentResults = orderedResults;
+                menu.innerHTML = html;
+                menu.querySelectorAll('[data-global-search-index]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        openResult(currentResults[Number(button.dataset.globalSearchIndex)]);
+                    });
+                });
+                showMenu();
+            }
+
+            function searchNow() {
+                const term = input.value.trim();
+                clearTimeout(timer);
+                if (!term) {
+                    hideMenu();
+                    currentResults = [];
+                    return;
+                }
+                if (term.length < 2) {
+                    renderMessage('Type at least 2 characters.');
+                    return;
+                }
+
+                const thisRequest = ++requestId;
+                renderMessage('Searching...');
+                fetch(endpoint + '?term=' + encodeURIComponent(term), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('search');
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        if (thisRequest !== requestId) return;
+                        renderResults(data.results || []);
+                    })
+                    .catch(function () {
+                        if (thisRequest !== requestId) return;
+                        renderMessage('Unable to search right now.');
+                    });
+            }
+
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(searchNow, debounceMs);
+            });
+
+            input.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    hideMenu();
+                    return;
+                }
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    if (menu.classList.contains('d-none')) searchNow();
+                    setActive(activeIndex + 1);
+                    return;
+                }
+                if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setActive(activeIndex <= 0 ? currentResults.length - 1 : activeIndex - 1);
+                    return;
+                }
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    if (activeIndex >= 0) {
+                        openResult(currentResults[activeIndex]);
+                    } else if (currentResults.length === 1) {
+                        openResult(currentResults[0]);
+                    } else {
+                        searchNow();
+                    }
+                }
+            });
+
+            document.addEventListener('click', function (event) {
+                if (!menu.contains(event.target) && event.target !== input) hideMenu();
             });
         })();
     </script>
