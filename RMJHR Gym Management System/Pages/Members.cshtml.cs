@@ -50,20 +50,20 @@ public class MembersModel : PageModel
     public IActionResult OnPostAddMember()
     {
         RemoveUnrelatedModelStateErrors(nameof(NewMember));
-        var result = _membershipService.EnrollMember(NewMember, User.Identity?.Name);
+        var result = _membershipService.EnrollMember(NewMember, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostUpdateMember()
     {
         RemoveUnrelatedModelStateErrors(nameof(EditMember));
-        var result = _membershipService.UpdateMember(EditMember, User.Identity?.Name);
+        var result = _membershipService.UpdateMember(EditMember, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostDeleteMember(int id)
     {
-        var result = _membershipService.DeleteMember(id, User.Identity?.Name);
+        var result = _membershipService.DeleteMember(id, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
@@ -236,6 +236,8 @@ public class MembersModel : PageModel
         foreach (var key in ModelState.Keys.Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase)).ToList())
             ModelState.Remove(key);
     }
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }
 
 

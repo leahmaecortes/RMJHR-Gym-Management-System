@@ -29,28 +29,28 @@ public class MembershipTypesModel : PageModel
     public IActionResult OnPostAddMembershipType()
     {
         if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.AddMembershipType(MembershipTypeForm, User.Identity?.Name);
+        var result = _membershipService.AddMembershipType(MembershipTypeForm, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostUpdateMembershipType()
     {
         if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.UpdateMembershipType(MembershipTypeForm, User.Identity?.Name);
+        var result = _membershipService.UpdateMembershipType(MembershipTypeForm, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostUpdateWalkInRate()
     {
         if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.UpdateWalkInRate(WalkInRateForm, User.Identity?.Name);
+        var result = _membershipService.UpdateWalkInRate(WalkInRateForm, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostToggleMembershipType(int id, bool isActive, string? rowVersion)
     {
         if (!CanManageMembershipTypes) return Forbid();
-        var result = _membershipService.SetMembershipTypeActive(id, isActive, rowVersion, User.Identity?.Name);
+        var result = _membershipService.SetMembershipTypeActive(id, isActive, rowVersion, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
@@ -80,4 +80,6 @@ public class MembershipTypesModel : PageModel
     {
         MembershipTypes = _membershipService.GetMembershipTypes(TypeSearchTerm, TypeStatusFilter, TypeCategoryFilter, TypeSortBy);
     }
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }

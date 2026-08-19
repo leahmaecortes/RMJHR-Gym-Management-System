@@ -26,16 +26,16 @@ public class EquipmentDetailsModel : PageModel
     }
 
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public IActionResult OnPostMarkAsDamaged(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public IActionResult OnPostMarkAsBroken(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public IActionResult OnPostDelete(string equipmentId)
     {
@@ -86,4 +86,6 @@ public class EquipmentDetailsModel : PageModel
         createdBy = entry.CreatedBy,
         createdDate = entry.CreatedDate
     };
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }

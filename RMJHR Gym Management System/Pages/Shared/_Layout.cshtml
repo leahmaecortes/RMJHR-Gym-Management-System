@@ -732,9 +732,8 @@
             </div>
             @{
                 var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Admin";
-                var fullName = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-                    ? "RMJHR"
-                    : RMJHR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "User");
+                var roleDisplayName = RMJHR_Gym_Management_System.Services.StaffDisplayName.RoleLabel(role);
+                var fullName = RMJHR_Gym_Management_System.Services.StaffDisplayName.AccountNameFromClaims(User, "User");
                 var initial = string.IsNullOrWhiteSpace(fullName) ? "A" : fullName.Trim()[0].ToString().ToUpperInvariant();
             }
             <div class="sidebar-account">
@@ -743,14 +742,14 @@
                         <span class="profile-avatar">@initial</span>
                         <span class="profile-name">
                             <span class="profile-name-main">@fullName</span>
-                            <span class="profile-name-role">@role</span>
+                            <span class="profile-name-role">@roleDisplayName</span>
                         </span>
                         <i class="bi bi-chevron-down small ms-auto" aria-hidden="true"></i>
                     </button>
                     <div class="dropdown-menu profile-menu" aria-labelledby="sidebarProfileMenu">
                         <div class="profile-menu-header">
                             <div class="fw-bold">@fullName</div>
-                            <div class="small text-muted">@role</div>
+                            <div class="small text-muted">@roleDisplayName</div>
                         </div>
                         <div class="dropdown-divider m-0"></div>
                         <form method="post" asp-page="/Logout" class="m-0">

@@ -7,7 +7,6 @@ namespace RMJHR_Gym_Management_System.Services;
 
 public sealed class UserManagementService : IUserManagementService
 {
-    private static readonly string[] AllowedRoles = ["Admin", "Employee"];
     private readonly ApplicationDbContext _db;
     private readonly IAppDateTimeProvider _clock;
 
@@ -29,8 +28,9 @@ public sealed class UserManagementService : IUserManagementService
                 item.Email.Contains(search));
         }
 
-        if (AllowedRoles.Contains(roleFilter ?? string.Empty, StringComparer.OrdinalIgnoreCase))
-            query = query.Where(item => item.Role == roleFilter);
+        var normalizedRoleFilter = string.IsNullOrWhiteSpace(roleFilter) ? string.Empty : StaffDisplayName.NormalizeStoredRole(roleFilter);
+        if (StaffDisplayName.IsAllowedStoredRole(roleFilter))
+            query = query.Where(item => item.Role == normalizedRoleFilter);
 
         if (statusFilter == "Active") query = query.Where(item => item.IsActive);
         if (statusFilter == "Inactive") query = query.Where(item => !item.IsActive);
@@ -143,7 +143,7 @@ public sealed class UserManagementService : IUserManagementService
         if (string.IsNullOrWhiteSpace(form.Email)) return UserManagementResult.Fail("Email address is required.", nameof(UserAccountForm.Email));
         if (!new EmailAddressAttribute().IsValid(form.Email.Trim())) return UserManagementResult.Fail("Enter a valid email address.", nameof(UserAccountForm.Email));
         if (string.IsNullOrWhiteSpace(form.Role)) return UserManagementResult.Fail("Role is required.", nameof(UserAccountForm.Role));
-        if (!AllowedRoles.Contains(form.Role, StringComparer.OrdinalIgnoreCase)) return UserManagementResult.Fail("Select a valid role.", nameof(UserAccountForm.Role));
+        if (!StaffDisplayName.IsAllowedStoredRole(form.Role)) return UserManagementResult.Fail("Select a valid role.", nameof(UserAccountForm.Role));
         return UserManagementResult.Ok(string.Empty);
     }
 
@@ -153,6 +153,5 @@ public sealed class UserManagementService : IUserManagementService
     private bool EmailExists(string email, int? excludingId = null) =>
         _db.Users.Any(item => item.Email.ToUpper() == email.ToUpper() && (excludingId == null || item.Id != excludingId));
 
-    private static string NormalizeRole(string role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) ? "Admin" : "Employee";
+    private static string NormalizeRole(string role) => StaffDisplayName.NormalizeStoredRole(role);
 }

@@ -63,13 +63,13 @@ public class PaymentsModel : PageModel
 
     public IActionResult OnPostWalkInPayment()
     {
-        var result = _membershipService.ProcessWalkInPayment(WalkInPayment, User.Identity?.Name);
+        var result = _membershipService.ProcessWalkInPayment(WalkInPayment, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid, string paymentType = "Cash", string? gCashReferenceNumber = null)
     {
-        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, paymentType, gCashReferenceNumber, User.Identity?.Name);
+        var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, paymentType, gCashReferenceNumber, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
@@ -96,6 +96,8 @@ public class PaymentsModel : PageModel
         StatusMessage = result.Message;
         return RedirectToPage();
     }
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 
     private static object ToMemberSearch(MembershipMemberSummary item) => new
     {

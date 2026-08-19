@@ -51,7 +51,7 @@ public class EquipmentModel : PageModel
 
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Add(name, description, categoryId, User.Identity?.Name);
+        var result = _equipmentService.Add(name, description, categoryId, OperatorDisplayRole());
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
@@ -111,10 +111,10 @@ public class EquipmentModel : PageModel
     }
 
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, User.Identity?.Name));
+        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
     public JsonResult OnGetEquipmentDetails(string equipmentId) => new(ToEquipment(_equipmentService.GetById(equipmentId)));
 
@@ -221,4 +221,6 @@ public class EquipmentModel : PageModel
         var trimmed = value?.Trim();
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
     }
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }

@@ -71,8 +71,8 @@ public class InventoryManagementModel : PageModel
 
     public bool CanManageInventory => CanManageAccess();
     public bool CanInitiateAdjustment => User?.Identity?.IsAuthenticated == true &&
-        (User.IsInRole("Admin") || User.IsInRole("Employee"));
-    public bool AdjustmentRequiresAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Employee");
+        (User.IsInRole("Admin") || StaffDisplayName.IsStaffRole(User));
+    public bool AdjustmentRequiresAdministratorPin => StaffDisplayName.IsStaffRole(User);
     public bool CanManageAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
 
     public void OnGet() => ResolvePageState();
@@ -85,7 +85,7 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("editItem", isAjax);
 
-        var result = _inventoryService.Update(SelectedItem, User.Identity?.Name);
+        var result = _inventoryService.Update(SelectedItem, OperatorDisplayRole());
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -130,7 +130,7 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("stockIn", isAjax);
 
-        var result = await _stockInService.CreateDeliveryAsync(StockIn, User.Identity?.Name);
+        var result = await _stockInService.CreateDeliveryAsync(StockIn, OperatorDisplayRole());
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -155,7 +155,7 @@ public class InventoryManagementModel : PageModel
         var authorizationResult = _inventoryService.AuthorizeAdjustment(new AdjustmentAuthorizationContext(
             User.IsInRole("Admin"),
             AdjustmentRequiresAdministratorPin,
-            User.Identity?.Name ?? string.Empty,
+            OperatorDisplayRole(),
             Adjustment.AdministratorPin));
         if (!authorizationResult.Success)
         {
@@ -174,7 +174,7 @@ public class InventoryManagementModel : PageModel
                 InventoryItemId = item.InventoryItemId,
                 Quantity = item.Quantity
             }).ToList()
-        }, User.Identity?.Name, authorizationResult.AuthorisedBy);
+        }, OperatorDisplayRole(), authorizationResult.AuthorisedBy);
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -466,4 +466,6 @@ public class InventoryManagementModel : PageModel
     }
 
     private bool CanManageAccess() => User?.Identity?.IsAuthenticated == true && (User.IsInRole("Admin") || User.IsInRole("Manager"));
+
+    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }
