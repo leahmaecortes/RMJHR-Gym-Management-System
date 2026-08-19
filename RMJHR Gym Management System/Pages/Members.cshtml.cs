@@ -27,6 +27,8 @@ public class MembersModel : PageModel
     public MembershipManagementData MemberData { get; private set; } = null!;
     public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
+    public DateTime LocalToday => _clock.Today;
+    public DateTime LocalNow => _clock.Now;
 
     [TempData] public string? StatusMessage { get; set; }
 

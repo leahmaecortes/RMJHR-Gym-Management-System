@@ -39,7 +39,7 @@ public class AttendanceQueueEntry
     [Required, MaxLength(20)]
     public string Status { get; set; } = AttendanceQueueStatuses.Waiting;
 
-    public DateTime QueuedAt { get; set; } = DateTime.Now;
+    public DateTime QueuedAt { get; set; }
 
     public DateTime? ServedAt { get; set; }
 

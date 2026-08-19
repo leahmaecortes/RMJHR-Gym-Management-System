@@ -38,7 +38,7 @@ public class EquipmentRepairHistory
     [StringLength(500)]
     public string Remarks { get; set; } = string.Empty;
 
-    public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedDate { get; set; }
 
     [StringLength(120)]
     public string CreatedBy { get; set; } = string.Empty;

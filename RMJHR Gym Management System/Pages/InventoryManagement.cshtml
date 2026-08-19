@@ -148,6 +148,7 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         var adjustmentStockNumbers = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AdjustmentStockNumbers));
+        var appToday = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LocalToday.ToString("yyyy-MM-dd")));
         var inventoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.InventoryOptions.Select(item => new
         {
             InventoryItemId = item.Id,
@@ -484,7 +485,8 @@
         function setStockInDateLimit() {
             var input = document.getElementById('stockInDeliveryDate');
             if (!input) return;
-            input.max = localDateString(new Date());
+            input.max = appToday;
+            if (!input.value) input.value = appToday;
         }
 
         function validateStockInDeliveryDate() {
@@ -493,20 +495,13 @@
             if (!input) return true;
             var target = document.querySelector('#stockInForm [data-valmsg-for="StockIn.DeliveryDate"]');
             var selected = input.value || '';
-            var today = input.max || localDateString(new Date());
+            var today = input.max || appToday;
             var invalid = selected && selected > today;
 
             input.setCustomValidity(invalid ? 'Delivery Date cannot be in the future.' : '');
             if (target) target.innerText = invalid ? 'Delivery Date cannot be in the future.' : '';
             if (invalid) input.reportValidity();
             return !invalid;
-        }
-
-        function localDateString(date) {
-            var year = date.getFullYear();
-            var month = String(date.getMonth() + 1).padStart(2, '0');
-            var day = String(date.getDate()).padStart(2, '0');
-            return year + '-' + month + '-' + day;
         }
 
         function showFormValidation(form, errors, fallbackMessage) {
@@ -987,8 +982,10 @@
         function validateAdjustmentDeliveryDate() {
             var input = document.getElementById('adjustDeliveryDate');
             if (!input) return true;
+            input.max = appToday;
+            if (!input.value) input.value = appToday;
             var selectedDate = input.value || '';
-            var today = localDateString(new Date());
+            var today = input.max || appToday;
             var invalid = selectedDate && selectedDate > today;
             input.setCustomValidity(invalid ? 'Delivery Date cannot be in the future.' : '');
             setAdjustmentError(invalid ? 'Delivery Date cannot be in the future.' : '');

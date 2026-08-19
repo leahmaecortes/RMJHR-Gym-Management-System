@@ -34,7 +34,7 @@ namespace RMJHR_Gym_Management_System.Models
 
         public decimal PriceSnapshot { get; set; }
 
-        public DateTime PaymentDate { get; set; } = DateTime.Now;
+        public DateTime PaymentDate { get; set; }
 
         public string Status { get; set; } = "Paid";
 

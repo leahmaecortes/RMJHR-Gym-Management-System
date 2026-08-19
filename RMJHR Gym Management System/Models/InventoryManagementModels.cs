@@ -33,8 +33,8 @@ namespace RMJHR_Gym_Management_System.Models
         public string Notes { get; set; } = string.Empty;
 
         public bool IsDeleted { get; set; }
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
-        public DateTime UpdatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
 
         [Timestamp]
@@ -68,7 +68,7 @@ namespace RMJHR_Gym_Management_System.Models
         [Range(0, int.MaxValue)]
         public int Quantity { get; set; }
 
-        public DateTime TransactionDate { get; set; } = DateTime.Now;
+        public DateTime TransactionDate { get; set; }
 
         [StringLength(100)]
         public string UserName { get; set; } = string.Empty;
@@ -125,9 +125,9 @@ namespace RMJHR_Gym_Management_System.Models
         [StringLength(100)]
         public string CreatedBy { get; set; } = string.Empty;
 
-        public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
+        public DateTime CreatedDate { get; set; }
 
-        public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
+        public DateTime LastUpdated { get; set; }
 
         [StringLength(30)]
         public string Status { get; set; } = StockInStatuses.Completed;
@@ -214,7 +214,7 @@ namespace RMJHR_Gym_Management_System.Models
         public string? StockNumber { get; set; }
 
         [Required(ErrorMessage = "Delivery date is required.")]
-        public DateTime DeliveryDate { get; set; } = DateTime.Today;
+        public DateTime DeliveryDate { get; set; }
 
         [StringLength(120)]
         public string? Supplier { get; set; }
@@ -243,7 +243,7 @@ namespace RMJHR_Gym_Management_System.Models
         public string TransactionType { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Delivery date is required.")]
-        public DateTime DeliveryDate { get; set; } = DateTime.Today;
+        public DateTime DeliveryDate { get; set; }
 
         [StringLength(120)]
         public string? Supplier { get; set; }

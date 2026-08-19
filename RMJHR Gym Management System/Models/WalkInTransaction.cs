@@ -29,7 +29,7 @@ public class WalkInTransaction
 
     public decimal AmountPaid { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; }
 
     [MaxLength(100)]
     public string ProcessedByUserId { get; set; } = string.Empty;

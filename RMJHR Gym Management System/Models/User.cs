@@ -28,7 +28,7 @@ namespace RMJHR_Gym_Management_System.Models
 
         public string? ProfilePicture { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; }
     }
 
     public class AdministratorSecurityPin
@@ -43,9 +43,9 @@ namespace RMJHR_Gym_Management_System.Models
         [StringLength(500)]
         public string PinHash { get; set; } = string.Empty;
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime CreatedAt { get; set; }
 
-        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; }
 
         public int FailedAttemptCount { get; set; }
 

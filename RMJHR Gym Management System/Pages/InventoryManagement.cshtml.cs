@@ -261,6 +261,9 @@ public class InventoryManagementModel : PageModel
 
     private void ResolvePageState()
     {
+        if (StockIn.DeliveryDate == default) StockIn.DeliveryDate = LocalToday;
+        if (Adjustment.DeliveryDate == default) Adjustment.DeliveryDate = LocalToday;
+
         var allItems = GetInventorySnapshot();
         InventoryOptions = allItems;
         AdjustmentStockNumbers = _inventoryService.GetAdjustmentStockNumbers();

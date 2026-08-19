@@ -28,9 +28,9 @@ namespace RMJHR_Gym_Management_System.Models
 
         public string? WalkInName { get; set; }
 
-        public DateTime CheckInDateTime { get; set; } = DateTime.Now;
+        public DateTime CheckInDateTime { get; set; }
 
-        public DateTime Date { get; set; } = DateTime.Today;
+        public DateTime Date { get; set; }
 
         public TimeSpan TimeIn { get; set; }
 
@@ -38,6 +38,6 @@ namespace RMJHR_Gym_Management_System.Models
 
         public string? RecordedByUserId { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime CreatedAt { get; set; }
     }
 }

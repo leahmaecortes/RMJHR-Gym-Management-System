@@ -46,7 +46,38 @@ public sealed class MembershipService : IMembershipService
             _ => query.OrderBy(item => item.PlanCategory == MembershipPlanCategories.WalkIn ? 0 : 1).ThenBy(item => item.Name)
         };
 
-        return query.Select(item => new MembershipTypeSummary(
+        var membershipTypes = query.ToList();
+        var membershipTypeIds = membershipTypes.Select(item => item.Id).ToArray();
+        var registeredActiveCounts = _db.MemberMemberships
+            .AsNoTracking()
+            .Where(membership =>
+                membershipTypeIds.Contains(membership.MembershipTypeId) &&
+                membership.IsActive &&
+                (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry))
+            .GroupBy(membership => membership.MembershipTypeId)
+            .Select(group => new { MembershipTypeId = group.Key, ActiveMembers = group.Count() })
+            .ToDictionary(item => item.MembershipTypeId, item => item.ActiveMembers);
+        var currentWalkInCounts = GetCurrentWalkInActiveCounts(membershipTypeIds);
+        var membershipTypesWithMemberMemberships = _db.MemberMemberships
+            .AsNoTracking()
+            .Where(membership => membershipTypeIds.Contains(membership.MembershipTypeId))
+            .Select(membership => membership.MembershipTypeId)
+            .Distinct()
+            .ToHashSet();
+        var membershipTypesWithMembers = _db.Members
+            .AsNoTracking()
+            .Where(member => member.MembershipTypeId.HasValue && membershipTypeIds.Contains(member.MembershipTypeId.Value))
+            .Select(member => member.MembershipTypeId!.Value)
+            .Distinct()
+            .ToHashSet();
+        var membershipTypesWithPayments = _db.Payments
+            .AsNoTracking()
+            .Where(payment => payment.MembershipTypeId.HasValue && membershipTypeIds.Contains(payment.MembershipTypeId.Value))
+            .Select(payment => payment.MembershipTypeId!.Value)
+            .Distinct()
+            .ToHashSet();
+
+        return membershipTypes.Select(item => new MembershipTypeSummary(
                 item.Id,
                 item.Name,
                 item.Description ?? string.Empty,
@@ -56,8 +87,12 @@ public sealed class MembershipService : IMembershipService
                 item.DurationUnit,
                 item.IsSubscription,
                 item.IsActive,
-                item.MemberMemberships.Count(membership => membership.IsActive && (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry)),
-                !item.MemberMemberships.Any() && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
+                item.PlanCategory == MembershipPlanCategories.WalkIn
+                    ? currentWalkInCounts.GetValueOrDefault(item.Id)
+                    : registeredActiveCounts.GetValueOrDefault(item.Id),
+                !membershipTypesWithMemberMemberships.Contains(item.Id) &&
+                    !membershipTypesWithMembers.Contains(item.Id) &&
+                    !membershipTypesWithPayments.Contains(item.Id),
                 item.RowVersion ?? Array.Empty<byte>()))
             .ToList();
     }
@@ -1038,6 +1073,26 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         return days.Select(day => _db.Attendance.Count(attendance => attendance.Date.Date == day.Date)).ToArray();
     }
 
+    private Dictionary<int, int> GetCurrentWalkInActiveCounts(IReadOnlyCollection<int> membershipTypeIds)
+    {
+        if (membershipTypeIds.Count == 0) return new Dictionary<int, int>();
+
+        var today = _clock.Today;
+        var tomorrow = today.AddDays(1);
+
+        return _db.WalkInTransactions
+            .AsNoTracking()
+            .Where(transaction =>
+                membershipTypeIds.Contains(transaction.MembershipTypeId) &&
+                transaction.WalkInDate >= today &&
+                transaction.WalkInDate < tomorrow &&
+                transaction.Payment != null &&
+                transaction.Payment.Status == DefaultPaymentStatus)
+            .GroupBy(transaction => transaction.MembershipTypeId)
+            .Select(group => new { MembershipTypeId = group.Key, ActiveMembers = group.Count() })
+            .ToDictionary(item => item.MembershipTypeId, item => item.ActiveMembers);
+    }
+
     private bool NameExists(string name, int? excludingId = null)
     {
         var normalized = name.Trim().ToUpperInvariant();
@@ -1054,7 +1109,9 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         item.DurationUnit,
         item.IsSubscription,
         item.IsActive,
-        _db.MemberMemberships.Count(membership => membership.MembershipTypeId == item.Id && membership.IsActive && (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry)),
+        item.PlanCategory == MembershipPlanCategories.WalkIn
+            ? GetCurrentWalkInActiveCounts([item.Id]).GetValueOrDefault(item.Id)
+            : _db.MemberMemberships.Count(membership => membership.MembershipTypeId == item.Id && membership.IsActive && (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry)),
         item.PlanCategory != MembershipPlanCategories.WalkIn && !_db.MemberMemberships.Any(membership => membership.MembershipTypeId == item.Id) && !_db.Members.Any(member => member.MembershipTypeId == item.Id) && !_db.Payments.Any(payment => payment.MembershipTypeId == item.Id),
         item.RowVersion ?? Array.Empty<byte>());
 

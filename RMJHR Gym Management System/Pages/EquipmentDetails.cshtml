@@ -4,6 +4,8 @@
 @{
     ViewData["Title"] = "Equipment Details";
     var equipment = Model.Equipment!;
+    var brokenEligibleQuantity = equipment.UnderRepairQuantity > 0 ? equipment.UnderRepairQuantity : equipment.DamagedQuantity;
+    var brokenEligibleLabel = equipment.UnderRepairQuantity > 0 ? "Under repair" : "Damaged";
     var statusText = equipment.Status == "Active" ? "Good Condition" : equipment.Status;
     var statusClass = equipment.Status == "Under Repair" ? "status-repair" : equipment.Status == "Damaged" ? "status-damaged" : equipment.Status == "Broken" ? "status-broken" : "status-good";
     string RepairActionText(string actionType) => actionType switch
@@ -50,7 +52,7 @@
             <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.DamagedQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
             <button id="repairedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#repairedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-check2-circle me-2"></i>Mark as Repaired</button>
             <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
-            <button id="brokenAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#brokenModal" @(equipment.DamagedQuantity == 0 ? "disabled" : "")><i class="bi bi-exclamation-octagon me-2"></i>Mark as Broken</button>
+            <button id="brokenAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#brokenModal" @(brokenEligibleQuantity == 0 ? "disabled" : "")><i class="bi bi-exclamation-octagon me-2"></i>Mark as Broken</button>
             <a asp-page="/Equipment" asp-route-editId="@equipment.EquipmentId" class="btn btn-outline-light fw-semibold" title="Edit Equipment"><i class="bi bi-pencil-square me-2"></i>Edit Equipment</a>
             <button class="btn btn-outline-light" onclick="deleteEquipment('@equipment.EquipmentId')" title="Delete Equipment"><i class="bi bi-trash"></i></button>
         </div>
@@ -228,7 +230,7 @@
         <div class="modal-content border-0 shadow rounded-4">
             <form method="post" asp-page-handler="MarkAsBroken" class="repair-form" data-operation="markAsBroken">
                 <div class="modal-header border-0 px-4 pt-4">
-                    <div><h5 class="modal-title fw-bold">Mark as Broken</h5><small class="text-muted">Move damaged units into broken status.</small></div>
+                    <div><h5 class="modal-title fw-bold">Mark as Broken</h5><small class="text-muted">Move damaged or under repair units into broken status.</small></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body px-4">
@@ -239,8 +241,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="brokenQuantityInput">Quantity Broken *</label>
-                        <input id="brokenQuantityInput" name="quantity" type="number" min="1" max="@equipment.DamagedQuantity" class="form-control" required />
-                        <div id="brokenAvailability" class="form-text">Damaged: @equipment.DamagedQuantity</div>
+                        <input id="brokenQuantityInput" name="quantity" type="number" min="1" max="@brokenEligibleQuantity" class="form-control" required />
+                        <div id="brokenAvailability" class="form-text">@brokenEligibleLabel: @brokenEligibleQuantity</div>
                         <div class="invalid-feedback d-block" style="display:none"></div>
                     </div>
                     <div>
@@ -250,7 +252,7 @@
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button id="brokenSubmit" type="submit" class="btn btn-primary" @(equipment.DamagedQuantity == 0 ? "disabled" : "")>Save Update</button>
+                    <button id="brokenSubmit" type="submit" class="btn btn-primary" @(brokenEligibleQuantity == 0 ? "disabled" : "")>Save Update</button>
                 </div>
             </form>
         </div>
@@ -310,16 +312,18 @@ function applyEquipment(equipment, history) {
     document.getElementById('repairQuantity').max = equipment.damagedQuantity;
     document.getElementById('repairedQuantity').max = equipment.underRepairQuantity;
     document.getElementById('damagedQuantityInput').max = equipment.availableQuantity;
-    document.getElementById('brokenQuantityInput').max = equipment.damagedQuantity;
+    const brokenEligibleQuantity = equipment.underRepairQuantity > 0 ? equipment.underRepairQuantity : equipment.damagedQuantity;
+    const brokenEligibleLabel = equipment.underRepairQuantity > 0 ? 'Under repair' : 'Damaged';
+    document.getElementById('brokenQuantityInput').max = brokenEligibleQuantity;
     document.getElementById('repairAvailability').textContent = 'Damaged: ' + equipment.damagedQuantity;
     document.getElementById('repairedAvailability').textContent = 'Under repair: ' + equipment.underRepairQuantity;
     document.getElementById('damagedAvailability').textContent = 'Available: ' + equipment.availableQuantity;
-    document.getElementById('brokenAvailability').textContent = 'Damaged: ' + equipment.damagedQuantity;
+    document.getElementById('brokenAvailability').textContent = brokenEligibleLabel + ': ' + brokenEligibleQuantity;
 
     const canMarkDamaged = equipment.availableQuantity > 0;
     const canSendToRepair = equipment.damagedQuantity > 0;
     const canProcessRepair = equipment.underRepairQuantity > 0;
-    const canMarkBroken = equipment.damagedQuantity > 0;
+    const canMarkBroken = brokenEligibleQuantity > 0;
     ['sendRepairAction', 'sendRepairSubmit'].forEach(id => document.getElementById(id).disabled = !canSendToRepair);
     ['damagedAction', 'damagedSubmit'].forEach(id => document.getElementById(id).disabled = !canMarkDamaged);
     ['repairedAction', 'repairedSubmit'].forEach(id => document.getElementById(id).disabled = !canProcessRepair);
@@ -368,9 +372,10 @@ document.querySelectorAll('.repair-form').forEach(form => form.addEventListener(
             damagedQuantity: Number(document.getElementById('damagedQuantity').textContent),
             underRepairQuantity: Number(document.getElementById('underRepairQuantity').textContent)
         };
+        const brokenEligibleQuantity = current.underRepairQuantity > 0 ? current.underRepairQuantity : current.damagedQuantity;
         if (form.dataset.operation === 'sendToRepair') submitButton.disabled = current.damagedQuantity === 0;
         else if (form.dataset.operation === 'markAsDamaged') submitButton.disabled = current.availableQuantity === 0;
-        else if (form.dataset.operation === 'markAsBroken') submitButton.disabled = current.damagedQuantity === 0;
+        else if (form.dataset.operation === 'markAsBroken') submitButton.disabled = brokenEligibleQuantity === 0;
         else submitButton.disabled = current.underRepairQuantity === 0;
     }
 }));

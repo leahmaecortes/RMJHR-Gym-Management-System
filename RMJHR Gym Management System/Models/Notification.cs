@@ -10,6 +10,6 @@ namespace RMJHR_Gym_Management_System.Models
 
         public bool IsRead { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; }
     }
 }

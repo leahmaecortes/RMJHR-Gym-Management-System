@@ -388,7 +388,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.SentToRepair,
-            EquipmentStatuses.Damaged,
+            _ => EquipmentStatuses.Damaged,
             EquipmentStatuses.UnderRepair,
             remarks,
             createdBy,
@@ -409,7 +409,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Repaired,
-            EquipmentStatuses.UnderRepair,
+            _ => EquipmentStatuses.UnderRepair,
             EquipmentStatuses.Active,
             remarks,
             createdBy,
@@ -428,7 +428,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Damaged,
-            EquipmentStatuses.Active,
+            _ => EquipmentStatuses.Active,
             EquipmentStatuses.Damaged,
             remarks,
             createdBy,
@@ -447,18 +447,26 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             id,
             quantity,
             EquipmentRepairActionTypes.Broken,
-            EquipmentStatuses.Damaged,
+            equipment => equipment.UnderRepairQuantity > 0 ? EquipmentStatuses.UnderRepair : EquipmentStatuses.Damaged,
             EquipmentStatuses.Broken,
             remarks,
             createdBy,
-            equipment => equipment.DamagedQuantity == 0
-                ? "Only damaged equipment can be marked as broken."
-                : equipment.DamagedQuantity >= quantity
+            equipment => BrokenSourceQuantity(equipment) == 0
+                ? "Only damaged or under repair equipment can be marked as broken."
+                : BrokenSourceQuantity(equipment) >= quantity
                 ? null
-                : "The quantity to mark as broken cannot exceed the damaged quantity.",
+                : $"The quantity to mark as broken cannot exceed the {BrokenSourceLabel(equipment)} quantity.",
             equipment =>
             {
-                equipment.DamagedQuantity -= quantity;
+                if (equipment.UnderRepairQuantity > 0)
+                {
+                    equipment.UnderRepairQuantity -= quantity;
+                }
+                else
+                {
+                    equipment.DamagedQuantity -= quantity;
+                }
+
                 equipment.TotalQuantity -= quantity;
                 equipment.BrokenQuantity += quantity;
                 SyncInventoryQuantity(equipment);
@@ -470,7 +478,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         string id,
         int quantity,
         string actionType,
-        string previousStatus,
+        Func<Equipment, string> previousStatus,
         string newStatus,
         string? remarks,
         string? createdBy,
@@ -491,6 +499,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             var validationError = validate(equipment);
             if (validationError is not null) return Failure(validationError);
 
+            var recordedPreviousStatus = previousStatus(equipment);
             update(equipment);
             afterUpdate?.Invoke(equipment, quantity, createdBy);
             equipment.UpdateStatusFromInventory();
@@ -502,7 +511,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
                 EquipmentNameSnapshot = equipment.EquipmentName,
                 ActionType = actionType,
                 Quantity = quantity,
-                PreviousStatus = previousStatus,
+                PreviousStatus = recordedPreviousStatus,
                 NewStatus = newStatus,
                 Remarks = remarks?.Trim() ?? string.Empty,
                 CreatedBy = StaffDisplayName.ForAuditValue(createdBy),
@@ -525,6 +534,14 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
     }
 
     private Equipment? FindForUpdate(string id) => _db.Equipment.Include(item => item.Category).SingleOrDefault(item => item.EquipmentId == id);
+    private static int BrokenSourceQuantity(Equipment equipment) => equipment.UnderRepairQuantity > 0
+        ? equipment.UnderRepairQuantity
+        : equipment.DamagedQuantity;
+
+    private static string BrokenSourceLabel(Equipment equipment) => equipment.UnderRepairQuantity > 0
+        ? "under repair"
+        : "damaged";
+
     private EquipmentCategory? FindAvailableCategory(int categoryId) => _db.EquipmentCategories
         .SingleOrDefault(category => category.CategoryId == categoryId && category.IsActive && !category.IsDeleted);
 
