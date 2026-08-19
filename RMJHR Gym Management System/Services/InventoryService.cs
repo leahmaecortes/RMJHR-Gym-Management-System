@@ -434,12 +434,12 @@ public sealed class InventoryService : IInventoryService
             return new(false, "You are not authorised to adjust stock.", string.Empty);
 
         if (string.IsNullOrWhiteSpace(authorization.AdministratorPin))
-            return new(false, "Admin PIN is required for Employee stock adjustments.", string.Empty);
+            return new(false, "Administrator PIN is required.", string.Empty);
 
         var pinResult = _administratorPinService.VerifyAdministratorPin(authorization.AdministratorPin ?? string.Empty);
         return pinResult.Success
             ? pinResult
-            : new AdministratorPinResult(false, "Invalid Admin PIN. Stock adjustment was not authorized.");
+            : new AdministratorPinResult(false, "Invalid Administrator PIN.");
     }
 
     private void SetInventoryQuantity(InventoryItem item, int quantity)

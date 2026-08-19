@@ -642,6 +642,16 @@ public sealed class StockReportService : IStockReportService
             if (inventoryItems.Count != requestedIds.Count) return Failure("One or more selected inventory items could not be found.");
 
             var original = header.Items.ToDictionary(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase);
+            var hasQuantityChanges = original.Keys
+                .Union(requested.Keys, StringComparer.OrdinalIgnoreCase)
+                .Any(itemId =>
+                {
+                    var oldQuantity = original.TryGetValue(itemId, out var stockInItem) ? stockInItem.Quantity : 0;
+                    var newQuantity = requested.TryGetValue(itemId, out var quantity) ? quantity : 0;
+                    return oldQuantity != newQuantity;
+                });
+            if (!hasQuantityChanges) return Failure("No quantity changes were made.");
+
             foreach (var itemId in original.Keys.Union(requested.Keys, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 var oldQuantity = original.TryGetValue(itemId, out var stockInItem) ? stockInItem.Quantity : 0;
@@ -719,6 +729,16 @@ public sealed class StockReportService : IStockReportService
             if (inventoryItems.Count != requestedIds.Count) return Failure("One or more selected inventory items could not be found.");
 
             var original = originals.ToDictionary(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase);
+            var hasQuantityChanges = original.Keys
+                .Union(requested.Keys, StringComparer.OrdinalIgnoreCase)
+                .Any(itemId =>
+                {
+                    var oldQuantity = original.TryGetValue(itemId, out var movement) ? movement.Quantity : 0;
+                    var newQuantity = requested.TryGetValue(itemId, out var quantity) ? quantity : 0;
+                    return oldQuantity != newQuantity;
+                });
+            if (!hasQuantityChanges) return Failure("No quantity changes were made.");
+
             foreach (var itemId in original.Keys.Union(requested.Keys, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 var oldQuantity = original.TryGetValue(itemId, out var movement) ? movement.Quantity : 0;
@@ -1087,12 +1107,12 @@ public sealed class StockReportService : IStockReportService
 
     private string ValidateEditRequest(StockReportEditRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.DeliveryReference)) return "Select a stock transaction to edit.";
+        if (string.IsNullOrWhiteSpace(request.DeliveryReference)) return "Stock number is required.";
         if (request.DeliveryDate == default) return "Delivery date is required.";
         if (request.DeliveryDate.Date > _clock.Today) return "Delivery Date cannot be in the future.";
-        if (request.Items.Count == 0) return "Add at least one equipment item before saving.";
+        if (request.Items.Count == 0) return "At least one inventory item is required.";
         if (request.Items.Any(item => string.IsNullOrWhiteSpace(item.InventoryItemId))) return "Select an inventory item for every row.";
-        if (request.Items.Any(item => item.Quantity < 1)) return "Quantity must be at least 1.";
+        if (request.Items.Any(item => item.Quantity < 1)) return "Quantity must be greater than 0.";
 
         var duplicateItem = request.Items
             .Select(item => Normalize(item.InventoryItemId))

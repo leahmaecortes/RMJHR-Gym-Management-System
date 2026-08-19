@@ -25,6 +25,7 @@ public sealed class AdministratorPinService : IAdministratorPinService
         if (string.IsNullOrWhiteSpace(pin))
             return Failure();
 
+        var submittedPin = pin.Trim();
         var now = _clock.Now;
         var activePins = _db.AdministratorSecurityPins
             .Include(item => item.AdministratorUser)
@@ -37,7 +38,7 @@ public sealed class AdministratorPinService : IAdministratorPinService
 
         foreach (var securityPin in activePins)
         {
-            if (!VerifyPin(pin, securityPin.PinHash)) continue;
+            if (!VerifyPin(submittedPin, securityPin.PinHash)) continue;
 
             securityPin.FailedAttemptCount = 0;
             securityPin.LockedUntil = null;

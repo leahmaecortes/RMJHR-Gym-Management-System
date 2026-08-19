@@ -436,7 +436,9 @@ public class InventoryManagementModel : PageModel
                 item.StockNumber.Equals(Adjustment.StockNumber?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
                 item.TransactionType.Equals(Adjustment.TransactionType?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
 
-        if (matchingTransaction is null)
+        if (string.IsNullOrWhiteSpace(Adjustment.StockNumber))
+            ModelState.AddModelError("Adjustment.StockNumber", "Stock number is required.");
+        else if (matchingTransaction is null)
             ModelState.AddModelError("Adjustment.StockNumber", "Select a valid stock number.");
 
         if (Adjustment.DeliveryDate == default)
@@ -446,13 +448,13 @@ public class InventoryManagementModel : PageModel
             ModelState.AddModelError("Adjustment.DeliveryDate", "Delivery Date cannot be in the future.");
 
         if (Adjustment.Items.Count == 0)
-            ModelState.AddModelError("Adjustment.Items", "Add at least one equipment item before confirming.");
+            ModelState.AddModelError("Adjustment.Items", "At least one inventory item is required.");
 
         if (Adjustment.Items.Any(item => string.IsNullOrWhiteSpace(item.InventoryItemId)))
             ModelState.AddModelError("Adjustment.Items", "Select an inventory item for every row.");
 
         if (Adjustment.Items.Any(item => item.Quantity < 1))
-            ModelState.AddModelError("Adjustment.Items", "Quantity must be at least 1.");
+            ModelState.AddModelError("Adjustment.Items", "Quantity must be greater than 0.");
 
         var duplicateItem = Adjustment.Items
             .Select(item => item.InventoryItemId?.Trim() ?? string.Empty)

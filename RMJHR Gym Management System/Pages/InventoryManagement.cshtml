@@ -158,6 +158,7 @@
             AvailableQuantity = item.Equipment?.AvailableQuantity ?? item.Quantity
         })));
         var adjustmentItems = [];
+        var originalAdjustmentItems = [];
 
         document.addEventListener('DOMContentLoaded', function () {
             var serverMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastMessage"]?.ToString() ?? ""));
@@ -522,6 +523,7 @@
             });
 
             if (!messages.length && fallbackMessage) messages.push(fallbackMessage);
+            if (form.id === 'adjustStockForm' && messages.length) setAdjustmentError(messages.join(' '));
             if (summary && messages.length) {
                 summary.innerHTML = '<ul>' + messages.map(escapeHtml).map(function (message) {
                     return '<li>' + message + '</li>';
@@ -642,6 +644,13 @@
                             inventoryItemId: item.inventoryItemId,
                             equipmentName: item.equipmentName,
                             description: item.description || '',
+                            quantity: item.quantity,
+                            originalQuantity: item.quantity
+                        };
+                    });
+                    originalAdjustmentItems = adjustmentItems.map(function (item) {
+                        return {
+                            inventoryItemId: item.inventoryItemId,
                             quantity: item.quantity
                         };
                     });
@@ -651,6 +660,7 @@
                 .catch(function () {
                     if (message) message.innerText = 'The selected stock transaction could not be loaded. Please refresh and try again.';
                     adjustmentItems = [];
+                    originalAdjustmentItems = [];
                     renderAdjustmentItems('No equipment items loaded.');
                 });
         }
@@ -718,7 +728,8 @@
                 inventoryItemId: itemId,
                 equipmentName: option.dataset.name || option.textContent,
                 description: option.dataset.description || '',
-                quantity: quantity
+                quantity: quantity,
+                originalQuantity: 0
             });
             select.value = '';
             if (quantityInput) quantityInput.value = '';
@@ -776,6 +787,7 @@
             if (deliveryDate) deliveryDate.value = '';
             if (quantity) quantity.value = '';
             adjustmentItems = [];
+            originalAdjustmentItems = [];
             renderAdjustmentOptions();
             renderAdjustmentItems(clearStockNumber === false ? 'No equipment items loaded.' : 'Select a stock number to load items.');
             setAdjustmentError('');
@@ -913,7 +925,7 @@
             var deliveryDate = document.getElementById('adjustDeliveryDate');
             var pin = document.getElementById('administratorPin');
             if (!stockNumber || !stockNumber.value) {
-                setAdjustmentError('');
+                setAdjustmentError('Stock number is required.');
                 if (window.jQuery && stockNumber) {
                     window.jQuery(stockNumber).valid();
                 } else if (stockNumber) {
@@ -922,7 +934,7 @@
                 return false;
             }
             if (!deliveryDate || !deliveryDate.value) {
-                setAdjustmentError('');
+                setAdjustmentError('Delivery date is required.');
                 if (window.jQuery && deliveryDate) {
                     window.jQuery(deliveryDate).valid();
                 } else if (deliveryDate) {
@@ -932,11 +944,11 @@
             }
             if (!validateAdjustmentDeliveryDate()) return false;
             if (!adjustmentItems.length) {
-                setAdjustmentError('Add at least one equipment item before confirming.');
+                setAdjustmentError('At least one inventory item is required.');
                 return false;
             }
             if (adjustmentItems.some(function (item) { return !Number.isInteger(item.quantity) || item.quantity < 1; })) {
-                setAdjustmentError('Quantity must be at least 1.');
+                setAdjustmentError('Quantity must be greater than 0.');
                 return false;
             }
             var itemIds = adjustmentItems.map(function (item) { return item.inventoryItemId; });
@@ -946,12 +958,30 @@
                 return false;
             }
             if (pin && !pin.value.trim()) {
-                setAdjustmentError('Admin PIN is required for Employee stock adjustments.');
+                setAdjustmentError('Administrator PIN is required.');
+                return false;
+            }
+            if (!hasAdjustmentQuantityChanges()) {
+                setAdjustmentError('No quantity changes were made.');
                 return false;
             }
             setAdjustmentError('');
             renderAdjustmentItems();
             return true;
+        }
+
+        function hasAdjustmentQuantityChanges() {
+            var original = new Map(originalAdjustmentItems.map(function (item) {
+                return [String(item.inventoryItemId), Number(item.quantity || 0)];
+            }));
+            var current = new Map(adjustmentItems.map(function (item) {
+                return [String(item.inventoryItemId), Number(item.quantity || 0)];
+            }));
+
+            if (original.size !== current.size) return true;
+            return adjustmentItems.some(function (item) {
+                return Number(item.quantity || 0) !== Number(original.get(String(item.inventoryItemId)) || 0);
+            });
         }
 
         function validateAdjustmentDeliveryDate() {
