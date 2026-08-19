@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RMJHR_Gym_Management_System.Data;
@@ -45,7 +46,7 @@ public sealed class InventoryService : IInventoryService
 
     public IReadOnlyList<AdjustmentStockNumberOption> GetAdjustmentStockNumbers()
     {
-        var stockInOptions = _db.StockInHeaders
+        return _db.StockInHeaders
             .AsNoTracking()
             .Where(header => header.Status != StockInStatuses.Voided)
             .OrderByDescending(header => header.DeliveryDate)
@@ -68,46 +69,6 @@ public sealed class InventoryService : IInventoryService
             .ToList()
             .Where(item => item.Items.Count > 0)
             .Select(item => new AdjustmentStockNumberOption(item.StockNumber, item.TransactionType, item.TransactionDate, item.Items))
-            .ToList();
-
-        var stockOutRows = _db.InventoryTransactions
-            .AsNoTracking()
-            .Include(item => item.InventoryItem)
-                .ThenInclude(item => item!.Equipment)
-            .Where(item => !item.IsVoided && item.Type == StockOutTransactionType && item.ReferenceNumber != string.Empty && item.InventoryItem != null && !item.InventoryItem.IsDeleted)
-            .OrderByDescending(item => item.TransactionDate)
-            .ThenByDescending(item => item.Id)
-            .Select(item => new
-            {
-                item.ReferenceNumber,
-                item.TransactionDate,
-                item.InventoryItemId,
-                EquipmentId = item.InventoryItem == null ? string.Empty : item.InventoryItem.EquipmentId,
-                item.ItemName,
-                Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description,
-                CurrentQuantity = item.InventoryItem == null ? 0 : item.InventoryItem.Quantity
-            })
-            .ToList()
-            .GroupBy(item => item.ReferenceNumber, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new AdjustmentStockNumberOption(
-                group.Key,
-                StockOutTransactionType,
-                group.Max(item => item.TransactionDate),
-                group.GroupBy(item => item.InventoryItemId, StringComparer.OrdinalIgnoreCase)
-                    .Select(itemGroup => itemGroup.OrderByDescending(item => item.TransactionDate).First())
-                    .Select(item => new AdjustmentStockItemOption(
-                        item.InventoryItemId,
-                        item.EquipmentId,
-                        item.ItemName,
-                        item.Description ?? string.Empty,
-                        item.CurrentQuantity))
-                    .ToList()))
-            .ToList();
-
-        return stockInOptions
-            .Concat(stockOutRows)
-            .GroupBy(item => item.StockNumber, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.OrderByDescending(item => item.TransactionDate).First())
             .OrderByDescending(item => item.TransactionDate)
             .ToList();
     }
@@ -274,7 +235,7 @@ public sealed class InventoryService : IInventoryService
     public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
     {
         if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
-        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, GenerateNextReference("STO", _clock.Now.Year));
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, generateStockNumber: true);
     }
 
     public InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization)
@@ -353,7 +314,8 @@ public sealed class InventoryService : IInventoryService
         string type,
         string? remarks,
         string? userName,
-        string? referenceNumber = null)
+        string? referenceNumber = null,
+        bool generateStockNumber = false)
     {
         using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
@@ -369,7 +331,8 @@ public sealed class InventoryService : IInventoryService
             SetInventoryQuantity(item, newQuantity);
             item.Quantity = newQuantity;
             item.UpdatedAt = _clock.Now;
-            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, referenceNumber);
+            var resolvedReferenceNumber = generateStockNumber ? GenerateNextStockNumber(_clock.Now.Year) : referenceNumber;
+            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, resolvedReferenceNumber);
             SaveAndCommit(transaction);
             return Success($"{type} recorded successfully.", LoadForResponse(item.Id));
         }
@@ -392,6 +355,11 @@ public sealed class InventoryService : IInventoryService
         {
             transaction.Rollback();
             return Failure("The inventory movement could not be saved. Please try again.");
+        }
+        catch (SqlException)
+        {
+            transaction.Rollback();
+            return Failure("The inventory movement could not be saved because stock number generation is busy. Please try again.");
         }
     }
 
@@ -501,20 +469,35 @@ public sealed class InventoryService : IInventoryService
         return candidate;
     }
 
-    private string GenerateNextReference(string code, int year)
+    private string GenerateNextStockNumber(int year)
     {
-        var prefix = $"{code}-{year}-";
-        var next = _db.InventoryTransactions.AsNoTracking()
-            .Where(item => item.ReferenceNumber.StartsWith(prefix))
-            .Select(item => item.ReferenceNumber)
-            .AsEnumerable()
-            .Select(reference => int.TryParse(reference[prefix.Length..], out var number) ? number : 0)
-            .DefaultIfEmpty(0)
-            .Max() + 1;
+        _db.Database.ExecuteSqlRaw(@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = N'RMJHR.StockNumberGeneration',
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
-        var candidate = $"{prefix}{next:D6}";
-        while (_db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
-            candidate = $"{prefix}{++next:D6}";
+        var prefix = StockNumberGenerator.Prefix(year);
+        var stockNumbers = _db.StockInHeaders.AsNoTracking()
+            .Where(item => item.StockNumber.StartsWith(prefix))
+            .Select(item => item.StockNumber)
+            .AsEnumerable()
+            .Concat(_db.InventoryTransactions.AsNoTracking()
+                .Where(item => item.ReferenceNumber.StartsWith(prefix))
+                .Select(item => item.ReferenceNumber)
+                .AsEnumerable())
+            .ToList();
+
+        var candidate = StockNumberGenerator.Next(year, stockNumbers);
+        while (_db.StockInHeaders.Any(item => item.StockNumber == candidate) ||
+            _db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
+        {
+            stockNumbers.Add(candidate);
+            candidate = StockNumberGenerator.Next(year, stockNumbers);
+        }
         return candidate;
     }
 

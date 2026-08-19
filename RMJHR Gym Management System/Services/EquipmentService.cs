@@ -620,7 +620,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Quantity = quantity,
             TransactionDate = _clock.Now,
             UserName = StaffDisplayName.ForInventoryAuditValue(userName),
-            ReferenceNumber = GenerateNextInventoryReference("STO", _clock.Now.Year),
+            ReferenceNumber = GenerateNextInventoryReference(_clock.Now.Year),
             Purpose = "Equipment Management",
             IssuedTo = string.Empty,
             Remarks = "Equipment marked as Broken.",
@@ -628,20 +628,35 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         });
     }
 
-    private string GenerateNextInventoryReference(string code, int year)
+    private string GenerateNextInventoryReference(int year)
     {
-        var prefix = $"{code}-{year}-";
-        var next = _db.InventoryTransactions.AsNoTracking()
-            .Where(item => item.ReferenceNumber.StartsWith(prefix))
-            .Select(item => item.ReferenceNumber)
-            .AsEnumerable()
-            .Select(reference => int.TryParse(reference[prefix.Length..], out var number) ? number : 0)
-            .DefaultIfEmpty(0)
-            .Max() + 1;
+        _db.Database.ExecuteSqlRaw(@"
+DECLARE @lockResult int;
+EXEC @lockResult = sys.sp_getapplock
+    @Resource = N'RMJHR.StockNumberGeneration',
+    @LockMode = N'Exclusive',
+    @LockOwner = N'Transaction',
+    @LockTimeout = 10000;
+IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
-        var candidate = $"{prefix}{next:D6}";
-        while (_db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
-            candidate = $"{prefix}{++next:D6}";
+        var prefix = StockNumberGenerator.Prefix(year);
+        var stockNumbers = _db.StockInHeaders.AsNoTracking()
+            .Where(item => item.StockNumber.StartsWith(prefix))
+            .Select(item => item.StockNumber)
+            .AsEnumerable()
+            .Concat(_db.InventoryTransactions.AsNoTracking()
+                .Where(item => item.ReferenceNumber.StartsWith(prefix))
+                .Select(item => item.ReferenceNumber)
+                .AsEnumerable())
+            .ToList();
+
+        var candidate = StockNumberGenerator.Next(year, stockNumbers);
+        while (_db.StockInHeaders.Any(item => item.StockNumber == candidate) ||
+            _db.InventoryTransactions.Any(item => item.ReferenceNumber == candidate))
+        {
+            stockNumbers.Add(candidate);
+            candidate = StockNumberGenerator.Next(year, stockNumbers);
+        }
         return candidate;
     }
 

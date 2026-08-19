@@ -249,40 +249,47 @@ public sealed class StockInService : IStockInService
         await _db.Database.ExecuteSqlRawAsync(@"
 DECLARE @lockResult int;
 EXEC @lockResult = sys.sp_getapplock
-    @Resource = N'RMJHR.StockInNumberGeneration',
+    @Resource = N'RMJHR.StockNumberGeneration',
     @LockMode = N'Exclusive',
     @LockOwner = N'Transaction',
     @LockTimeout = 10000;
 IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
-        var prefix = $"STK-{year}-";
         var normalizedPreferred = Normalize(preferredStockNumber);
-        if (IsValidStockNumber(normalizedPreferred, prefix) &&
-            !await _db.StockInHeaders.AnyAsync(item => item.StockNumber == normalizedPreferred))
+        if (StockNumberGenerator.IsValid(normalizedPreferred, year) &&
+            !await StockNumberExistsAsync(normalizedPreferred))
         {
             return normalizedPreferred;
         }
 
-        var stockNumbers = await _db.StockInHeaders
+        var stockNumbers = await GetExistingStockNumbersAsync(year);
+        var candidate = StockNumberGenerator.Next(year, stockNumbers);
+        while (await StockNumberExistsAsync(candidate))
+            candidate = StockNumberGenerator.Next(year, stockNumbers.Append(candidate));
+        return candidate;
+    }
+
+    private async Task<List<string>> GetExistingStockNumbersAsync(int year)
+    {
+        var prefix = StockNumberGenerator.Prefix(year);
+        var stockInNumbers = await _db.StockInHeaders
             .AsNoTracking()
             .Where(item => item.StockNumber.StartsWith(prefix))
             .Select(item => item.StockNumber)
             .ToListAsync();
-        var next = stockNumbers
-            .Select(stockNumber => int.TryParse(stockNumber[prefix.Length..], out var number) ? number : 0)
-            .DefaultIfEmpty(0)
-            .Max() + 1;
 
-        var candidate = $"{prefix}{next:D6}";
-        while (await _db.StockInHeaders.AnyAsync(item => item.StockNumber == candidate))
-            candidate = $"{prefix}{++next:D6}";
-        return candidate;
+        var movementNumbers = await _db.InventoryTransactions
+            .AsNoTracking()
+            .Where(item => item.ReferenceNumber.StartsWith(prefix))
+            .Select(item => item.ReferenceNumber)
+            .ToListAsync();
+
+        return stockInNumbers.Concat(movementNumbers).ToList();
     }
 
-    private static bool IsValidStockNumber(string stockNumber, string prefix) =>
-        stockNumber.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-        stockNumber.Length == prefix.Length + 6 &&
-        stockNumber[prefix.Length..].All(char.IsDigit);
+    private async Task<bool> StockNumberExistsAsync(string stockNumber) =>
+        await _db.StockInHeaders.AnyAsync(item => item.StockNumber == stockNumber) ||
+        await _db.InventoryTransactions.AnyAsync(item => item.ReferenceNumber == stockNumber);
 
     private IReadOnlyList<InventoryItem> LoadChangedItems(IEnumerable<string> itemIds) => _db.InventoryItems
         .AsNoTracking()
