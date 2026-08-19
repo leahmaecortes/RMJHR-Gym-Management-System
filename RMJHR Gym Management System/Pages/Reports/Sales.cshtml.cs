@@ -49,8 +49,7 @@ public class SalesModel : PageModel
     public void OnGet()
     {
         MembershipTypes = _membershipService.GetActiveMembershipTypes();
-        SalesDateFrom ??= _clock.Today;
-        SalesDateTo ??= _clock.Today;
+        ApplyDefaultDateRange();
         NormalizeFilters();
         if (SalesDateFrom.HasValue && SalesDateTo.HasValue && SalesDateFrom.Value.Date > SalesDateTo.Value.Date)
         {
@@ -75,6 +74,13 @@ public class SalesModel : PageModel
         return receipt is null
             ? NotFound(new { success = false, message = "The receipt could not be found." })
             : new JsonResult(new { success = true, receipt = ToReceipt(receipt) });
+    }
+
+    private void ApplyDefaultDateRange()
+    {
+        var currentMonth = ReportDateRangeDefaults.CurrentMonth(_clock.Today);
+        SalesDateFrom ??= currentMonth.DateFrom;
+        SalesDateTo ??= currentMonth.DateTo;
     }
 
     private void NormalizeFilters()

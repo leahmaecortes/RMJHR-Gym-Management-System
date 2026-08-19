@@ -632,8 +632,16 @@ public sealed class MembershipService : IMembershipService
             .Include(payment => payment.MembershipType)
             .AsQueryable();
 
-        if (filter.DateFrom.HasValue) query = query.Where(payment => payment.PaymentDate.Date >= filter.DateFrom.Value.Date);
-        if (filter.DateTo.HasValue) query = query.Where(payment => payment.PaymentDate.Date <= filter.DateTo.Value.Date);
+        if (filter.DateFrom.HasValue)
+        {
+            var start = filter.DateFrom.Value.Date;
+            query = query.Where(payment => payment.PaymentDate >= start);
+        }
+        if (filter.DateTo.HasValue)
+        {
+            var exclusiveEnd = filter.DateTo.Value.Date.AddDays(1);
+            query = query.Where(payment => payment.PaymentDate < exclusiveEnd);
+        }
         if (filter.MembershipTypeId is > 0) query = query.Where(payment => payment.MembershipTypeId == filter.MembershipTypeId);
         if (!string.IsNullOrWhiteSpace(filter.PaymentMethod)) query = query.Where(payment => payment.PaymentType == filter.PaymentMethod);
         if (!string.IsNullOrWhiteSpace(filter.Status)) query = query.Where(payment => payment.Status == filter.Status);

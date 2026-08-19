@@ -37,12 +37,7 @@ public class StockModel : PageModel
     public async Task OnGet()
     {
         SearchTerm = SearchTerm?.Trim() ?? string.Empty;
-        if ((DateFrom.HasValue && DateFrom.Value.Date > LocalToday) || (DateTo.HasValue && DateTo.Value.Date > LocalToday))
-        {
-            ValidationMessage = "Future dates are not available in the stock report.";
-            StockReport = new StockReportResult(Array.Empty<StockReportDeliverySummary>(), 0, 1, PageSize);
-            return;
-        }
+        ApplyDefaultDateRange();
         if (DateFrom.HasValue && DateTo.HasValue && DateFrom.Value.Date > DateTo.Value.Date)
         {
             ValidationMessage = "Date From cannot be later than Date To.";
@@ -71,5 +66,12 @@ public class StockModel : PageModel
             ViewName = "_StockInSummaryReceipt",
             ViewData = new ViewDataDictionary<StockReportDeliveryDetails>(ViewData, details)
         };
+    }
+
+    private void ApplyDefaultDateRange()
+    {
+        var currentMonth = ReportDateRangeDefaults.CurrentMonth(_clock.Today);
+        DateFrom ??= currentMonth.DateFrom;
+        DateTo ??= currentMonth.DateTo;
     }
 }
