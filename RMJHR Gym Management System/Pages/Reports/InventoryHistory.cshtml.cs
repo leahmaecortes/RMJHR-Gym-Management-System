@@ -46,6 +46,7 @@ public class InventoryHistoryModel : PageModel
             return NotFound();
 
         ReportDate ??= LocalToday;
+        InventorySearchTerm = InventorySearchTerm?.Trim() ?? string.Empty;
         InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
         {
             ReportDate = ReportDate,

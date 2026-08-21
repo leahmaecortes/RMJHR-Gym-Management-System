@@ -381,8 +381,21 @@ public sealed class StockReportService : IStockReportService
 
     public async Task<InventoryReportResult> GetInventoryReportAsync(InventoryReportFilter filter)
     {
-        var reportDate = (filter.ReportDate ?? filter.DateFrom ?? _clock.Today).Date;
-        if (reportDate > _clock.Today)
+        var rangeStart = (filter.ReportDate ?? filter.DateFrom ?? _clock.Today).Date;
+        var reportDate = (filter.ReportDate ?? filter.DateTo ?? filter.DateFrom ?? _clock.Today).Date;
+        if (rangeStart > reportDate)
+        {
+            return new InventoryReportResult(
+                new InventoryReportSummary(0, 0, 0, 0, 0, 0),
+                Array.Empty<InventoryReportItemRow>(),
+                Array.Empty<InventoryReportMovementRow>(),
+                Array.Empty<StockReportInventoryOption>(),
+                reportDate,
+                "Date From cannot be later than Date To.",
+                Array.Empty<InventoryDailyReportRow>());
+        }
+
+        if (filter.ReportDate.HasValue && reportDate > _clock.Today)
         {
             return new InventoryReportResult(
                 new InventoryReportSummary(0, 0, 0, 0, 0, 0),
@@ -394,8 +407,8 @@ public sealed class StockReportService : IStockReportService
                 Array.Empty<InventoryDailyReportRow>());
         }
 
-        var reportStart = reportDate.Date;
-        var reportEnd = reportStart.AddDays(1);
+        var reportStart = rangeStart.Date;
+        var reportEnd = reportDate.Date.AddDays(1);
         var currentItems = await _db.InventoryItems
             .AsNoTracking()
             .Include(item => item.Equipment)
@@ -406,9 +419,15 @@ public sealed class StockReportService : IStockReportService
 
         currentItems = ApplyInventoryFilters(currentItems, filter);
         var itemIds = currentItems.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var dailyRows = itemIds.Count == 0
-            ? new List<InventoryDailyReportRow>()
-            : await GetDailyInventoryRowsAsync(reportDate, itemIds);
+        var dailyRows = new List<InventoryDailyReportRow>();
+        if (itemIds.Count > 0)
+        {
+            for (var date = rangeStart; date <= reportDate; date = date.AddDays(1))
+            {
+                dailyRows.AddRange(await GetDailyInventoryRowsAsync(date, itemIds));
+            }
+        }
+
         var itemMetadata = currentItems.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
         dailyRows = dailyRows
             .Select(row =>
@@ -423,44 +442,41 @@ public sealed class StockReportService : IStockReportService
             })
             .ToList();
 
-        var dailyByItem = dailyRows.ToDictionary(row => row.InventoryId, StringComparer.OrdinalIgnoreCase);
+        var dailyByItem = dailyRows
+            .GroupBy(row => row.InventoryId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
 
         var rows = currentItems
             .Select(item =>
             {
-                dailyByItem.TryGetValue(item.Id, out var daily);
-                daily ??= new InventoryDailyReportRow(
-                    reportDate,
-                    item.Id,
-                    item.EquipmentId,
-                    item.Equipment?.EquipmentName ?? item.ItemName,
-                    item.Equipment?.Description ?? string.Empty,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0);
+                dailyByItem.TryGetValue(item.Id, out var itemDailyRows);
+                itemDailyRows ??= new List<InventoryDailyReportRow>();
+                var endingQuantity = itemDailyRows
+                    .FirstOrDefault(row => row.ReportDate.Date == reportDate)?.EndingQuantity ?? 0;
+                var totalStockIn = itemDailyRows.Sum(row => row.StockIn);
+                var totalStockOut = itemDailyRows.Sum(row => row.StockOut);
+                var totalAdjustments = itemDailyRows.Sum(row => row.Adjustment);
 
                 return new InventoryReportItemRow(
                     item.Id,
                     item.EquipmentId,
                     item.Equipment?.EquipmentName ?? item.ItemName,
                     item.Equipment?.Description ?? string.Empty,
-                    (int)Math.Min(int.MaxValue, Math.Max(0, daily.EndingQuantity)),
-                    Models.InventoryStockStatus.Calculate((int)Math.Min(int.MaxValue, Math.Max(0, daily.EndingQuantity)), item.MinimumStockLevel),
-                    daily.StockIn > 0 ? reportDate : null,
-                    daily.StockOut > 0 ? reportDate : null,
-                    daily.Adjustment != 0 ? reportDate : null,
-                    (int)Math.Min(int.MaxValue, daily.StockIn),
-                    (int)Math.Min(int.MaxValue, daily.StockOut),
-                    (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, daily.Adjustment)),
+                    (int)Math.Min(int.MaxValue, Math.Max(0, endingQuantity)),
+                    Models.InventoryStockStatus.Calculate((int)Math.Min(int.MaxValue, Math.Max(0, endingQuantity)), item.MinimumStockLevel),
+                    itemDailyRows.Where(row => row.StockIn > 0).Select(row => (DateTime?)row.ReportDate).Max(),
+                    itemDailyRows.Where(row => row.StockOut > 0).Select(row => (DateTime?)row.ReportDate).Max(),
+                    itemDailyRows.Where(row => row.Adjustment != 0).Select(row => (DateTime?)row.ReportDate).Max(),
+                    (int)Math.Min(int.MaxValue, totalStockIn),
+                    (int)Math.Min(int.MaxValue, totalStockOut),
+                    (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, totalAdjustments)),
                     string.Empty);
             })
             .ToList();
 
         var summary = new InventoryReportSummary(
             rows.Count,
-            dailyRows.Sum(row => row.EndingQuantity),
+            rows.Sum(row => row.CurrentQuantity),
             dailyRows.Sum(row => row.StockIn),
             dailyRows.Sum(row => row.StockOut),
             dailyRows.Sum(row => row.Adjustment),

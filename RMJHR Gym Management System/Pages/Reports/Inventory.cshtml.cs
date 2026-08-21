@@ -36,6 +36,8 @@ public class InventoryModel : PageModel
     public async Task OnGet()
     {
         ReportDate ??= LocalToday;
+        InventorySearchTerm = InventorySearchTerm?.Trim() ?? string.Empty;
+
         InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
         {
             ReportDate = ReportDate,

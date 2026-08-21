@@ -11,7 +11,7 @@
         <div class="position-relative" style="z-index: 1;">
             <div class="reports-chip mb-3"><i class="bi bi-box-seam"></i>Reports</div>
             <h2 class="fw-bold mb-2">Inventory Report</h2>
-            <p class="mb-0 text-white-50" style="max-width: 760px;">View end-of-day equipment inventory balances for a selected report date.</p>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View equipment inventory balances for a selected report date.</p>
         </div>
     </div>
 
@@ -24,11 +24,11 @@
         </div>
         <form method="get" class="row g-3 align-items-end">
             <div class="col-xl-3 col-lg-4">
-                <label asp-for="ReportDate" class="form-label fw-semibold">Report Date *</label>
-                <input asp-for="ReportDate" type="date" class="form-control filter-input" max="@Model.LocalToday.ToString("yyyy-MM-dd")" required />
+                <label asp-for="ReportDate" class="form-label fw-semibold">Report Date</label>
+                <input asp-for="ReportDate" type="date" class="form-control filter-input" />
                 <span asp-validation-for="ReportDate" class="text-danger small"></span>
             </div>
-            <div class="col-xl-6 col-lg-5">
+            <div class="col-xl-6 col-lg-4">
                 <label asp-for="InventorySearchTerm" class="form-label fw-semibold">Search Equipment</label>
                 <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="InventorySearchTerm" class="form-control search-input" placeholder="Search equipment ID, name, or description..." /></div>
             </div>

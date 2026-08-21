@@ -52,12 +52,12 @@
 
     <div class="panel-card table-shell mb-4">
         <div class="table-responsive">
-            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 1240px;">
-                <thead><tr><th>Receipt</th><th>Date and Time</th><th>Type</th><th>Customer</th><th>Member ID</th><th>Plan</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Cash Received</th><th class="text-end">Change</th><th>Method</th><th>GCash Ref</th><th>Status</th><th>Cashier</th></tr></thead>
+            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 720px;">
+                <thead><tr><th style="width: 18%;">Receipt</th><th style="width: 22%;">Date and Time</th><th style="width: 16%;">Type</th><th style="width: 26%;">Customer</th><th style="width: 18%;">Cashier</th></tr></thead>
                 <tbody>
                     @if (!Model.SalesReport.Rows.Any())
                     {
-                        <tr><td colspan="14"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-receipt fs-1 d-block mb-2"></i>No completed sales match your filters.</div></td></tr>
                     }
                     else
                     {
@@ -68,15 +68,6 @@
                                 <td><div class="fw-semibold">@sale.TransactionDate.ToString("MMM dd, yyyy")</div><small class="text-muted">@sale.TransactionDate.ToString("h:mm tt")</small></td>
                                 <td>@sale.PaymentType</td>
                                 <td class="fw-semibold">@sale.CustomerName</td>
-                                <td>@sale.MemberCode</td>
-                                <td>@sale.MembershipPlan</td>
-                                <td class="text-end">&#8369;@sale.Amount.ToString("N2")</td>
-                                <td class="text-end">&#8369;@sale.AmountPaid.ToString("N2")</td>
-                                <td class="text-end">&#8369;@sale.CashReceived.ToString("N2")</td>
-                                <td class="text-end">&#8369;@sale.ChangeAmount.ToString("N2")</td>
-                                <td>@sale.PaymentMethod</td>
-                                <td>@(!string.Equals(sale.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(sale.GCashReferenceNumber) ? Html.Raw("&mdash;") : sale.GCashReferenceNumber)</td>
-                                <td>@sale.PaymentStatus</td>
                                 <td>@sale.ProcessedBy</td>
                             </tr>
                         }
