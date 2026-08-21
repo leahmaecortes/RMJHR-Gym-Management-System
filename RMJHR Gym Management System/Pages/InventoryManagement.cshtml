@@ -47,7 +47,7 @@
                     <p class="mb-0 text-white-50" style="max-width: 760px;">Track equipment stock quantities, stock levels, and movement history from one workspace.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    @if (Model.CanManageInventory)
+                    @if (Model.CanStockInInventory)
                     {
                         <button type="button" id="stockInAction" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3" data-bs-toggle="modal" data-bs-target="#stockInModal" disabled="@(!Model.InventoryOptions.Any())"><i class="bi bi-box-arrow-in-down me-2"></i>Stock In</button>
                     }

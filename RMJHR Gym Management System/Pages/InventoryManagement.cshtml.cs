@@ -70,6 +70,7 @@ public class InventoryManagementModel : PageModel
     public DateTime LocalToday => _clock.Today;
 
     public bool CanManageInventory => CanManageAccess();
+    public bool CanStockInInventory => CanStockInAccess();
     public bool CanInitiateAdjustment => User?.Identity?.IsAuthenticated == true &&
         (User.IsInRole("Admin") || StaffDisplayName.IsStaffRole(User));
     public bool AdjustmentRequiresAdministratorPin => StaffDisplayName.IsStaffRole(User);
@@ -123,7 +124,7 @@ public class InventoryManagementModel : PageModel
 
     public async Task<IActionResult> OnPostStockIn()
     {
-        if (!CanInitiateAdjustment) return Forbid();
+        if (!CanStockInAccess()) return Forbid();
         RemoveUnrelatedModelStateErrors("StockIn");
         var isAjax = IsAjaxRequest();
         ValidateStockInDelivery();
@@ -218,7 +219,7 @@ public class InventoryManagementModel : PageModel
 
     public async Task<IActionResult> OnGetNextStockNumber()
     {
-        if (!CanManageAccess()) return Forbid();
+        if (!CanStockInAccess()) return Forbid();
 
         try
         {
@@ -247,7 +248,7 @@ public class InventoryManagementModel : PageModel
 
     public async Task<IActionResult> OnGetStockInReceipt(string stockNumber)
     {
-        if (!CanInitiateAdjustment) return Forbid();
+        if (!CanStockInAccess()) return Forbid();
 
         var details = await _stockReportService.GetDeliveryDetailsAsync(stockNumber, "Stock In");
         if (details is null) return NotFound("The selected stock-in transaction could not be found.");
@@ -469,6 +470,8 @@ public class InventoryManagementModel : PageModel
     }
 
     private bool CanManageAccess() => User?.Identity?.IsAuthenticated == true && (User.IsInRole("Admin") || User.IsInRole("Manager"));
+
+    private bool CanStockInAccess() => CanManageAccess() || StaffDisplayName.IsStaffRole(User);
 
     private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }
