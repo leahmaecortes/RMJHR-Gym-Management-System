@@ -11,7 +11,7 @@
         <div class="position-relative" style="z-index: 1;">
             <div class="reports-chip mb-3"><i class="bi bi-box-seam"></i>Reports</div>
             <h2 class="fw-bold mb-2">Inventory Report</h2>
-            <p class="mb-0 text-white-50" style="max-width: 760px;">View equipment inventory balances for a selected report date.</p>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">View equipment inventory balances for a selected date range.</p>
         </div>
     </div>
 
@@ -20,15 +20,20 @@
     <div class="panel-card p-3 p-md-4 mb-4">
         <div class="mb-3">
             <div class="section-heading mb-1">Inventory Report Filters</div>
-            <div class="text-muted small">Select a report date and optionally search by equipment ID, equipment name, or description.</div>
+            <div class="text-muted small">Select a date range and optionally search by equipment ID, equipment name, or description.</div>
         </div>
         <form method="get" class="row g-3 align-items-end">
-            <div class="col-xl-3 col-lg-4">
-                <label asp-for="ReportDate" class="form-label fw-semibold">Report Date</label>
-                <input asp-for="ReportDate" type="date" class="form-control filter-input" />
-                <span asp-validation-for="ReportDate" class="text-danger small"></span>
+            <div class="col-xl-2 col-lg-4">
+                <label asp-for="DateFrom" class="form-label fw-semibold">Date From</label>
+                <input asp-for="DateFrom" type="date" class="form-control filter-input" />
+                <span asp-validation-for="DateFrom" class="text-danger small"></span>
             </div>
-            <div class="col-xl-6 col-lg-4">
+            <div class="col-xl-2 col-lg-4">
+                <label asp-for="DateTo" class="form-label fw-semibold">Date To</label>
+                <input asp-for="DateTo" type="date" class="form-control filter-input" />
+                <span asp-validation-for="DateTo" class="text-danger small"></span>
+            </div>
+            <div class="col-xl-5 col-lg-4">
                 <label asp-for="InventorySearchTerm" class="form-label fw-semibold">Search Equipment</label>
                 <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="InventorySearchTerm" class="form-control search-input" placeholder="Search equipment ID, name, or description..." /></div>
             </div>
@@ -62,7 +67,7 @@
                     {
                         foreach (var item in Model.InventoryReport.Items)
                         {
-                            <tr class="report-clickable-row" tabindex="0" role="link" title="View daily inventory report" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId, reportDate = Model.InventoryReport.ReportDate.ToString("yyyy-MM-dd"), inventorySearchTerm = Model.InventorySearchTerm })">
+                            <tr class="report-clickable-row" tabindex="0" role="link" title="View inventory history" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId, dateFrom = Model.DateFrom?.ToString("yyyy-MM-dd"), dateTo = Model.DateTo?.ToString("yyyy-MM-dd"), inventorySearchTerm = Model.InventorySearchTerm })">
                                 <td class="fw-bold text-dark">@item.EquipmentId</td>
                                 <td class="fw-semibold">@item.EquipmentName</td>
                                 <td class="text-center fw-bold">@item.CurrentQuantity</td>

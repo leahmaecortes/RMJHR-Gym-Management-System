@@ -19,6 +19,12 @@ public class InventoryModel : PageModel
     public string InventorySearchTerm { get; set; } = string.Empty;
 
     [BindProperty(SupportsGet = true)]
+    public DateTime? DateFrom { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public DateTime? DateTo { get; set; }
+
+    [BindProperty(SupportsGet = true)]
     public DateTime? ReportDate { get; set; }
 
     public DateTime LocalToday => _clock.Today;
@@ -35,14 +41,34 @@ public class InventoryModel : PageModel
 
     public async Task OnGet()
     {
-        ReportDate ??= LocalToday;
+        ApplyDefaultDateRange();
         InventorySearchTerm = InventorySearchTerm?.Trim() ?? string.Empty;
+        if (DateFrom.HasValue && DateTo.HasValue && DateFrom.Value.Date > DateTo.Value.Date)
+        {
+            ValidationMessage = "Date From cannot be later than Date To.";
+            return;
+        }
 
         InventoryReport = await _stockReportService.GetInventoryReportAsync(new InventoryReportFilter
         {
-            ReportDate = ReportDate,
+            DateFrom = DateFrom,
+            DateTo = DateTo,
             SearchTerm = InventorySearchTerm
         });
         ValidationMessage = InventoryReport.ValidationMessage;
+    }
+
+    private void ApplyDefaultDateRange()
+    {
+        if (ReportDate.HasValue)
+        {
+            DateFrom ??= ReportDate.Value.Date;
+            DateTo ??= ReportDate.Value.Date;
+            return;
+        }
+
+        var currentMonth = ReportDateRangeDefaults.CurrentMonth(_clock.Today);
+        DateFrom ??= currentMonth.DateFrom;
+        DateTo ??= currentMonth.DateTo;
     }
 }

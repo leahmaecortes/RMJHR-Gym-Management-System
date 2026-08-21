@@ -4,6 +4,11 @@
     ViewData["Title"] = "Inventory History";
     var equipment = Model.Equipment;
     var daily = Model.DailyReport;
+    var dateFrom = Model.DateFrom ?? Model.InventoryReport.ReportDate;
+    var dateTo = Model.DateTo ?? Model.InventoryReport.ReportDate;
+    var dateRangeText = dateFrom.Date == dateTo.Date
+        ? dateFrom.ToString("MMM dd, yyyy")
+        : $"{dateFrom:MMM dd, yyyy} - {dateTo:MMM dd, yyyy}";
 }
 
 <partial name="_ReportStyles" />
@@ -13,7 +18,7 @@
         <div class="position-relative" style="z-index: 1;">
             <div class="reports-chip mb-3"><i class="bi bi-clock-history"></i>Inventory History</div>
             <h2 class="fw-bold mb-2">Inventory History@(equipment is null ? string.Empty : $" - {equipment.EquipmentName}")</h2>
-            <p class="mb-0 text-white-50" style="max-width: 760px;">Equipment ID: @Model.EquipmentId | Report Date: @Model.InventoryReport.ReportDate.ToString("MMM dd, yyyy")</p>
+            <p class="mb-0 text-white-50" style="max-width: 760px;">Equipment ID: @Model.EquipmentId | Date Range: @dateRangeText</p>
         </div>
     </div>
 
@@ -22,11 +27,11 @@
     <div class="panel-card p-3 p-md-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between gap-3 align-items-start">
             <div>
-                <a asp-page="/Reports/Inventory" asp-route-reportDate="@Model.InventoryReport.ReportDate.ToString("yyyy-MM-dd")" asp-route-inventorySearchTerm="@Model.InventorySearchTerm" class="btn btn-light px-3 mb-3"><i class="bi bi-arrow-left me-2"></i>Back to Inventory Report</a>
+                <a asp-page="/Reports/Inventory" asp-route-dateFrom="@dateFrom.ToString("yyyy-MM-dd")" asp-route-dateTo="@dateTo.ToString("yyyy-MM-dd")" asp-route-inventorySearchTerm="@Model.InventorySearchTerm" class="btn btn-light px-3 mb-3"><i class="bi bi-arrow-left me-2"></i>Back to Inventory Report</a>
                 <div class="section-heading mb-2">Selected Equipment</div>
                 <div class="fw-bold text-dark">@equipment?.EquipmentName</div>
                 <div class="text-muted small">Equipment ID: @equipment?.EquipmentId</div>
-                <div class="text-muted small">Report Date: @Model.InventoryReport.ReportDate.ToString("MMM dd, yyyy")</div>
+                <div class="text-muted small">Date Range: @dateRangeText</div>
                 <div class="text-muted small">Ending Quantity: @(daily?.EndingQuantity.ToString() ?? "0")</div>
             </div>
         </div>
@@ -40,7 +45,7 @@
     <div class="panel-card table-shell">
         <div class="table-responsive">
             <table class="table reports-table align-middle m-0" style="min-width: 900px;">
-                <thead><tr><th>Report Date</th><th class="text-center">Previous</th><th class="text-center">Stock In</th><th class="text-center">Stock Out</th><th class="text-center">Adjustment</th><th class="text-center">Quantity</th></tr></thead>
+                <thead><tr><th>Date Range</th><th class="text-center">Previous</th><th class="text-center">Stock In</th><th class="text-center">Stock Out</th><th class="text-center">Adjustment</th><th class="text-center">Quantity</th></tr></thead>
                 <tbody>
                     @if (daily is null)
                     {
@@ -49,7 +54,7 @@
                     else
                     {
                         <tr>
-                            <td><div class="fw-semibold">@daily.ReportDate.ToString("MMM dd, yyyy")</div></td>
+                            <td><div class="fw-semibold">@dateRangeText</div></td>
                             <td class="text-center">@daily.PreviousQuantity</td>
                             <td class="text-center">@daily.StockIn</td>
                             <td class="text-center">@daily.StockOut</td>
