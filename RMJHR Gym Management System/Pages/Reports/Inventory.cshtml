@@ -51,12 +51,12 @@
 
     <div class="panel-card table-shell">
         <div class="table-responsive">
-            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 720px;">
-                <thead><tr><th>Equipment ID</th><th>Equipment</th><th>Description</th><th class="text-center">Quantity</th></tr></thead>
+            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 640px;">
+                <thead><tr><th style="width: 28%;">Equipment ID</th><th style="width: 52%;">Equipment</th><th class="text-center" style="width: 20%;">Quantity</th></tr></thead>
                 <tbody>
                     @if (!Model.InventoryReport.Items.Any())
                     {
-                        <tr><td colspan="4"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory records match your filters.</div></td></tr>
+                        <tr><td colspan="3"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory records match your filters.</div></td></tr>
                     }
                     else
                     {
@@ -65,7 +65,6 @@
                             <tr class="report-clickable-row" tabindex="0" role="link" title="View daily inventory report" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId, reportDate = Model.InventoryReport.ReportDate.ToString("yyyy-MM-dd"), inventorySearchTerm = Model.InventorySearchTerm })">
                                 <td class="fw-bold text-dark">@item.EquipmentId</td>
                                 <td class="fw-semibold">@item.EquipmentName</td>
-                                <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
                                 <td class="text-center fw-bold">@item.CurrentQuantity</td>
                             </tr>
                         }

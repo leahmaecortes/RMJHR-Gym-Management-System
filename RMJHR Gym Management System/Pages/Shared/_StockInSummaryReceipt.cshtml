@@ -144,10 +144,6 @@
                 <span class="stock-receipt-label">Equipment ID</span>
                 <span class="stock-receipt-value">@item.EquipmentId</span>
             </div>
-            <div class="stock-receipt-row">
-                <span class="stock-receipt-label">Description</span>
-                <span class="stock-receipt-value">@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</span>
-            </div>
             <div class="stock-receipt-row mb-0">
                 <span class="stock-receipt-label">Quantity Received</span>
                 <span class="stock-receipt-value">@item.Quantity</span>
