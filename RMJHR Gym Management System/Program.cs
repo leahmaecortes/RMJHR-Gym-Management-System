@@ -150,7 +150,10 @@ app.Run();
 
 static User CreateInitialAdmin(IAppDateTimeProvider clock) => new()
 {
-    FullName = "RMJHR",
+    FullName = "RMJHR" +
+    "" +
+    "" +
+    "",
     Username = "rmjhr",
     Email = "admin@rmjhrgym.com",
     Password = AttendanceQueueAuthService.HashPassword("Admin@123"),
