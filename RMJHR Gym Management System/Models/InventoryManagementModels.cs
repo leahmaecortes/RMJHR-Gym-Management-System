@@ -257,6 +257,7 @@ namespace RMJHR_Gym_Management_System.Models
         public int AdjustmentQuantity { get; set; }
 
         [StringLength(32)]
+        [RegularExpression(@"^\d*$", ErrorMessage = "PIN must contain digits only.")]
         public string AdministratorPin { get; set; } = string.Empty;
     }
 

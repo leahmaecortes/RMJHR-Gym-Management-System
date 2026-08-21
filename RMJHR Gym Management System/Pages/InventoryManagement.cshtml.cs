@@ -439,9 +439,7 @@ public class InventoryManagementModel : PageModel
                 item.StockNumber.Equals(Adjustment.StockNumber?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
                 item.TransactionType.Equals(Adjustment.TransactionType?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
 
-        if (string.IsNullOrWhiteSpace(Adjustment.StockNumber))
-            ModelState.AddModelError("Adjustment.StockNumber", "Stock number is required.");
-        else if (matchingTransaction is null)
+        if (!string.IsNullOrWhiteSpace(Adjustment.StockNumber) && matchingTransaction is null)
             ModelState.AddModelError("Adjustment.StockNumber", "Select a valid stock number.");
 
         if (Adjustment.DeliveryDate == default)

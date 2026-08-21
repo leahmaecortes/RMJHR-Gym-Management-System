@@ -72,7 +72,7 @@
                     <div class="password-field">
                         <input asp-for="Password" id="adminPassword" type="password" class="form-control login-control" autocomplete="current-password" placeholder="Enter password" />
                         <button type="button" class="password-toggle" id="togglePassword" aria-label="Show password" title="Show password">
-                            <i class="bi bi-eye" aria-hidden="true"></i>
+                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                         </button>
                     </div>
                     <span asp-validation-for="Password" class="text-danger small"></span>
@@ -90,13 +90,18 @@
         const passwordInput = document.getElementById('adminPassword');
         const togglePassword = document.getElementById('togglePassword');
         const toggleIcon = togglePassword.querySelector('i');
-        togglePassword.addEventListener('click', function () {
-            const showPassword = passwordInput.type === 'password';
-            passwordInput.type = showPassword ? 'text' : 'password';
-            toggleIcon.className = showPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
-            const label = showPassword ? 'Hide password' : 'Show password';
+        function syncPasswordToggleState() {
+            const passwordVisible = passwordInput.type === 'text';
+            toggleIcon.className = passwordVisible ? 'bi bi-eye' : 'bi bi-eye-slash';
+            const label = passwordVisible ? 'Hide password' : 'Show password';
             togglePassword.setAttribute('aria-label', label);
             togglePassword.setAttribute('title', label);
+        }
+        passwordInput.type = 'password';
+        syncPasswordToggleState();
+        togglePassword.addEventListener('click', function () {
+            passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+            syncPasswordToggleState();
             passwordInput.focus();
         });
     </script>

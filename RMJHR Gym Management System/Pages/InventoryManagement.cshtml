@@ -124,8 +124,8 @@
 
 <div class="modal fade" id="stockInReceiptModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Stock In Receipt</h5><small class="text-muted">Stock delivery transaction details</small></div><button type="button" class="btn-close stock-in-receipt-actions" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body px-4 py-3"><div id="stockInReceiptPrintArea"></div><div id="stockInReceiptMessage" class="text-danger small"></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4 stock-in-receipt-actions"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary px-4" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print</button></div></div></div></div>
 
-<div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Adjust Stock</h5><small class="text-muted">Update the selected stock transaction and apply inventory changes by quantity difference.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AdjustStock" id="adjustStockForm" data-inventory-operation="true"><input asp-for="Adjustment.TransactionType" type="hidden" id="adjustTransactionType" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="text-danger small mb-3" id="adjustmentPreviewMessage"></div><div class="row g-3 mb-3"><div class="col-md-6"><label asp-for="Adjustment.StockNumber" class="form-label fw-semibold">Stock Number *</label><select asp-for="Adjustment.StockNumber" id="adjustStockNumber" class="form-select" onchange="loadAdjustmentTransaction()"><option value="">Select stock number</option>@foreach (var option in Model.AdjustmentStockNumbers) { <option value="@option.StockNumber" data-type="@option.TransactionType">@option.StockNumber (@option.TransactionDate.ToString("MMM dd, yyyy"))</option> }</select><span asp-validation-for="Adjustment.StockNumber" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.DeliveryDate" class="form-label fw-semibold">Delivery Date *</label><input asp-for="Adjustment.DeliveryDate" id="adjustDeliveryDate" type="date" class="form-control" max="@Model.LocalToday.ToString("yyyy-MM-dd")" /><span asp-validation-for="Adjustment.DeliveryDate" class="text-danger small"></span></div><div class="col-12"><label asp-for="Adjustment.Supplier" class="form-label fw-semibold">Supplier</label><input asp-for="Adjustment.Supplier" id="adjustSupplier" class="form-control" maxlength="120" /><span asp-validation-for="Adjustment.Supplier" class="text-danger small"></span></div></div><div class="row g-3 align-items-end mb-3"><div class="col-md-7"><label class="form-label fw-semibold">Inventory Item</label><select id="adjustItemId" class="form-select"><option value="">Select inventory item</option></select></div><div class="col-md-3"><label class="form-label fw-semibold">Quantity</label><input id="adjustItemQuantity" type="number" min="1" step="1" class="form-control" /></div><div class="col-md-2"><button type="button" class="btn btn-primary w-100" id="addAdjustmentItemButton">Add Item</button></div></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Equipment</th><th>Description</th><th style="width: 160px;">Quantity</th><th class="text-end" style="width: 120px;">Actions</th></tr></thead><tbody id="adjustItemsBody"><tr><td colspan="4" class="text-muted text-center py-3">Select a stock number to load items.</td></tr></tbody></table></div><div id="adjustItemsFields"></div>@if (Model.AdjustmentRequiresAdministratorPin) { <div class="row g-3 mt-1"><div class="col-12"><label asp-for="Adjustment.AdministratorPin" class="form-label fw-semibold">Administrator PIN *</label><input asp-for="Adjustment.AdministratorPin" id="administratorPin" type="password" inputmode="numeric" autocomplete="off" class="form-control" /><span asp-validation-for="Adjustment.AdministratorPin" class="text-danger small"></span></div></div> }</div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Adjustment</button></div></form></div></div></div>
-<div class="modal fade" id="administratorPinModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 520px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Administrator PIN</h5><small class="text-muted">Set or replace the PIN used to authorise staff adjustments</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="SetAdministratorPin" id="administratorPinForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="AdministratorPin.NewPin" class="form-label fw-semibold">New PIN *</label><div class="pin-field"><input asp-for="AdministratorPin.NewPin" id="administratorNewPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><button type="button" class="pin-toggle" data-pin-target="administratorNewPin" aria-label="Show PIN"><i class="bi bi-eye"></i></button></div><span asp-validation-for="AdministratorPin.NewPin" class="text-danger small"></span></div><div class="col-12"><label asp-for="AdministratorPin.ConfirmPin" class="form-label fw-semibold">Confirm PIN *</label><div class="pin-field"><input asp-for="AdministratorPin.ConfirmPin" id="administratorConfirmPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><button type="button" class="pin-toggle" data-pin-target="administratorConfirmPin" aria-label="Show PIN"><i class="bi bi-eye"></i></button></div><span asp-validation-for="AdministratorPin.ConfirmPin" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save PIN</button></div></form></div></div></div>
+<div class="modal fade" id="adjustStockModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Adjust Stock</h5><small class="text-muted">Update the selected stock transaction and apply inventory changes by quantity difference.</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="AdjustStock" id="adjustStockForm" data-inventory-operation="true"><input asp-for="Adjustment.TransactionType" type="hidden" id="adjustTransactionType" /><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="text-danger small mb-3" id="adjustmentPreviewMessage"></div><div class="row g-3 mb-3"><div class="col-md-6"><label asp-for="Adjustment.StockNumber" class="form-label fw-semibold">Stock Number *</label><select asp-for="Adjustment.StockNumber" id="adjustStockNumber" class="form-select" onchange="loadAdjustmentTransaction()"><option value="">Select stock number</option>@foreach (var option in Model.AdjustmentStockNumbers) { <option value="@option.StockNumber" data-type="@option.TransactionType">@option.StockNumber (@option.TransactionDate.ToString("MMM dd, yyyy"))</option> }</select><span asp-validation-for="Adjustment.StockNumber" class="text-danger small"></span></div><div class="col-md-6"><label asp-for="Adjustment.DeliveryDate" class="form-label fw-semibold">Delivery Date *</label><input asp-for="Adjustment.DeliveryDate" id="adjustDeliveryDate" type="date" class="form-control" max="@Model.LocalToday.ToString("yyyy-MM-dd")" /><span asp-validation-for="Adjustment.DeliveryDate" class="text-danger small"></span></div><div class="col-12"><label asp-for="Adjustment.Supplier" class="form-label fw-semibold">Supplier</label><input asp-for="Adjustment.Supplier" id="adjustSupplier" class="form-control" maxlength="120" /><span asp-validation-for="Adjustment.Supplier" class="text-danger small"></span></div></div><div class="row g-3 align-items-end mb-3"><div class="col-md-7"><label class="form-label fw-semibold">Inventory Item</label><select id="adjustItemId" class="form-select"><option value="">Select inventory item</option></select></div><div class="col-md-3"><label class="form-label fw-semibold">Quantity</label><input id="adjustItemQuantity" type="number" min="1" step="1" class="form-control" /></div><div class="col-md-2"><button type="button" class="btn btn-primary w-100" id="addAdjustmentItemButton">Add Item</button></div></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Equipment</th><th>Description</th><th style="width: 160px;">Quantity</th><th class="text-end" style="width: 120px;">Actions</th></tr></thead><tbody id="adjustItemsBody"><tr><td colspan="4" class="text-muted text-center py-3">Select a stock number to load items.</td></tr></tbody></table></div><span data-valmsg-for="Adjustment.Items" class="text-danger small"></span><div id="adjustItemsFields"></div>@if (Model.AdjustmentRequiresAdministratorPin) { <div class="row g-3 mt-1"><div class="col-12"><label asp-for="Adjustment.AdministratorPin" class="form-label fw-semibold">Administrator PIN *</label><div class="pin-field"><input asp-for="Adjustment.AdministratorPin" id="administratorPin" type="password" inputmode="numeric" autocomplete="off" class="form-control" /><button type="button" class="pin-toggle" data-adjust-pin-target="administratorPin" aria-label="Show PIN"><i class="bi bi-eye-slash"></i></button></div><span asp-validation-for="Adjustment.AdministratorPin" class="text-danger small"></span></div></div> }</div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Confirm Adjustment</button></div></form></div></div></div>
+<div class="modal fade" id="administratorPinModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered" style="max-width: 520px;"><div class="modal-content border-0 shadow rounded-4"><div class="modal-header border-0 pb-0 pt-3 px-4"><div><h5 class="modal-title fw-bold mb-1">Administrator PIN</h5><small class="text-muted">Set or replace the PIN used to authorise staff adjustments</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" asp-page-handler="SetAdministratorPin" id="administratorPinForm" data-inventory-operation="true"><div class="modal-body px-4 py-3"><div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div><div class="row g-3"><div class="col-12"><label asp-for="AdministratorPin.NewPin" class="form-label fw-semibold">New PIN *</label><div class="pin-field"><input asp-for="AdministratorPin.NewPin" id="administratorNewPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><button type="button" class="pin-toggle" data-pin-target="administratorNewPin" aria-label="Show PIN"><i class="bi bi-eye-slash"></i></button></div><span asp-validation-for="AdministratorPin.NewPin" class="text-danger small"></span></div><div class="col-12"><label asp-for="AdministratorPin.ConfirmPin" class="form-label fw-semibold">Confirm PIN *</label><div class="pin-field"><input asp-for="AdministratorPin.ConfirmPin" id="administratorConfirmPin" type="password" autocomplete="new-password" inputmode="numeric" class="form-control" /><button type="button" class="pin-toggle" data-pin-target="administratorConfirmPin" aria-label="Show PIN"><i class="bi bi-eye-slash"></i></button></div><span asp-validation-for="AdministratorPin.ConfirmPin" class="text-danger small"></span></div></div></div><div class="modal-footer border-0 pt-0 px-4 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary px-4">Save PIN</button></div></form></div></div></div>
 <div class="modal fade" id="deleteInventoryModal" data-bs-backdrop="static" tabindex="-1" aria-labelledby="deleteInventoryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content border-0 shadow rounded-4">
@@ -222,6 +222,9 @@
             var addAdjustmentButton = document.getElementById('addAdjustmentItemButton');
             if (addAdjustmentButton) addAdjustmentButton.addEventListener('click', addAdjustmentItem);
             initializePinVisibilityToggles();
+            initializeAdministratorPinEntryValidation();
+            initializeAdjustmentPinVisibilityToggle();
+            initializeAdjustmentPinValidation();
 
             updateOperationPreviews();
             updateStockActionAvailability();
@@ -236,10 +239,71 @@
 
                     var showPin = input.type === 'password';
                     input.type = showPin ? 'text' : 'password';
-                    icon.classList.toggle('bi-eye', !showPin);
-                    icon.classList.toggle('bi-eye-slash', showPin);
+                    icon.classList.toggle('bi-eye', showPin);
+                    icon.classList.toggle('bi-eye-slash', !showPin);
                     button.setAttribute('aria-label', showPin ? 'Hide PIN' : 'Show PIN');
                 });
+            });
+        }
+
+        function initializeAdministratorPinEntryValidation() {
+            ['administratorNewPin', 'administratorConfirmPin'].forEach(function (inputId) {
+                var input = document.getElementById(inputId);
+                if (!input) return;
+                input.setAttribute('pattern', '\\d*');
+                attachDigitsOnlyInputFilter(input);
+            });
+        }
+
+        function initializeAdjustmentPinVisibilityToggle() {
+            document.querySelectorAll('[data-adjust-pin-target]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var input = document.getElementById(button.dataset.adjustPinTarget);
+                    var icon = button.querySelector('i');
+                    if (!input || !icon) return;
+
+                    var showPin = input.type === 'password';
+                    input.type = showPin ? 'text' : 'password';
+                    icon.classList.toggle('bi-eye', showPin);
+                    icon.classList.toggle('bi-eye-slash', !showPin);
+                    button.setAttribute('aria-label', showPin ? 'Hide PIN' : 'Show PIN');
+                });
+            });
+        }
+
+        function initializeAdjustmentPinValidation() {
+            var pin = document.getElementById('administratorPin');
+            if (!pin) return;
+            pin.setAttribute('pattern', '\\d*');
+            attachDigitsOnlyInputFilter(pin, function () {
+                setAdjustmentFieldValidation('Adjustment.AdministratorPin', 'PIN must contain digits only.');
+            }, function (isInvalid) {
+                setAdjustmentFieldValidation('Adjustment.AdministratorPin', isInvalid ? 'PIN must contain digits only.' : '');
+            });
+        }
+
+        function attachDigitsOnlyInputFilter(input, onInvalidInput, onSanitizedInput) {
+            input.addEventListener('beforeinput', function (event) {
+                if (event.data && /\D/.test(event.data)) {
+                    event.preventDefault();
+                    if (onInvalidInput) onInvalidInput();
+                }
+            });
+            input.addEventListener('input', function () {
+                var sanitized = input.value.replace(/\D/g, '');
+                var isInvalid = input.value !== sanitized;
+                if (isInvalid) input.value = sanitized;
+                if (onSanitizedInput) onSanitizedInput(isInvalid);
+                input.setCustomValidity('');
+            });
+            input.addEventListener('paste', function (event) {
+                var text = (event.clipboardData || window.clipboardData).getData('text');
+                if (/\D/.test(text)) {
+                    event.preventDefault();
+                    input.value += text.replace(/\D/g, '');
+                    if (onInvalidInput) onInvalidInput();
+                    input.setCustomValidity('');
+                }
             });
         }
 
@@ -919,8 +983,9 @@
             var stockNumber = document.getElementById('adjustStockNumber');
             var deliveryDate = document.getElementById('adjustDeliveryDate');
             var pin = document.getElementById('administratorPin');
+            clearAdjustmentFieldValidation();
             if (!stockNumber || !stockNumber.value) {
-                setAdjustmentError('Stock number is required.');
+                setAdjustmentFieldValidation('Adjustment.StockNumber', 'Select a stock number.');
                 if (window.jQuery && stockNumber) {
                     window.jQuery(stockNumber).valid();
                 } else if (stockNumber) {
@@ -929,7 +994,7 @@
                 return false;
             }
             if (!deliveryDate || !deliveryDate.value) {
-                setAdjustmentError('Delivery date is required.');
+                setAdjustmentFieldValidation('Adjustment.DeliveryDate', 'Delivery date is required.');
                 if (window.jQuery && deliveryDate) {
                     window.jQuery(deliveryDate).valid();
                 } else if (deliveryDate) {
@@ -939,21 +1004,25 @@
             }
             if (!validateAdjustmentDeliveryDate()) return false;
             if (!adjustmentItems.length) {
-                setAdjustmentError('At least one inventory item is required.');
+                setAdjustmentFieldValidation('Adjustment.Items', 'At least one inventory item is required.');
                 return false;
             }
             if (adjustmentItems.some(function (item) { return !Number.isInteger(item.quantity) || item.quantity < 1; })) {
-                setAdjustmentError('Quantity must be greater than 0.');
+                setAdjustmentFieldValidation('Adjustment.Items', 'Quantity must be greater than 0.');
                 return false;
             }
             var itemIds = adjustmentItems.map(function (item) { return item.inventoryItemId; });
             var duplicate = itemIds.some(function (itemId, index) { return itemIds.indexOf(itemId) !== index; });
             if (duplicate) {
-                setAdjustmentError('Duplicate equipment rows are not allowed in the same transaction.');
+                setAdjustmentFieldValidation('Adjustment.Items', 'Duplicate equipment rows are not allowed in the same transaction.');
                 return false;
             }
             if (pin && !pin.value.trim()) {
-                setAdjustmentError('Administrator PIN is required.');
+                setAdjustmentFieldValidation('Adjustment.AdministratorPin', 'Administrator PIN is required.');
+                return false;
+            }
+            if (pin && /\D/.test(pin.value)) {
+                setAdjustmentFieldValidation('Adjustment.AdministratorPin', 'PIN must contain digits only.');
                 return false;
             }
             if (!hasAdjustmentQuantityChanges()) {
@@ -988,8 +1057,22 @@
             var today = input.max || appToday;
             var invalid = selectedDate && selectedDate > today;
             input.setCustomValidity(invalid ? 'Delivery Date cannot be in the future.' : '');
-            setAdjustmentError(invalid ? 'Delivery Date cannot be in the future.' : '');
+            setAdjustmentFieldValidation('Adjustment.DeliveryDate', invalid ? 'Delivery Date cannot be in the future.' : '');
             return !invalid;
+        }
+
+        function clearAdjustmentFieldValidation() {
+            var form = document.getElementById('adjustStockForm');
+            if (!form) return;
+            form.querySelectorAll('[data-valmsg-for]').forEach(function (element) {
+                element.innerText = '';
+            });
+        }
+
+        function setAdjustmentFieldValidation(key, message) {
+            var form = document.getElementById('adjustStockForm');
+            var target = form ? form.querySelector('[data-valmsg-for="' + key + '"]') : null;
+            if (target) target.innerText = message || '';
         }
 
         function setAdjustmentError(message) {
