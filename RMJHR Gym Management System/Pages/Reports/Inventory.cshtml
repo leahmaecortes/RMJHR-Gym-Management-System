@@ -6,6 +6,15 @@
 
 <partial name="_ReportStyles" />
 
+<style>
+    .inventory-report-table { table-layout: fixed; width: 100%; min-width: 560px; }
+    .inventory-report-table thead th { padding: 0.9rem 0.75rem 0.85rem; }
+    .inventory-report-table tbody td { padding: 1rem 0.75rem; }
+    .inventory-report-table .inventory-id { padding-left: 1.25rem; white-space: nowrap; }
+    .inventory-report-table .inventory-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inventory-report-table .inventory-number { white-space: nowrap; text-align: left; }
+</style>
+
 <div class="reports-shell">
     <div class="reports-hero mb-4">
         <div class="position-relative" style="z-index: 1;">
@@ -56,8 +65,13 @@
 
     <div class="panel-card table-shell">
         <div class="table-responsive">
-            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 640px;">
-                <thead><tr><th style="width: 28%;">Equipment ID</th><th style="width: 52%;">Equipment</th><th class="text-center" style="width: 20%;">Quantity</th></tr></thead>
+            <table class="table reports-table reports-clickable-table inventory-report-table align-middle m-0">
+                <colgroup>
+                    <col style="width: 30%;">
+                    <col style="width: 30%;">
+                    <col style="width: 30%;">
+                </colgroup>
+                <thead><tr><th class="inventory-id">Equipment ID</th><th class="inventory-name">Equipment</th><th class="inventory-number">Quantity</th></tr></thead>
                 <tbody>
                     @if (!Model.InventoryReport.Items.Any())
                     {
@@ -68,9 +82,9 @@
                         foreach (var item in Model.InventoryReport.Items)
                         {
                             <tr class="report-clickable-row" tabindex="0" role="link" title="View inventory history" data-history-url="@Url.Page("/Reports/InventoryHistory", new { equipmentId = item.EquipmentId, dateFrom = Model.DateFrom?.ToString("yyyy-MM-dd"), dateTo = Model.DateTo?.ToString("yyyy-MM-dd"), inventorySearchTerm = Model.InventorySearchTerm })">
-                                <td class="fw-bold text-dark">@item.EquipmentId</td>
-                                <td class="fw-semibold">@item.EquipmentName</td>
-                                <td class="text-center fw-bold">@item.CurrentQuantity</td>
+                                <td class="inventory-id fw-bold text-dark">@item.EquipmentId</td>
+                                <td class="inventory-name fw-semibold">@item.EquipmentName</td>
+                                <td class="inventory-number fw-bold">@item.CurrentQuantity</td>
                             </tr>
                         }
                     }

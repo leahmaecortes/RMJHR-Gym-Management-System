@@ -12,7 +12,35 @@
     .equipment-icon { width: 46px; height: 46px; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; }
     .icon-blue { color: var(--rmjhr-primary); background: var(--rmjhr-primary-soft); } .icon-green { color: #16a34a; background: #f0fdf4; }
     .icon-orange { color: #d97706; background: #fffbeb; } .icon-red { color: #dc2626; background: #fef2f2; } .icon-violet { color: var(--rmjhr-primary-dark); background: var(--rmjhr-primary-soft); }
-    .equipment-table { table-layout: auto; }
+    .equipment-table {
+        table-layout: fixed;
+        width: 100%;
+        min-width: 820px;
+    }
+    .equipment-table th,
+    .equipment-table td {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    .equipment-table th:nth-child(1),
+    .equipment-table td:nth-child(1) { width: 14%; }
+    .equipment-table th:nth-child(2),
+    .equipment-table td:nth-child(2) { width: 21%; }
+    .equipment-table th:nth-child(3),
+    .equipment-table td:nth-child(3) {
+        width: 31%;
+        padding-left: 1.5rem;
+    }
+    .equipment-table th:nth-child(4),
+    .equipment-table td:nth-child(4) {
+        width: 22%;
+        padding-left: 1.25rem;
+    }
+    .equipment-table th:nth-child(5),
+    .equipment-table td:nth-child(5) {
+        width: 12%;
+        padding-left: .75rem;
+    }
     .equipment-table th {
         color: #64748b;
         font-size: .72rem;
@@ -24,8 +52,6 @@
     .equipment-table td {
         padding-top: 1rem;
         padding-bottom: 1rem;
-        padding-left: 1rem;
-        padding-right: 1rem;
         border-color: #f1f5f9;
         vertical-align: middle;
         line-height: 1.2;

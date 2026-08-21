@@ -7,6 +7,19 @@
 <partial name="_ReportStyles" />
 
 <style>
+    .stock-report-table th:nth-child(1),
+    .stock-report-table td:nth-child(1) { width: 22%; }
+    .stock-report-table th:nth-child(2),
+    .stock-report-table td:nth-child(2) { width: 26%; }
+    .stock-report-table th:nth-child(3),
+    .stock-report-table td:nth-child(3) { width: 19%; }
+    .stock-report-table th:nth-child(4),
+    .stock-report-table td:nth-child(4) { width: 22%; }
+    .stock-report-table th:nth-child(5),
+    .stock-report-table td:nth-child(5) { width: 22%; }
+    .stock-report-table th:nth-child(6),
+    .stock-report-table td:nth-child(6) { width: 17%; }
+
     @@media print {
         body * { visibility: hidden !important; }
         #stockReceiptPrintArea, #stockReceiptPrintArea * { visibility: visible !important; }
@@ -58,7 +71,7 @@
 
     <div class="panel-card table-shell">
         <div class="table-responsive">
-            <table class="table reports-table reports-clickable-table align-middle m-0" style="min-width: 920px;">
+            <table class="table reports-table reports-clickable-table stock-report-table align-middle m-0" style="min-width: 920px;">
                 <thead>
                     <tr>
                         <th>Stock Number</th>
