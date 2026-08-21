@@ -460,14 +460,13 @@ public sealed class AttendanceService : IAttendanceService
         }
     }
 
-    public AttendanceReportResult GetReport(DateTime selectedDate, string? searchTerm, string? attendanceType)
+    public AttendanceReportResult GetReport(DateTime dateFrom, DateTime dateTo, string? searchTerm, string? attendanceType)
     {
-        var day = selectedDate.Date;
-        var nextDay = day.AddDays(1);
+        var range = new ReportDateRange(dateFrom, dateTo);
         var query = _db.Attendance
             .AsNoTracking()
             .Include(attendance => attendance.Member)
-            .Where(attendance => attendance.CheckInDateTime >= day && attendance.CheckInDateTime < nextDay);
+            .Where(attendance => attendance.CheckInDateTime >= range.Start && attendance.CheckInDateTime < range.ExclusiveEnd);
 
         if (attendanceType == AttendanceTypes.Member || attendanceType == AttendanceTypes.WalkIn)
             query = query.Where(attendance => attendance.AttendanceType == attendanceType);
@@ -491,7 +490,8 @@ public sealed class AttendanceService : IAttendanceService
             .ToList();
 
         return new AttendanceReportResult(
-            day,
+            range.DateFrom,
+            range.DateTo,
             rows.Count,
             rows.Count(row => row.AttendanceType == AttendanceTypes.Display(AttendanceTypes.Member)),
             rows.Count(row => row.AttendanceType == AttendanceTypes.Display(AttendanceTypes.WalkIn)),

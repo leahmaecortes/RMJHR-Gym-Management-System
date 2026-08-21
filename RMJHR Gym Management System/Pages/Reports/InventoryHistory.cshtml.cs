@@ -33,7 +33,12 @@ public class InventoryHistoryModel : PageModel
     public StockReportInventoryOption? Equipment { get; private set; }
     public DateTime LocalToday => _clock.Today;
     public string ValidationMessage { get; private set; } = string.Empty;
-    public InventoryDailyReportRow? DailyReport => BuildRangeReport();
+    public IReadOnlyList<InventoryDailyReportRow> DailyReports => InventoryReport.DailyRows
+        .OrderByDescending(item => item.ReportDate)
+        .Take(1)
+        .OrderBy(item => item.ReportDate)
+        .ToList();
+    public InventoryDailyReportRow? EndingReport => DailyReports.LastOrDefault();
 
     public InventoryReportResult InventoryReport { get; private set; } = new(
         new InventoryReportSummary(0, 0, 0, 0, 0, 0),
@@ -85,26 +90,4 @@ public class InventoryHistoryModel : PageModel
         DateTo ??= currentMonth.DateTo;
     }
 
-    private InventoryDailyReportRow? BuildRangeReport()
-    {
-        if (!InventoryReport.DailyRows.Any()) return null;
-
-        var orderedRows = InventoryReport.DailyRows
-            .OrderBy(item => item.ReportDate)
-            .ToList();
-        var first = orderedRows.First();
-        var last = orderedRows.Last();
-
-        return new InventoryDailyReportRow(
-            first.ReportDate,
-            first.InventoryId,
-            first.EquipmentId,
-            first.EquipmentName,
-            first.Description,
-            first.PreviousQuantity,
-            orderedRows.Sum(item => item.StockIn),
-            orderedRows.Sum(item => item.StockOut),
-            orderedRows.Sum(item => item.Adjustment),
-            last.EndingQuantity);
-    }
 }

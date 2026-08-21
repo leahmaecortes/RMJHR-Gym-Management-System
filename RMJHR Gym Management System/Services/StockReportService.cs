@@ -422,10 +422,7 @@ public sealed class StockReportService : IStockReportService
         var dailyRows = new List<InventoryDailyReportRow>();
         if (itemIds.Count > 0)
         {
-            for (var date = rangeStart; date <= reportDate; date = date.AddDays(1))
-            {
-                dailyRows.AddRange(await GetDailyInventoryRowsAsync(date, itemIds));
-            }
+            dailyRows.AddRange(await GetInventoryRangeRowsAsync(rangeStart, reportDate, itemIds));
         }
 
         var itemMetadata = currentItems.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
@@ -451,8 +448,7 @@ public sealed class StockReportService : IStockReportService
             {
                 dailyByItem.TryGetValue(item.Id, out var itemDailyRows);
                 itemDailyRows ??= new List<InventoryDailyReportRow>();
-                var endingQuantity = itemDailyRows
-                    .FirstOrDefault(row => row.ReportDate.Date == reportDate)?.EndingQuantity ?? 0;
+                var endingQuantity = itemDailyRows.LastOrDefault()?.EndingQuantity ?? 0;
                 var totalStockIn = itemDailyRows.Sum(row => row.StockIn);
                 var totalStockOut = itemDailyRows.Sum(row => row.StockOut);
                 var totalAdjustments = itemDailyRows.Sum(row => row.Adjustment);
@@ -510,10 +506,10 @@ public sealed class StockReportService : IStockReportService
         return new InventoryReportResult(summary, rows, movements, options, reportDate, string.Empty, dailyRows);
     }
 
-    private async Task<List<InventoryDailyReportRow>> GetDailyInventoryRowsAsync(DateTime reportDate, ISet<string> itemIds)
+    private async Task<List<InventoryDailyReportRow>> GetInventoryRangeRowsAsync(DateTime rangeStart, DateTime reportDate, ISet<string> itemIds)
     {
-        var reportStart = reportDate.Date;
-        var reportEnd = reportStart.AddDays(1);
+        var reportStart = rangeStart.Date;
+        var reportEnd = reportDate.Date.AddDays(1);
 
         var allEditAudits = await _db.InventoryTransactions
             .AsNoTracking()
@@ -646,52 +642,70 @@ public sealed class StockReportService : IStockReportService
             .ToList();
 
         var balances = itemIds.ToDictionary(item => item, _ => 0L, StringComparer.OrdinalIgnoreCase);
-        var daily = itemIds.ToDictionary(
-            item => item,
-            item => new DailyInventoryAccumulator(reportDate, item),
-            StringComparer.OrdinalIgnoreCase);
+        var metadata = itemIds.ToDictionary(item => item, _ => new DailyInventoryMetadata(), StringComparer.OrdinalIgnoreCase);
 
-        foreach (var ledgerEvent in allEvents)
+        foreach (var ledgerEvent in allEvents.Where(item => item.EffectiveDate.Date < reportStart))
         {
             var previous = balances.TryGetValue(ledgerEvent.InventoryItemId, out var current) ? current : 0L;
-            if (!daily.TryGetValue(ledgerEvent.InventoryItemId, out var accumulator))
-            {
-                accumulator = new DailyInventoryAccumulator(reportDate, ledgerEvent.InventoryItemId);
-                daily[ledgerEvent.InventoryItemId] = accumulator;
-            }
-
-            accumulator.EquipmentId = string.IsNullOrWhiteSpace(accumulator.EquipmentId) ? ledgerEvent.EquipmentId : accumulator.EquipmentId;
-            accumulator.EquipmentName = string.IsNullOrWhiteSpace(accumulator.EquipmentName) ? ledgerEvent.EquipmentName : accumulator.EquipmentName;
-            accumulator.Description = string.IsNullOrWhiteSpace(accumulator.Description) ? ledgerEvent.Description : accumulator.Description;
-
-            var next = ApplyDailyLedgerEvent(ledgerEvent, previous);
-            if (ledgerEvent.EffectiveDate >= reportStart && ledgerEvent.EffectiveDate < reportEnd)
-            {
-                accumulator.PreviousQuantity ??= previous;
-                AddDailyMovement(accumulator, ledgerEvent, previous, next);
-            }
-
-            balances[ledgerEvent.InventoryItemId] = next;
+            balances[ledgerEvent.InventoryItemId] = ApplyDailyLedgerEvent(ledgerEvent, previous);
+            UpdateDailyInventoryMetadata(metadata, ledgerEvent);
         }
 
-        return daily.Values
-            .Select(item =>
+        var eventsByDate = allEvents
+            .Where(item => item.EffectiveDate >= reportStart && item.EffectiveDate < reportEnd)
+            .GroupBy(item => item.EffectiveDate.Date)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        var rows = new List<InventoryDailyReportRow>();
+        foreach (var currentDate in eventsByDate.Keys.OrderBy(item => item))
+        {
+            var daily = new Dictionary<string, DailyInventoryAccumulator>(StringComparer.OrdinalIgnoreCase);
+
+            if (eventsByDate.TryGetValue(currentDate, out var dayEvents))
             {
-                var previous = item.PreviousQuantity ?? balances.GetValueOrDefault(item.InventoryId);
+                foreach (var ledgerEvent in dayEvents)
+                {
+                    var previous = balances.TryGetValue(ledgerEvent.InventoryItemId, out var current) ? current : 0L;
+                    if (!daily.TryGetValue(ledgerEvent.InventoryItemId, out var accumulator))
+                    {
+                        accumulator = new DailyInventoryAccumulator(currentDate, ledgerEvent.InventoryItemId)
+                        {
+                            PreviousQuantity = previous
+                        };
+                        daily[ledgerEvent.InventoryItemId] = accumulator;
+                    }
+
+                    accumulator.EquipmentId = string.IsNullOrWhiteSpace(accumulator.EquipmentId) ? ledgerEvent.EquipmentId : accumulator.EquipmentId;
+                    accumulator.EquipmentName = string.IsNullOrWhiteSpace(accumulator.EquipmentName) ? ledgerEvent.EquipmentName : accumulator.EquipmentName;
+                    accumulator.Description = string.IsNullOrWhiteSpace(accumulator.Description) ? ledgerEvent.Description : accumulator.Description;
+
+                    var next = ApplyDailyLedgerEvent(ledgerEvent, previous);
+                    AddDailyMovement(accumulator, ledgerEvent, previous, next);
+                    balances[ledgerEvent.InventoryItemId] = next;
+                    UpdateDailyInventoryMetadata(metadata, ledgerEvent);
+                }
+            }
+
+            rows.AddRange(daily.Values.Select(item =>
+            {
+                metadata.TryGetValue(item.InventoryId, out var itemMetadata);
+                var previous = item.PreviousQuantity ?? 0;
                 var ending = previous + item.StockIn - item.StockOut + item.Adjustment;
                 return new InventoryDailyReportRow(
                     item.ReportDate,
                     item.InventoryId,
-                    item.EquipmentId,
-                    item.EquipmentName,
-                    item.Description,
+                    string.IsNullOrWhiteSpace(item.EquipmentId) ? itemMetadata?.EquipmentId ?? string.Empty : item.EquipmentId,
+                    string.IsNullOrWhiteSpace(item.EquipmentName) ? itemMetadata?.EquipmentName ?? string.Empty : item.EquipmentName,
+                    string.IsNullOrWhiteSpace(item.Description) ? itemMetadata?.Description ?? string.Empty : item.Description,
                     previous,
                     item.StockIn,
                     item.StockOut,
                     item.Adjustment,
                     ending);
-            })
-            .ToList();
+            }));
+        }
+
+        return rows;
     }
 
     public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null)
@@ -1191,6 +1205,19 @@ public sealed class StockReportService : IStockReportService
         accumulator.Adjustment += next - previous;
     }
 
+    private static void UpdateDailyInventoryMetadata(Dictionary<string, DailyInventoryMetadata> metadataByItem, DailyLedgerEvent ledgerEvent)
+    {
+        if (!metadataByItem.TryGetValue(ledgerEvent.InventoryItemId, out var metadata))
+        {
+            metadata = new DailyInventoryMetadata();
+            metadataByItem[ledgerEvent.InventoryItemId] = metadata;
+        }
+
+        metadata.EquipmentId = string.IsNullOrWhiteSpace(ledgerEvent.EquipmentId) ? metadata.EquipmentId : ledgerEvent.EquipmentId;
+        metadata.EquipmentName = string.IsNullOrWhiteSpace(ledgerEvent.EquipmentName) ? metadata.EquipmentName : ledgerEvent.EquipmentName;
+        metadata.Description = string.IsNullOrWhiteSpace(ledgerEvent.Description) ? metadata.Description : ledgerEvent.Description;
+    }
+
     private static bool IsStockInTotalType(InventoryReportMovementRow row) =>
         row.TransactionType.Equals(StockIn, StringComparison.OrdinalIgnoreCase);
 
@@ -1544,5 +1571,13 @@ public sealed class StockReportService : IStockReportService
         public long StockOut { get; set; }
         public long Adjustment { get; set; }
     }
+
+    private sealed class DailyInventoryMetadata
+    {
+        public string EquipmentId { get; set; } = string.Empty;
+        public string EquipmentName { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+    }
+
     private readonly record struct DateRange(DateTime Start, DateTime ExclusiveEnd);
 }

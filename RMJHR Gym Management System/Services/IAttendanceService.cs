@@ -36,7 +36,8 @@ public sealed record AttendanceReportRow(
     string RecordedBy);
 
 public sealed record AttendanceReportResult(
-    DateTime SelectedDate,
+    DateTime DateFrom,
+    DateTime DateTo,
     int TotalAttendance,
     int MemberTotal,
     int WalkInTotal,
@@ -83,5 +84,5 @@ public interface IAttendanceService
     AttendanceOperationResult RecordWalkIn(string? walkInName, string? recordedBy);
     AttendanceOperationResult RecordWalkInTransaction(int walkInTransactionId, string? recordedBy);
     AttendanceOperationResult RecordMember(int memberId, string? recordedBy);
-    AttendanceReportResult GetReport(DateTime selectedDate, string? searchTerm, string? attendanceType);
+    AttendanceReportResult GetReport(DateTime dateFrom, DateTime dateTo, string? searchTerm, string? attendanceType);
 }

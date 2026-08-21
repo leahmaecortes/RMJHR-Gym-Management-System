@@ -21,19 +21,23 @@
         <div class="mb-3">
             <div>
                 <div class="section-heading mb-1">Attendance Report Filters</div>
-                <div class="text-muted small">Members and Walk-Ins checked in on the selected date.</div>
+                <div class="text-muted small">Members and Walk-Ins checked in during the selected date range.</div>
             </div>
         </div>
         <form method="get" class="row g-3 align-items-end">
-            <div class="col-xl-3 col-lg-6">
-                <label asp-for="AttendanceDate" class="form-label fw-semibold">Attendance Date</label>
-                <input asp-for="AttendanceDate" type="date" class="form-control filter-input" max="@Model.LocalToday.ToString("yyyy-MM-dd")" />
+            <div class="col-xl-2 col-lg-4">
+                <label asp-for="DateFrom" class="form-label fw-semibold">Date From</label>
+                <input asp-for="DateFrom" type="date" class="form-control filter-input" />
             </div>
-            <div class="col-xl-4 col-lg-6">
+            <div class="col-xl-2 col-lg-4">
+                <label asp-for="DateTo" class="form-label fw-semibold">Date To</label>
+                <input asp-for="DateTo" type="date" class="form-control filter-input" />
+            </div>
+            <div class="col-xl-4 col-lg-4">
                 <label asp-for="AttendanceSearchTerm" class="form-label fw-semibold">Name or Member ID</label>
                 <div class="search-wrap"><i class="bi bi-search"></i><input asp-for="AttendanceSearchTerm" class="form-control search-input" placeholder="Search attendance..." /></div>
             </div>
-            <div class="col-xl-3 col-lg-6">
+            <div class="col-xl-2 col-lg-6">
                 <label asp-for="AttendanceType" class="form-label fw-semibold">Attendance Type</label>
                 <select asp-for="AttendanceType" class="form-select filter-select">
                     <option value="">All Types</option>

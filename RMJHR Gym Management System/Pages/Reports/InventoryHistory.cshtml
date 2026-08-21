@@ -3,7 +3,8 @@
 @{
     ViewData["Title"] = "Inventory History";
     var equipment = Model.Equipment;
-    var daily = Model.DailyReport;
+    var dailyRows = Model.DailyReports;
+    var endingReport = Model.EndingReport;
     var dateFrom = Model.DateFrom ?? Model.InventoryReport.ReportDate;
     var dateTo = Model.DateTo ?? Model.InventoryReport.ReportDate;
     var dateRangeText = dateFrom.Date == dateTo.Date
@@ -32,7 +33,7 @@
                 <div class="fw-bold text-dark">@equipment?.EquipmentName</div>
                 <div class="text-muted small">Equipment ID: @equipment?.EquipmentId</div>
                 <div class="text-muted small">Date Range: @dateRangeText</div>
-                <div class="text-muted small">Ending Quantity: @(daily?.EndingQuantity.ToString() ?? "0")</div>
+                <div class="text-muted small">Ending Quantity: @(endingReport?.EndingQuantity.ToString() ?? "0")</div>
             </div>
         </div>
     </div>
@@ -45,22 +46,25 @@
     <div class="panel-card table-shell">
         <div class="table-responsive">
             <table class="table reports-table align-middle m-0" style="min-width: 900px;">
-                <thead><tr><th>Date Range</th><th class="text-center">Previous</th><th class="text-center">Stock In</th><th class="text-center">Stock Out</th><th class="text-center">Adjustment</th><th class="text-center">Quantity</th></tr></thead>
+                <thead><tr><th>Report Date</th><th class="text-center">Previous</th><th class="text-center">Stock In</th><th class="text-center">Stock Out</th><th class="text-center">Adjustment</th><th class="text-center">Quantity</th></tr></thead>
                 <tbody>
-                    @if (daily is null)
+                    @if (!dailyRows.Any())
                     {
                         <tr><td colspan="6"><div class="empty-state"><i class="bi bi-inbox fs-1 d-block mb-2"></i>No inventory report is available for this equipment and date.</div></td></tr>
                     }
                     else
                     {
-                        <tr>
-                            <td><div class="fw-semibold">@dateRangeText</div></td>
-                            <td class="text-center">@daily.PreviousQuantity</td>
-                            <td class="text-center">@daily.StockIn</td>
-                            <td class="text-center">@daily.StockOut</td>
-                            <td class="text-center">@daily.Adjustment</td>
-                            <td class="text-center fw-bold">@daily.EndingQuantity</td>
-                        </tr>
+                        foreach (var daily in dailyRows)
+                        {
+                            <tr>
+                                <td><div class="fw-semibold">@daily.ReportDate.ToString("MMM dd, yyyy")</div></td>
+                                <td class="text-center">@daily.PreviousQuantity</td>
+                                <td class="text-center">@daily.StockIn</td>
+                                <td class="text-center">@daily.StockOut</td>
+                                <td class="text-center">@daily.Adjustment</td>
+                                <td class="text-center fw-bold">@daily.EndingQuantity</td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>

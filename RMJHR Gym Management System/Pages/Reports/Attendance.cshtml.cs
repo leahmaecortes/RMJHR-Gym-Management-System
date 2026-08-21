@@ -16,7 +16,10 @@ public class AttendanceModel : PageModel
     }
 
     [BindProperty(SupportsGet = true)]
-    public DateTime AttendanceDate { get; set; }
+    public DateTime? DateFrom { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public DateTime? DateTo { get; set; }
 
     [BindProperty(SupportsGet = true)]
     public string AttendanceSearchTerm { get; set; } = string.Empty;
@@ -24,18 +27,18 @@ public class AttendanceModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string AttendanceType { get; set; } = string.Empty;
 
-    public AttendanceReportResult AttendanceReport { get; private set; } = new(DateTime.MinValue, 0, 0, 0, Array.Empty<AttendanceReportRow>());
+    public AttendanceReportResult AttendanceReport { get; private set; } = new(DateTime.MinValue, DateTime.MinValue, 0, 0, 0, Array.Empty<AttendanceReportRow>());
     public DateTime LocalToday => _clock.Today;
     public string ValidationMessage { get; private set; } = string.Empty;
 
     public void OnGet()
     {
+        ApplyDefaultDateRange();
         AttendanceSearchTerm = AttendanceSearchTerm?.Trim() ?? string.Empty;
-        if (AttendanceDate == default) AttendanceDate = LocalToday;
-        if (AttendanceDate.Date > LocalToday)
+        if (DateFrom.HasValue && DateTo.HasValue && DateFrom.Value.Date > DateTo.Value.Date)
         {
-            ValidationMessage = "Future dates are not available in the attendance report.";
-            AttendanceReport = new AttendanceReportResult(AttendanceDate.Date, 0, 0, 0, Array.Empty<AttendanceReportRow>());
+            ValidationMessage = "Date From cannot be later than Date To.";
+            AttendanceReport = new AttendanceReportResult(DateFrom.Value.Date, DateTo.Value.Date, 0, 0, 0, Array.Empty<AttendanceReportRow>());
             return;
         }
         if (!string.IsNullOrWhiteSpace(AttendanceType) && AttendanceType is not ("Member" or "WalkIn"))
@@ -44,6 +47,13 @@ public class AttendanceModel : PageModel
             ValidationMessage = "Invalid attendance type filter was ignored.";
         }
 
-        AttendanceReport = _attendanceService.GetReport(AttendanceDate, AttendanceSearchTerm, AttendanceType);
+        AttendanceReport = _attendanceService.GetReport(DateFrom!.Value, DateTo!.Value, AttendanceSearchTerm, AttendanceType);
+    }
+
+    private void ApplyDefaultDateRange()
+    {
+        var currentMonth = ReportDateRangeDefaults.CurrentMonth(_clock.Today);
+        DateFrom ??= currentMonth.DateFrom;
+        DateTo ??= currentMonth.DateTo;
     }
 }
