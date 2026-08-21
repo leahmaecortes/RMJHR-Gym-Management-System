@@ -6,7 +6,7 @@ namespace RMJHR_Gym_Management_System.Services;
 public static class StaffDisplayName
 {
     public const string AdminDisplayRole = AppRoles.Admin;
-    public const string StaffDisplayRole = AppRoles.PaymentsMembershipStaff;
+    public const string StaffDisplayRole = "Payments & Membership Staff";
     public const string EmployeeRole = AppRoles.LegacyEmployee;
 
     private static readonly string[] AdminAliases =
@@ -67,6 +67,11 @@ public static class StaffDisplayName
         if (matchedUser is not null)
         {
             return RoleLabel(matchedUser.Role);
+        }
+
+        if (AppRoles.IsAllowedStoredRole(display))
+        {
+            return RoleLabel(display);
         }
 
         return IsKnownAdminAlias(display) ? AdminDisplayRole : StaffDisplayRole;

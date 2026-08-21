@@ -13,7 +13,7 @@ public static class AppRoles
     public static readonly IReadOnlyList<RoleOption> AssignableRoles =
     [
         new(Admin, "Admin"),
-        new(PaymentsMembershipStaff, "Payments & Membership Staff"),
+        new(PaymentsMembershipStaff, "Membership & Payments Staff"),
         new(EquipmentInventoryStaff, "Equipment & Inventory Staff")
     ];
 
@@ -45,7 +45,7 @@ public static class AppRoles
         return normalized switch
         {
             Admin => "Admin",
-            PaymentsMembershipStaff => "Payments & Membership Staff",
+            PaymentsMembershipStaff => "Membership & Payments Staff",
             EquipmentInventoryStaff => "Equipment & Inventory Staff",
             _ => "Staff"
         };
