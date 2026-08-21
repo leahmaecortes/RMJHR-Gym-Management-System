@@ -64,9 +64,7 @@ public class LoginModel : PageModel
     private IActionResult RedirectToLandingPage(string? role = null)
     {
         var userRole = role ?? User.FindFirstValue(ClaimTypes.Role);
-        return string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase)
-            ? RedirectToPage("/Continue")
-            : RedirectToPage("/Members");
+        return RedirectToPage(AppPermissions.DefaultPageForRole(userRole));
     }
 
     private void SetNoCache()

@@ -16,7 +16,12 @@ public class GlobalSearchModel : PageModel
     {
         if (User.Identity?.IsAuthenticated != true) return Unauthorized();
 
-        var response = _globalSearchService.Search(term, User.IsInRole("Admin"));
+        var response = _globalSearchService.Search(
+            term,
+            AppPermissions.CanAccessMemberships(User),
+            AppPermissions.CanAccessPayments(User),
+            AppPermissions.CanAccessEquipment(User),
+            AppPermissions.CanManageUsers(User));
         return new JsonResult(new
         {
             query = response.Query,

@@ -11,7 +11,7 @@ public class AttendanceModel : PageModel
     public async Task<IActionResult> OnGetAsync()
     {
         var adminAuth = await HttpContext.AuthenticateAsync(AdminAuth.Scheme);
-        if (!adminAuth.Succeeded || adminAuth.Principal?.IsInRole("Admin") != true)
+        if (!adminAuth.Succeeded || !AppPermissions.IsAdmin(adminAuth.Principal))
         {
             return RedirectToPage("/Login");
         }

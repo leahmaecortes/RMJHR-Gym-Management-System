@@ -709,22 +709,43 @@
 
                 <nav class="nav flex-column mt-2 sidebar-nav">
                     @{
+                        var canAccessMemberships = AppPermissions.CanAccessMemberships(User);
+                        var canAccessPayments = AppPermissions.CanAccessPayments(User);
+                        var canAccessEquipment = AppPermissions.CanAccessEquipment(User);
+                        var canManageInventory = AppPermissions.CanManageInventory(User);
+                        var canAccessReports = AppPermissions.CanAccessReports(User);
+                        var canManageUsers = AppPermissions.CanManageUsers(User);
                         var isMembersArea = Context.Request.Path.StartsWithSegments("/Members") || Context.Request.Path == "/" || Context.Request.Path == "/Index";
-                        var isMembershipTypesPage = Context.Request.Path.StartsWithSegments("/Members/MembershipTypes");
+                        var isMembershipTypesPage = Context.Request.Path.StartsWithSegments("/MembershipTypes");
                     }
-                    <a class="nav-link @(isMembersArea ? "active" : "")" asp-page="/Members" title="Members"><i class="bi bi-people"></i><span class="nav-label">Members</span></a>
-                    <div class="sidebar-submenu" aria-label="Members submenu">
-                        <a class="nav-sublink @(isMembershipTypesPage ? "active" : "")" asp-page="/MembershipTypes" title="Membership Types"><i class="bi bi-circle-fill"></i><span>Membership Types</span></a>
-                    </div>
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Payments") ? "active" : "")" asp-page="/Payments" title="Payments"><i class="bi bi-credit-card"></i><span class="nav-label">Payments</span></a>
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Equipment") ? "active" : "")" asp-page="/Equipment" title="Equipment Management">
-                        <i class="bi bi-box-seam"></i><span class="nav-label">Equipment Management</span>
-                    </a>
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/InventoryManagement") ? "active" : "")" asp-page="/InventoryManagement" title="Inventory Management">
-                        <i class="bi bi-archive"></i><span class="nav-label">Inventory Management</span>
-                    </a>
-                    <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Reports") ? "active" : "")" asp-page="/Reports/Index" title="Reports"><i class="bi bi-bar-chart-line"></i><span class="nav-label">Reports</span></a>
-                    @if (User.IsInRole("Admin"))
+                    @if (canAccessMemberships)
+                    {
+                        <a class="nav-link @(isMembersArea ? "active" : "")" asp-page="/Members" title="Members"><i class="bi bi-people"></i><span class="nav-label">Members</span></a>
+                        <div class="sidebar-submenu" aria-label="Members submenu">
+                            <a class="nav-sublink @(isMembershipTypesPage ? "active" : "")" asp-page="/MembershipTypes" title="Membership Types"><i class="bi bi-circle-fill"></i><span>Membership Types</span></a>
+                        </div>
+                    }
+                    @if (canAccessPayments)
+                    {
+                        <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Payments") ? "active" : "")" asp-page="/Payments" title="Payments"><i class="bi bi-credit-card"></i><span class="nav-label">Payments</span></a>
+                    }
+                    @if (canAccessEquipment)
+                    {
+                        <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Equipment") ? "active" : "")" asp-page="/Equipment" title="Equipment Management">
+                            <i class="bi bi-box-seam"></i><span class="nav-label">Equipment Management</span>
+                        </a>
+                    }
+                    @if (canManageInventory)
+                    {
+                        <a class="nav-link @(Context.Request.Path.StartsWithSegments("/InventoryManagement") ? "active" : "")" asp-page="/InventoryManagement" title="Inventory Management">
+                            <i class="bi bi-archive"></i><span class="nav-label">Inventory Management</span>
+                        </a>
+                    }
+                    @if (canAccessReports)
+                    {
+                        <a class="nav-link @(Context.Request.Path.StartsWithSegments("/Reports") ? "active" : "")" asp-page="/Reports/Index" title="Reports"><i class="bi bi-bar-chart-line"></i><span class="nav-label">Reports</span></a>
+                    }
+                    @if (canManageUsers)
                     {
                         <a class="nav-link @(Context.Request.Path.StartsWithSegments("/UserManagement") ? "active" : "")" asp-page="/UserManagement" title="User Management"><i class="bi bi-person-gear"></i><span class="nav-label">User Management</span></a>
                     }
@@ -766,13 +787,20 @@
         <div class="app-content flex-grow-1 d-flex flex-column">
             <div class="top-navbar d-flex align-items-center justify-content-between px-4 py-3">
                 <div class="search-container w-25">
+                    @{
+                        var searchPlaceholder = canAccessMemberships && canAccessEquipment
+                            ? "Search members, payments, equipment..."
+                            : canAccessEquipment
+                                ? "Search equipment, inventory..."
+                                : "Search members, payments...";
+                    }
                     <i class="bi bi-search"></i>
-                    <input type="text" class="form-control search-input" id="globalSearchInput" placeholder="Search members, payments..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="globalSearchMenu" aria-autocomplete="list">
+                    <input type="text" class="form-control search-input" id="globalSearchInput" placeholder="@searchPlaceholder" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="globalSearchMenu" aria-autocomplete="list">
                     <div class="global-search-menu d-none" id="globalSearchMenu" role="listbox" aria-label="Global search results"></div>
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     @{
-                        var headerNotifications = NotificationSummaryService.GetHeaderNotifications();
+                        var headerNotifications = NotificationSummaryService.GetHeaderNotifications(User);
                         var notificationBadge = headerNotifications.ActiveCount > 99 ? "99+" : headerNotifications.ActiveCount.ToString();
                     }
                     <div class="dropdown notification-dropdown">

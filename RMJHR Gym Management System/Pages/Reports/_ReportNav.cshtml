@@ -1,12 +1,20 @@
 @{
     var path = Context.Request.Path;
+    var canAccessMembershipReports = AppPermissions.CanAccessMembershipReports(User);
+    var canAccessInventoryReports = AppPermissions.CanAccessInventoryReports(User);
 }
 
 <div class="panel-card p-2 mb-4">
     <div class="report-subnav">
-        <a class="report-tab @(path.StartsWithSegments("/Reports/Sales") ? "active" : "")" asp-page="/Reports/Sales"><i class="bi bi-receipt"></i>Sales Report</a>
-        <a class="report-tab @(path.StartsWithSegments("/Reports/Inventory") ? "active" : "")" asp-page="/Reports/Inventory"><i class="bi bi-box-seam"></i>Inventory Report</a>
-        <a class="report-tab @(path.StartsWithSegments("/Reports/Stock") ? "active" : "")" asp-page="/Reports/Stock"><i class="bi bi-box-arrow-in-down"></i>Stock Report</a>
-        <a class="report-tab @(path.StartsWithSegments("/Reports/Attendance") ? "active" : "")" asp-page="/Reports/Attendance"><i class="bi bi-calendar-check"></i>Attendance Report</a>
+        @if (canAccessMembershipReports)
+        {
+            <a class="report-tab @(path.StartsWithSegments("/Reports/Sales") ? "active" : "")" asp-page="/Reports/Sales"><i class="bi bi-receipt"></i>Sales Report</a>
+            <a class="report-tab @(path.StartsWithSegments("/Reports/Attendance") ? "active" : "")" asp-page="/Reports/Attendance"><i class="bi bi-calendar-check"></i>Attendance Report</a>
+        }
+        @if (canAccessInventoryReports)
+        {
+            <a class="report-tab @(path.StartsWithSegments("/Reports/Inventory") ? "active" : "")" asp-page="/Reports/Inventory"><i class="bi bi-box-seam"></i>Inventory Report</a>
+            <a class="report-tab @(path.StartsWithSegments("/Reports/Stock") ? "active" : "")" asp-page="/Reports/Stock"><i class="bi bi-box-arrow-in-down"></i>Stock Report</a>
+        }
     </div>
 </div>

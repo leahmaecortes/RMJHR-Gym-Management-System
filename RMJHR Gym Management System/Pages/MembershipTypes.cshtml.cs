@@ -20,7 +20,7 @@ public class MembershipTypesModel : PageModel
     [BindProperty] public WalkInRateForm WalkInRateForm { get; set; } = new();
 
     public IReadOnlyList<MembershipTypeSummary> MembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
-    public bool CanManageMembershipTypes => User?.Identity?.IsAuthenticated != true || User.IsInRole("Admin");
+    public bool CanManageMembershipTypes => AppPermissions.IsAdmin(User);
 
     [TempData] public string? StatusMessage { get; set; }
 

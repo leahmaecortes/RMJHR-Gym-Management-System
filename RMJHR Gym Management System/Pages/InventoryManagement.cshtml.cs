@@ -71,10 +71,9 @@ public class InventoryManagementModel : PageModel
 
     public bool CanManageInventory => CanManageAccess();
     public bool CanStockInInventory => CanStockInAccess();
-    public bool CanInitiateAdjustment => User?.Identity?.IsAuthenticated == true &&
-        (User.IsInRole("Admin") || StaffDisplayName.IsStaffRole(User));
-    public bool AdjustmentRequiresAdministratorPin => StaffDisplayName.IsStaffRole(User);
-    public bool CanManageAdministratorPin => User?.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+    public bool CanInitiateAdjustment => AppPermissions.CanManageInventory(User);
+    public bool AdjustmentRequiresAdministratorPin => AppPermissions.CanManageInventory(User) && !AppPermissions.IsAdmin(User);
+    public bool CanManageAdministratorPin => AppPermissions.IsAdmin(User);
 
     public void OnGet() => ResolvePageState();
 
@@ -154,7 +153,7 @@ public class InventoryManagementModel : PageModel
             return InvalidSubmission("adjustStock", isAjax);
 
         var authorizationResult = _inventoryService.AuthorizeAdjustment(new AdjustmentAuthorizationContext(
-            User.IsInRole("Admin"),
+            AppPermissions.IsAdmin(User),
             AdjustmentRequiresAdministratorPin,
             OperatorDisplayRole(),
             Adjustment.AdministratorPin));
@@ -469,9 +468,9 @@ public class InventoryManagementModel : PageModel
             ModelState.AddModelError("Adjustment.Items", "Duplicate equipment rows are not allowed in the same transaction.");
     }
 
-    private bool CanManageAccess() => User?.Identity?.IsAuthenticated == true && (User.IsInRole("Admin") || User.IsInRole("Manager"));
+    private bool CanManageAccess() => AppPermissions.CanManageInventory(User);
 
-    private bool CanStockInAccess() => CanManageAccess() || StaffDisplayName.IsStaffRole(User);
+    private bool CanStockInAccess() => AppPermissions.CanManageInventory(User);
 
     private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
 }

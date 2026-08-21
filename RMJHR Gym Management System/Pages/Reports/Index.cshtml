@@ -2,6 +2,8 @@
 @model RMJHR_Gym_Management_System.Pages.Reports.IndexModel
 @{
     ViewData["Title"] = "Reports";
+    var canAccessMembershipReports = AppPermissions.CanAccessMembershipReports(User);
+    var canAccessInventoryReports = AppPermissions.CanAccessInventoryReports(User);
 }
 
 <partial name="_ReportStyles" />
@@ -16,37 +18,43 @@
     </div>
 
     <div class="report-category-grid">
-        <a class="report-category-card" asp-page="/Reports/Sales">
-            <div class="report-category-icon"><i class="bi bi-receipt"></i></div>
-            <div>
-                <h3>Sales Report</h3>
-                <p>View completed membership, renewal, and walk-in payments.</p>
-                <span>View Sales Report <i class="bi bi-arrow-right"></i></span>
-            </div>
-        </a>
-        <a class="report-category-card" asp-page="/Reports/Inventory">
-            <div class="report-category-icon"><i class="bi bi-box-seam"></i></div>
-            <div>
-                <h3>Inventory Report</h3>
-                <p>View equipment inventory, stock levels, and movements.</p>
-                <span>View Inventory Report <i class="bi bi-arrow-right"></i></span>
-            </div>
-        </a>
-        <a class="report-category-card" asp-page="/Reports/Stock">
-            <div class="report-category-icon"><i class="bi bi-box-arrow-in-down"></i></div>
-            <div>
-                <h3>Stock Report</h3>
-                <p>View Stock In deliveries and summary receipts by stock number.</p>
-                <span>View Stock Report <i class="bi bi-arrow-right"></i></span>
-            </div>
-        </a>
-        <a class="report-category-card" asp-page="/Reports/Attendance">
-            <div class="report-category-icon"><i class="bi bi-calendar-check"></i></div>
-            <div>
-                <h3>Attendance Report</h3>
-                <p>View recorded member and walk-in attendance.</p>
-                <span>View Attendance Report <i class="bi bi-arrow-right"></i></span>
-            </div>
-        </a>
+        @if (canAccessMembershipReports)
+        {
+            <a class="report-category-card" asp-page="/Reports/Sales">
+                <div class="report-category-icon"><i class="bi bi-receipt"></i></div>
+                <div>
+                    <h3>Sales Report</h3>
+                    <p>View completed membership, renewal, and walk-in payments.</p>
+                    <span>View Sales Report <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+            <a class="report-category-card" asp-page="/Reports/Attendance">
+                <div class="report-category-icon"><i class="bi bi-calendar-check"></i></div>
+                <div>
+                    <h3>Attendance Report</h3>
+                    <p>View recorded member and walk-in attendance.</p>
+                    <span>View Attendance Report <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        }
+        @if (canAccessInventoryReports)
+        {
+            <a class="report-category-card" asp-page="/Reports/Inventory">
+                <div class="report-category-icon"><i class="bi bi-box-seam"></i></div>
+                <div>
+                    <h3>Inventory Report</h3>
+                    <p>View equipment inventory, stock levels, and movements.</p>
+                    <span>View Inventory Report <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+            <a class="report-category-card" asp-page="/Reports/Stock">
+                <div class="report-category-icon"><i class="bi bi-box-arrow-in-down"></i></div>
+                <div>
+                    <h3>Stock Report</h3>
+                    <p>View Stock In deliveries and summary receipts by stock number.</p>
+                    <span>View Stock Report <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        }
     </div>
 </div>

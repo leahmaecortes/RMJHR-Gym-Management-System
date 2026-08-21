@@ -35,7 +35,7 @@ public class UserAccountForm
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Role is required.")]
-    public string Role { get; set; } = "Employee";
+    public string Role { get; set; } = AppRoles.PaymentsMembershipStaff;
 
     public bool IsActive { get; set; } = true;
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
@@ -12,8 +13,6 @@ public class IndexModel : PageModel
             return RedirectToPage("/Login");
         }
 
-        return User.IsInRole("Admin")
-            ? RedirectToPage("/Continue")
-            : RedirectToPage("/Members");
+        return RedirectToPage(AppPermissions.DefaultPageForRole(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value));
     }
 }

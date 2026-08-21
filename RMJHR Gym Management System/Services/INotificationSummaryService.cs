@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 namespace RMJHR_Gym_Management_System.Services;
 
 public sealed record HeaderNotificationSummary(int ActiveCount, IReadOnlyList<HeaderNotificationItem> Items);
@@ -12,5 +14,5 @@ public sealed record HeaderNotificationItem(
 
 public interface INotificationSummaryService
 {
-    HeaderNotificationSummary GetHeaderNotifications(int maxItems = 12);
+    HeaderNotificationSummary GetHeaderNotifications(ClaimsPrincipal? user, int maxItems = 12);
 }

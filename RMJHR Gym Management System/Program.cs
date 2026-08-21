@@ -22,6 +22,18 @@ builder.Services.AddScoped<IAdminAuthService, AttendanceQueueAuthService>();
 builder.Services.AddScoped<INotificationSummaryService, NotificationSummaryService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AppPolicies.AdminOnly, policy => policy.RequireAssertion(context => AppPermissions.IsAdmin(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessMemberships, policy => policy.RequireAssertion(context => AppPermissions.CanAccessMemberships(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessPayments, policy => policy.RequireAssertion(context => AppPermissions.CanAccessPayments(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessEquipment, policy => policy.RequireAssertion(context => AppPermissions.CanAccessEquipment(context.User)));
+    options.AddPolicy(AppPolicies.CanManageInventory, policy => policy.RequireAssertion(context => AppPermissions.CanManageInventory(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessReports, policy => policy.RequireAssertion(context => AppPermissions.CanAccessReports(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessMembershipReports, policy => policy.RequireAssertion(context => AppPermissions.CanAccessMembershipReports(context.User)));
+    options.AddPolicy(AppPolicies.CanAccessInventoryReports, policy => policy.RequireAssertion(context => AppPermissions.CanAccessInventoryReports(context.User)));
+    options.AddPolicy(AppPolicies.CanManageUsers, policy => policy.RequireAssertion(context => AppPermissions.CanManageUsers(context.User)));
+});
 builder.Services
     .AddAuthentication(options =>
     {
@@ -49,7 +61,25 @@ builder.Services
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
     });
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(options =>
+{
+    options.Conventions.AuthorizePage("/Continue", AppPolicies.AdminOnly);
+    options.Conventions.AuthorizePage("/Attendance", AppPolicies.AdminOnly);
+    options.Conventions.AuthorizePage("/Members", AppPolicies.CanAccessMemberships);
+    options.Conventions.AuthorizePage("/MembershipTypes", AppPolicies.CanAccessMemberships);
+    options.Conventions.AuthorizePage("/Payments", AppPolicies.CanAccessPayments);
+    options.Conventions.AuthorizePage("/Equipment", AppPolicies.CanAccessEquipment);
+    options.Conventions.AuthorizePage("/EquipmentDetails", AppPolicies.CanAccessEquipment);
+    options.Conventions.AuthorizePage("/Inventory", AppPolicies.CanManageInventory);
+    options.Conventions.AuthorizePage("/InventoryManagement", AppPolicies.CanManageInventory);
+    options.Conventions.AuthorizePage("/Reports/Index", AppPolicies.CanAccessReports);
+    options.Conventions.AuthorizePage("/Reports/Sales", AppPolicies.CanAccessMembershipReports);
+    options.Conventions.AuthorizePage("/Reports/Attendance", AppPolicies.CanAccessMembershipReports);
+    options.Conventions.AuthorizePage("/Reports/Inventory", AppPolicies.CanAccessInventoryReports);
+    options.Conventions.AuthorizePage("/Reports/InventoryHistory", AppPolicies.CanAccessInventoryReports);
+    options.Conventions.AuthorizePage("/Reports/Stock", AppPolicies.CanAccessInventoryReports);
+    options.Conventions.AuthorizePage("/UserManagement", AppPolicies.CanManageUsers);
+});
 
 var app = builder.Build();
 
@@ -139,7 +169,7 @@ using (var scope = app.Services.CreateScope())
             setupAdmin.Username = "rmjhr";
             setupAdmin.Email = "admin@rmjhrgym.com";
             setupAdmin.Password = AttendanceQueueAuthService.HashPassword("Admin@123");
-            setupAdmin.Role = "Admin";
+            setupAdmin.Role = AppRoles.Admin;
             setupAdmin.IsActive = true;
         }
         db.SaveChanges();
@@ -157,7 +187,7 @@ static User CreateInitialAdmin(IAppDateTimeProvider clock) => new()
     Username = "rmjhr",
     Email = "admin@rmjhrgym.com",
     Password = AttendanceQueueAuthService.HashPassword("Admin@123"),
-    Role = "Admin",
+    Role = AppRoles.Admin,
     IsActive = true,
     CreatedAt = clock.Now
 };

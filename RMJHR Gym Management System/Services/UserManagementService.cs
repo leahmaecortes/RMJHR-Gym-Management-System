@@ -30,7 +30,14 @@ public sealed class UserManagementService : IUserManagementService
 
         var normalizedRoleFilter = string.IsNullOrWhiteSpace(roleFilter) ? string.Empty : StaffDisplayName.NormalizeStoredRole(roleFilter);
         if (StaffDisplayName.IsAllowedStoredRole(roleFilter))
-            query = query.Where(item => item.Role == normalizedRoleFilter);
+        {
+            query = normalizedRoleFilter == AppRoles.PaymentsMembershipStaff
+                ? query.Where(item =>
+                    item.Role == AppRoles.PaymentsMembershipStaff ||
+                    item.Role == AppRoles.LegacyEmployee ||
+                    item.Role == AppRoles.LegacyStaff)
+                : query.Where(item => item.Role == normalizedRoleFilter);
+        }
 
         if (statusFilter == "Active") query = query.Where(item => item.IsActive);
         if (statusFilter == "Inactive") query = query.Where(item => !item.IsActive);
@@ -90,7 +97,7 @@ public sealed class UserManagementService : IUserManagementService
 
         var requestedActive = form.IsActive;
         if (user.Id == currentUserId && !requestedActive) return UserManagementResult.Fail("You cannot deactivate your own account.");
-        if (user.Id == currentUserId && !string.Equals(form.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+        if (user.Id == currentUserId && !string.Equals(AppRoles.NormalizeStoredRole(form.Role), AppRoles.Admin, StringComparison.OrdinalIgnoreCase))
             return UserManagementResult.Fail("You cannot remove your own Admin role.");
 
         user.FullName = form.FullName.Trim();

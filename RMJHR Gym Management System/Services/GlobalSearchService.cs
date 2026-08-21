@@ -12,15 +12,20 @@ public sealed class GlobalSearchService : IGlobalSearchService
 
     public GlobalSearchService(ApplicationDbContext db) => _db = db;
 
-    public GlobalSearchResponse Search(string? term, bool canSearchUsers)
+    public GlobalSearchResponse Search(
+        string? term,
+        bool canSearchMemberships,
+        bool canSearchPayments,
+        bool canSearchEquipment,
+        bool canSearchUsers)
     {
         var query = term?.Trim() ?? string.Empty;
         if (query.Length < 2) return new GlobalSearchResponse(query, Array.Empty<GlobalSearchResult>());
 
         var results = new List<GlobalSearchResult>();
-        results.AddRange(SearchMembers(query));
-        results.AddRange(SearchPayments(query));
-        results.AddRange(SearchEquipment(query));
+        if (canSearchMemberships) results.AddRange(SearchMembers(query));
+        if (canSearchPayments) results.AddRange(SearchPayments(query));
+        if (canSearchEquipment) results.AddRange(SearchEquipment(query));
         if (canSearchUsers) results.AddRange(SearchUsers(query));
 
         return new GlobalSearchResponse(query, results);

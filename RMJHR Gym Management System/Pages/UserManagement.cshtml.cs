@@ -16,7 +16,7 @@ public class UserManagementModel : PageModel
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? UserId { get; set; }
 
-    [BindProperty] public CreateUserAccountForm NewUser { get; set; } = new() { Role = "Employee", IsActive = true };
+    [BindProperty] public CreateUserAccountForm NewUser { get; set; } = new() { Role = AppRoles.PaymentsMembershipStaff, IsActive = true };
     [BindProperty] public UserAccountForm EditUser { get; set; } = new();
     [BindProperty] public ResetUserPasswordForm ResetPassword { get; set; } = new();
 
@@ -28,14 +28,14 @@ public class UserManagementModel : PageModel
 
     public IActionResult OnGet()
     {
-        if (!IsAdmin()) return Forbid();
+        if (!AppPermissions.CanManageUsers(User)) return Forbid();
         ResolvePageState();
         return Page();
     }
 
     public IActionResult OnPostAddUser()
     {
-        if (!IsAdmin()) return Forbid();
+        if (!AppPermissions.CanManageUsers(User)) return Forbid();
         RemoveUnrelatedModelStateErrors(nameof(NewUser));
         if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true, openAddUserModal: true);
 
@@ -48,7 +48,7 @@ public class UserManagementModel : PageModel
 
     public IActionResult OnPostUpdateUser()
     {
-        if (!IsAdmin()) return Forbid();
+        if (!AppPermissions.CanManageUsers(User)) return Forbid();
         RemoveUnrelatedModelStateErrors(nameof(EditUser));
         if (!ModelState.IsValid) return PageWithMessage("Please correct the highlighted user details.", true);
 
@@ -58,14 +58,14 @@ public class UserManagementModel : PageModel
 
     public IActionResult OnPostToggleStatus(int id, bool isActive)
     {
-        if (!IsAdmin()) return Forbid();
+        if (!AppPermissions.CanManageUsers(User)) return Forbid();
         var result = _userManagementService.SetUserActive(id, isActive, CurrentUserId());
         return ResultResponse(result);
     }
 
     public IActionResult OnPostResetPassword()
     {
-        if (!IsAdmin()) return Forbid();
+        if (!AppPermissions.CanManageUsers(User)) return Forbid();
         RemoveUnrelatedModelStateErrors(nameof(ResetPassword));
         if (!ModelState.IsValid) return PageWithMessage("Please correct the password reset details.", true);
 
@@ -95,8 +95,6 @@ public class UserManagementModel : PageModel
     {
         Users = _userManagementService.GetUsers(SearchTerm, RoleFilter, StatusFilter);
     }
-
-    private bool IsAdmin() => User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
 
     private int CurrentUserId() =>
         int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;

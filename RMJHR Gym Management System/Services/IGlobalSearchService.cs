@@ -13,5 +13,10 @@ public sealed record GlobalSearchResponse(
 
 public interface IGlobalSearchService
 {
-    GlobalSearchResponse Search(string? term, bool canSearchUsers);
+    GlobalSearchResponse Search(
+        string? term,
+        bool canSearchMemberships,
+        bool canSearchPayments,
+        bool canSearchEquipment,
+        bool canSearchUsers);
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
@@ -7,7 +8,7 @@ public class ContinueModel : PageModel
 {
     public IActionResult OnGet()
     {
-        if (User.Identity?.IsAuthenticated != true || !User.IsInRole("Admin"))
+        if (!AppPermissions.IsAdmin(User))
         {
             return RedirectToPage("/Login");
         }

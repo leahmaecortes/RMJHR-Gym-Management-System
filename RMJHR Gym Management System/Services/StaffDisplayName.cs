@@ -5,9 +5,9 @@ namespace RMJHR_Gym_Management_System.Services;
 
 public static class StaffDisplayName
 {
-    public const string AdminDisplayRole = "Admin";
-    public const string StaffDisplayRole = "Staff";
-    public const string EmployeeRole = "Employee";
+    public const string AdminDisplayRole = AppRoles.Admin;
+    public const string StaffDisplayRole = AppRoles.PaymentsMembershipStaff;
+    public const string EmployeeRole = AppRoles.LegacyEmployee;
 
     private static readonly string[] AdminAliases =
     [
@@ -25,8 +25,6 @@ public static class StaffDisplayName
     public static string FromClaims(ClaimsPrincipal? user, string fallback = "User")
     {
         if (user?.Identity?.IsAuthenticated != true) return fallback;
-        if (user.IsInRole(AdminDisplayRole)) return AdminDisplayRole;
-        if (user.IsInRole(EmployeeRole) || user.IsInRole(StaffDisplayRole)) return StaffDisplayRole;
 
         var role = user.FindFirst(ClaimTypes.Role)?.Value;
         if (!string.IsNullOrWhiteSpace(role)) return RoleLabel(role);
@@ -44,31 +42,16 @@ public static class StaffDisplayName
     }
 
     public static string RoleLabel(string? role)
-    {
-        var display = role?.Trim();
-        if (string.IsNullOrWhiteSpace(display)) return StaffDisplayRole;
-        return display.Equals(AdminDisplayRole, StringComparison.OrdinalIgnoreCase)
-            ? AdminDisplayRole
-            : StaffDisplayRole;
-    }
+        => AppRoles.Label(role);
 
     public static bool IsStaffRole(ClaimsPrincipal? user) =>
         user?.Identity?.IsAuthenticated == true &&
-        (user.IsInRole(EmployeeRole) || user.IsInRole(StaffDisplayRole));
+        !AppPermissions.IsAdmin(user);
 
     public static string NormalizeStoredRole(string? role) =>
-        string.Equals(role?.Trim(), AdminDisplayRole, StringComparison.OrdinalIgnoreCase)
-            ? AdminDisplayRole
-            : EmployeeRole;
+        AppRoles.NormalizeStoredRole(role);
 
-    public static bool IsAllowedStoredRole(string? role)
-    {
-        var normalized = role?.Trim();
-        return !string.IsNullOrWhiteSpace(normalized) &&
-            (normalized.Equals(AdminDisplayRole, StringComparison.OrdinalIgnoreCase) ||
-             normalized.Equals(EmployeeRole, StringComparison.OrdinalIgnoreCase) ||
-             normalized.Equals(StaffDisplayRole, StringComparison.OrdinalIgnoreCase));
-    }
+    public static bool IsAllowedStoredRole(string? role) => AppRoles.IsAllowedStoredRole(role);
 
     public static string ForAuditValue(string? value, IEnumerable<User>? users = null, string fallback = "System")
     {
