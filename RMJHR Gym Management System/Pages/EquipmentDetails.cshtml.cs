@@ -5,6 +5,7 @@ using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles equipment details and repair status updates
 public class EquipmentDetailsModel : PageModel
 {
     private readonly IEquipmentService _equipmentService;
@@ -17,6 +18,7 @@ public class EquipmentDetailsModel : PageModel
     public Equipment? Equipment { get; private set; }
     public IReadOnlyList<EquipmentRepairHistory> History { get; private set; } = Array.Empty<EquipmentRepairHistory>();
 
+    // Loads equipment information and repair history
     public IActionResult OnGet()
     {
         Equipment = _equipmentService.GetById(EquipmentId, includeHistory: true);
@@ -25,24 +27,30 @@ public class EquipmentDetailsModel : PageModel
         return Page();
     }
 
+    // Updates equipment status to repair
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Updates equipment status after repair completion
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Marks equipment as damaged
     public IActionResult OnPostMarkAsDamaged(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Marks equipment as broken
     public IActionResult OnPostMarkAsBroken(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Deletes equipment record
     public IActionResult OnPostDelete(string equipmentId)
     {
         var result = _equipmentService.Delete(equipmentId);
         return new JsonResult(new { success = result.Success, message = result.Message });
     }
 
+    // Returns updated equipment data and history after changes
     private JsonResult RepairResponse(EquipmentOperationResult result)
     {
         var equipment = result.Equipment;
@@ -60,6 +68,7 @@ public class EquipmentDetailsModel : PageModel
         });
     }
 
+    // Converts equipment data for frontend response
     private static object ToEquipment(Equipment equipment) => new
     {
         equipmentId = equipment.EquipmentId,
@@ -76,6 +85,7 @@ public class EquipmentDetailsModel : PageModel
         status = equipment.Status
     };
 
+    // Converts repair history data for frontend response
     private static object ToHistory(EquipmentRepairHistory entry) => new
     {
         actionType = entry.ActionType,

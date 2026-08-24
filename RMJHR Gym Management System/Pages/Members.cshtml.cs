@@ -5,25 +5,29 @@ using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles member management and membership operations
 public class MembersModel : PageModel
 {
     private readonly IMembershipService _membershipService;
     private readonly IAppDateTimeProvider _clock;
 
+    // Injects membership service and date provider
     public MembersModel(IMembershipService membershipService, IAppDateTimeProvider clock)
     {
         _membershipService = membershipService;
         _clock = clock;
     }
-
+    // Search and filtering options
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? MembershipTypeFilter { get; set; }
     [BindProperty(SupportsGet = true)] public string StatusFilter { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public int? MemberId { get; set; }
 
+    // Form models for adding and editing members
     [BindProperty] public MemberEnrollmentForm NewMember { get; set; } = new();
     [BindProperty] public MemberEditForm EditMember { get; set; } = new();
 
+    // Stores member data and available membership plans
     public MembershipManagementData MemberData { get; private set; } = null!;
     public IReadOnlyList<MembershipTypeSummary> ActiveMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
@@ -32,16 +36,20 @@ public class MembersModel : PageModel
 
     [TempData] public string? StatusMessage { get; set; }
 
+    // Loads members page data
     public void OnGet() => ResolvePageState();
 
+    // Returns updated member data for frontend requests
     public JsonResult OnGetData()
     {
         ResolvePageState();
         return DataResponse();
     }
 
+    // Retrieves membership type details
     public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
 
+    // Retrieves selected member details
     public IActionResult OnGetMember(int id)
     {
         var member = _membershipService.GetMemberDetails(id);
@@ -49,6 +57,7 @@ public class MembersModel : PageModel
         return new JsonResult(new { success = true, member = ToMemberDetails(member) });
     }
 
+    // Adds a new member record
     public IActionResult OnPostAddMember()
     {
         RemoveUnrelatedModelStateErrors(nameof(NewMember));
@@ -56,6 +65,7 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
+    // Updates existing member information  
     public IActionResult OnPostUpdateMember()
     {
         RemoveUnrelatedModelStateErrors(nameof(EditMember));
@@ -63,12 +73,14 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
+    // Deletes a member record
     public IActionResult OnPostDeleteMember(int id)
     {
         var result = _membershipService.DeleteMember(id, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
+    // Calculates membership expiration preview
     public JsonResult OnGetPreviewExpiration(int membershipTypeId, DateTime startDate, int? memberId = null)
     {
         var type = _membershipService.GetMembershipType(membershipTypeId);
@@ -85,6 +97,7 @@ public class MembersModel : PageModel
         });
     }
 
+    // Handles add, update, and delete operation responses
     private IActionResult ResultResponse(MembershipOperationResult result)
     {
         var isAjax = Request.Headers.XRequestedWith == "XMLHttpRequest";
@@ -106,6 +119,7 @@ public class MembersModel : PageModel
         return RedirectToPage();
     }
 
+    // Returns member data and statistics
     private JsonResult DataResponse(string? message = null, object? payload = null) => new(new
     {
         success = true,
@@ -125,6 +139,7 @@ public class MembersModel : PageModel
         }
     });
 
+    // Loads member management data
     private void ResolvePageState()
     {
         if (NewMember.StartDate is null) NewMember = NewMember with { StartDate = _clock.Today };
@@ -233,6 +248,7 @@ public class MembersModel : PageModel
         thankYouMessage = item.ThankYouMessage
     };
 
+    // Removes validation errors from unrelated forms
     private void RemoveUnrelatedModelStateErrors(string propertyPrefix)
     {
         foreach (var key in ModelState.Keys.Where(key => !key.Equals(propertyPrefix, StringComparison.OrdinalIgnoreCase) && !key.StartsWith(propertyPrefix + ".", StringComparison.OrdinalIgnoreCase)).ToList())

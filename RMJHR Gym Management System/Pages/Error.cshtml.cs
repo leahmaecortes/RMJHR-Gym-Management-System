@@ -4,6 +4,7 @@ using System.Diagnostics;
 
 namespace RMJHR_Gym_Management_System.Pages
 {
+    // Handles application error display and error tracking
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     [IgnoreAntiforgeryToken]
     public class ErrorModel : PageModel
@@ -14,11 +15,13 @@ namespace RMJHR_Gym_Management_System.Pages
 
         private readonly ILogger<ErrorModel> _logger;
 
+        // Injects logger for error monitoring
         public ErrorModel(ILogger<ErrorModel> logger)
         {
             _logger = logger;
         }
 
+        // Gets the unique error request identifier
         public void OnGet()
         {
             RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;

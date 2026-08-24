@@ -5,20 +5,23 @@ using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles membership payments, walk-in payments, and renewals
 public class PaymentsModel : PageModel
 {
     private readonly IMembershipService _membershipService;
     private readonly IAppDateTimeProvider _clock;
 
+    // Injects membership service and date provider
     public PaymentsModel(IMembershipService membershipService, IAppDateTimeProvider clock)
     {
         _membershipService = membershipService;
         _clock = clock;
     }
-
+    // Payment search and form data
     [BindProperty(SupportsGet = true)] public string SearchTerm { get; set; } = string.Empty;
     [BindProperty] public WalkInPaymentForm WalkInPayment { get; set; } = new();
 
+    // Available membership options for payment processing
     public MembershipTypeSummary? WalkInMembershipType { get; private set; }
     public IReadOnlyList<MembershipTypeSummary> ActiveSubscriptionMembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
     public DateTime LocalToday => _clock.Today;
@@ -26,8 +29,10 @@ public class PaymentsModel : PageModel
 
     [TempData] public string? StatusMessage { get; set; }
 
+    // Loads payment page data
     public void OnGet() => ResolvePageState();
 
+    // Searches members for payment processing
     public JsonResult OnGetSearchMembers(string searchTerm)
     {
         var memberData = _membershipService.GetMembershipManagementData(searchTerm);
@@ -38,6 +43,7 @@ public class PaymentsModel : PageModel
         });
     }
 
+    // Retrieves selected member information
     public IActionResult OnGetMember(int id)
     {
         var member = _membershipService.GetMemberDetails(id);
@@ -45,8 +51,10 @@ public class PaymentsModel : PageModel
         return new JsonResult(new { success = true, member = ToMemberDetails(member) });
     }
 
+    // Retrieves membership type details
     public JsonResult OnGetMembershipType(int id) => new(_membershipService.GetMembershipType(id));
 
+    // Calculates membership expiration preview
     public JsonResult OnGetPreviewExpiration(int membershipTypeId, DateTime startDate, int? memberId = null)
     {
         var type = _membershipService.GetMembershipType(membershipTypeId);
@@ -63,18 +71,21 @@ public class PaymentsModel : PageModel
         });
     }
 
+    // Processes walk-in customer payment
     public IActionResult OnPostWalkInPayment()
     {
         var result = _membershipService.ProcessWalkInPayment(WalkInPayment, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
+    // Processes membership renewal payment
     public IActionResult OnPostRenewMember(int memberId, int membershipTypeId, decimal amountPaid, string paymentType = "Cash", string? gCashReferenceNumber = null)
     {
         var result = _membershipService.RenewMember(memberId, membershipTypeId, amountPaid, paymentType, gCashReferenceNumber, OperatorDisplayRole());
         return ResultResponse(result);
     }
 
+    // Loads available payment options
     private void ResolvePageState()
     {
         if (WalkInPayment.WalkInDate is null) WalkInPayment = WalkInPayment with { WalkInDate = _clock.Today };
@@ -82,6 +93,7 @@ public class PaymentsModel : PageModel
         ActiveSubscriptionMembershipTypes = _membershipService.GetActiveSubscriptionMembershipTypes();
     }
 
+    // Handles payment operation results
     private IActionResult ResultResponse(MembershipOperationResult result)
     {
         var isAjax = Request.Headers.XRequestedWith == "XMLHttpRequest";

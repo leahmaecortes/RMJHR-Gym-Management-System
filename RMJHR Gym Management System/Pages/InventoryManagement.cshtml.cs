@@ -7,6 +7,7 @@ using InventoryItemModel = RMJHR_Gym_Management_System.Models.InventoryItem;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles inventory management, stock operations, and inventory adjustments
 public class InventoryManagementModel : PageModel
 {
     private readonly IInventoryService _inventoryService;
@@ -15,6 +16,7 @@ public class InventoryManagementModel : PageModel
     private readonly IStockReportService _stockReportService;
     private readonly IAppDateTimeProvider _clock;
 
+    // Injects required inventory services
     public InventoryManagementModel(
         IInventoryService inventoryService,
         IStockInService stockInService,
@@ -29,6 +31,7 @@ public class InventoryManagementModel : PageModel
         _clock = clock;
     }
 
+    // Inventory filters and pagination controls
     [BindProperty(SupportsGet = true)]
     public string SearchTerm { get; set; } = string.Empty;
 
@@ -46,6 +49,7 @@ public class InventoryManagementModel : PageModel
 
     public int PageSize { get; } = 6;
 
+    // Stores form data for inventory operations
     [BindProperty]
     public InventoryEditForm SelectedItem { get; set; } = new();
 
@@ -58,6 +62,7 @@ public class InventoryManagementModel : PageModel
     [BindProperty]
     public AdministratorPinForm AdministratorPin { get; set; } = new();
 
+    // Data displayed on inventory management page
     public List<InventoryItemModel> InventoryList { get; private set; } = new();
     public List<InventoryItemModel> InventoryOptions { get; private set; } = new();
     public List<InventoryTransaction> RecentActivity { get; private set; } = new();
@@ -69,14 +74,17 @@ public class InventoryManagementModel : PageModel
     public int TotalPages { get; private set; } = 1;
     public DateTime LocalToday => _clock.Today;
 
+    // Checks user permissions for inventory actions
     public bool CanManageInventory => CanManageAccess();
     public bool CanStockInInventory => CanStockInAccess();
     public bool CanInitiateAdjustment => AppPermissions.CanManageInventory(User);
     public bool AdjustmentRequiresAdministratorPin => AppPermissions.CanManageInventory(User) && !AppPermissions.IsAdmin(User);
     public bool CanManageAdministratorPin => AppPermissions.IsAdmin(User);
 
+    // Loads initial inventory page data
     public void OnGet() => ResolvePageState();
 
+    // Updates inventory quantity and details
     public IActionResult OnPostUpdateItem()
     {
         if (!CanManageAccess()) return Forbid();
@@ -98,6 +106,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
+    // Removes inventory item
     public IActionResult OnPostDeleteItem(string id)
     {
         if (!CanManageAccess()) return Forbid();
@@ -121,6 +130,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
+    // Creates stock-in transaction
     public async Task<IActionResult> OnPostStockIn()
     {
         if (!CanStockInAccess()) return Forbid();
@@ -143,6 +153,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
+    // Updates inventory through stock adjustment
     public async Task<IActionResult> OnPostAdjustStock()
     {
         if (!CanInitiateAdjustment) return Forbid();
@@ -187,6 +198,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
+    // Sets administrator PIN for secured adjustments
     public IActionResult OnPostSetAdministratorPin()
     {
         if (!CanManageAdministratorPin) return Forbid();
@@ -208,6 +220,7 @@ public class InventoryManagementModel : PageModel
         return RedirectToPage();
     }
 
+    // Retrieves inventory item details
     public IActionResult OnGetItemDetails(string id)
     {
         var item = _inventoryService.GetById(id);
@@ -259,6 +272,7 @@ public class InventoryManagementModel : PageModel
         };
     }
 
+    // Loads inventory data, filtering, sorting, and pagination
     private void ResolvePageState()
     {
         if (StockIn.DeliveryDate == default) StockIn.DeliveryDate = LocalToday;
@@ -278,8 +292,10 @@ public class InventoryManagementModel : PageModel
         RecentActivity = _inventoryService.GetTransactions().Take(8).ToList();
     }
 
+    
     private List<InventoryItemModel> GetInventorySnapshot() => _inventoryService.GetActiveItems().ToList();
 
+    // Applies search and sorting filters
     private List<InventoryItemModel> ApplyListingFilters(IEnumerable<InventoryItemModel> source)
     {
         var filtered = source;
@@ -407,6 +423,7 @@ public class InventoryManagementModel : PageModel
         };
     }
 
+    // Validates stock-in transaction data
     private void ValidateStockInDelivery()
     {
         StockIn.Items = StockIn.Items
@@ -428,6 +445,7 @@ public class InventoryManagementModel : PageModel
             ModelState.AddModelError("StockIn.Items", "This inventory item has already been added to the current Stock In transaction.");
     }
 
+    // Validates inventory adjustment data
     private void ValidateAdjustmentTransaction()
     {
         Adjustment.Items = Adjustment.Items

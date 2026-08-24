@@ -5,27 +5,35 @@ using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles membership type management and pricing updates
 public class MembershipTypesModel : PageModel
 {
     private readonly IMembershipService _membershipService;
 
+    // Injects membership service
     public MembershipTypesModel(IMembershipService membershipService) => _membershipService = membershipService;
 
+    // Membership type filters
     [BindProperty(SupportsGet = true)] public string TypeSearchTerm { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public string TypeStatusFilter { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public string TypeCategoryFilter { get; set; } = string.Empty;
     [BindProperty(SupportsGet = true)] public string TypeSortBy { get; set; } = string.Empty;
 
+    // Forms for membership type and walk-in rate updates
     [BindProperty] public MembershipTypeForm MembershipTypeForm { get; set; } = new();
     [BindProperty] public WalkInRateForm WalkInRateForm { get; set; } = new();
 
+    // Stores membership types displayed on the page
     public IReadOnlyList<MembershipTypeSummary> MembershipTypes { get; private set; } = Array.Empty<MembershipTypeSummary>();
+    // Only administrators can manage membership types
     public bool CanManageMembershipTypes => AppPermissions.IsAdmin(User);
 
     [TempData] public string? StatusMessage { get; set; }
 
+    // Loads membership type data
     public void OnGet() => ResolvePageState();
 
+    // Adds a new membership type
     public IActionResult OnPostAddMembershipType()
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -33,6 +41,7 @@ public class MembershipTypesModel : PageModel
         return ResultResponse(result);
     }
 
+    // Updates existing membership type information
     public IActionResult OnPostUpdateMembershipType()
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -40,6 +49,7 @@ public class MembershipTypesModel : PageModel
         return ResultResponse(result);
     }
 
+    // Updates walk-in pricing
     public IActionResult OnPostUpdateWalkInRate()
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -47,6 +57,7 @@ public class MembershipTypesModel : PageModel
         return ResultResponse(result);
     }
 
+    // Activates or deactivates a membership type
     public IActionResult OnPostToggleMembershipType(int id, bool isActive, string? rowVersion)
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -54,6 +65,7 @@ public class MembershipTypesModel : PageModel
         return ResultResponse(result);
     }
 
+    // Deletes a membership type
     public IActionResult OnPostDeleteMembershipType(int id)
     {
         if (!CanManageMembershipTypes) return Forbid();
@@ -61,6 +73,7 @@ public class MembershipTypesModel : PageModel
         return ResultResponse(result);
     }
 
+    // Handles operation result messages
     private IActionResult ResultResponse(MembershipOperationResult result)
     {
         if (!result.Success)
@@ -76,6 +89,7 @@ public class MembershipTypesModel : PageModel
         return RedirectToPage();
     }
 
+    // Loads membership types based on selected filters
     private void ResolvePageState()
     {
         MembershipTypes = _membershipService.GetMembershipTypes(TypeSearchTerm, TypeStatusFilter, TypeCategoryFilter, TypeSortBy);
