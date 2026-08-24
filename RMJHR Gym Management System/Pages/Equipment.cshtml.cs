@@ -5,24 +5,29 @@ using RMJHR_Gym_Management_System.Services;
 
 namespace RMJHR_Gym_Management_System.Pages;
 
+// Handles equipment management operations and page state
 public class EquipmentModel : PageModel
 {
     private readonly IEquipmentService _equipmentService;
 
+    // Injects equipment service for equipment operations
     public EquipmentModel(IEquipmentService equipmentService) => _equipmentService = equipmentService;
 
+    // Search and edit filters
     [BindProperty(SupportsGet = true)]
     public string SearchTerm { get; set; } = string.Empty;
 
     [BindProperty(SupportsGet = true)]
     public string? EditId { get; set; }
 
+    // Form models for creating and updating equipment
     [BindProperty]
     public EquipmentCreateForm NewEquipment { get; set; } = new();
 
     [BindProperty]
     public EquipmentEditForm SelectedEquipment { get; set; } = new();
 
+    // Equipment data and statistics displayed on the page
     public IReadOnlyList<Equipment> EquipmentList { get; private set; } = Array.Empty<Equipment>();
     public IReadOnlyList<EquipmentCategory> Categories { get; private set; } = Array.Empty<EquipmentCategory>();
     public IReadOnlyList<EquipmentCategorySummary> CategoryList { get; private set; } = Array.Empty<EquipmentCategorySummary>();
@@ -35,6 +40,7 @@ public class EquipmentModel : PageModel
 
     public void OnGet() => ResolvePageState();
 
+    // Adds a new equipment record after validation
     public IActionResult OnPostAddEquipment()
     {
         RemoveUnrelatedModelStateErrors("NewEquipment");
@@ -55,6 +61,7 @@ public class EquipmentModel : PageModel
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
+    // Adds a new equipment category
     public IActionResult OnPostAddCategory(string categoryName)
     {
         var result = _equipmentService.AddCategory(categoryName);
@@ -63,6 +70,7 @@ public class EquipmentModel : PageModel
             : Failure(new Dictionary<string, string[]> { ["CategoryName"] = [result.Message] });
     }
 
+    // Updates an existing equipment category
     public IActionResult OnPostUpdateCategory(int categoryId, string categoryName)
     {
         var result = _equipmentService.UpdateCategory(categoryId, categoryName);
@@ -71,6 +79,7 @@ public class EquipmentModel : PageModel
             : Failure(new Dictionary<string, string[]> { ["CategoryName"] = [result.Message] });
     }
 
+    // Deletes an equipment category
     public IActionResult OnPostDeleteCategory(int categoryId)
     {
         var result = _equipmentService.DeleteCategory(categoryId);
@@ -79,8 +88,10 @@ public class EquipmentModel : PageModel
             : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
+    // Returns equipment data for frontend requests
     public JsonResult OnGetEquipmentData() => DataResponse();
 
+    // Updates existing equipment information
     public IActionResult OnPostUpdateEquipment()
     {
         RemoveUnrelatedModelStateErrors("SelectedEquipment");
@@ -104,18 +115,22 @@ public class EquipmentModel : PageModel
         return result.Success ? DataResponse(true, result.Message, id) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
+    // Deletes an equipment record
     public IActionResult OnPostDelete(string id)
     {
         var result = _equipmentService.Delete(id);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
+    // Sends equipment for repair
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Marks repaired equipment as available
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
         => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
 
+    // Returns detailed equipment information
     public JsonResult OnGetEquipmentDetails(string equipmentId) => new(ToEquipment(_equipmentService.GetById(equipmentId)));
 
     private IActionResult RepairResponse(EquipmentOperationResult result) => result.Success
@@ -127,6 +142,7 @@ public class EquipmentModel : PageModel
             errors = new Dictionary<string, string[]> { ["Quantity"] = [result.Message] }
         });
 
+    // Loads equipment records and summary statistics
     private void ResolvePageState()
     {
         var equipmentData = _equipmentService.GetEquipmentManagementData(SearchTerm);
@@ -141,6 +157,7 @@ public class EquipmentModel : PageModel
         BrokenQuantity = equipmentData.BrokenQuantity;
     }
 
+    // Creates response data for frontend updates
     private JsonResult DataResponse(bool success = true, string? message = null, string? selectedId = null)
     {
         var equipmentData = _equipmentService.GetEquipmentManagementData(SearchTerm);
@@ -163,6 +180,7 @@ public class EquipmentModel : PageModel
         });
     }
 
+    // Returns validation errors in frontend-friendly format
     private JsonResult Failure(Dictionary<string, string[]> errors) => new(new { success = false, errors });
 
     private JsonResult CategoryResponse(bool success, string message, EquipmentCategory? category) => new(new
@@ -179,6 +197,7 @@ public class EquipmentModel : PageModel
             .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "The value is invalid." : error.ErrorMessage)
             .ToArray());
 
+    // Removes validation errors unrelated to the current form
     private void RemoveUnrelatedModelStateErrors(string propertyPrefix)
     {
         foreach (var key in ModelState.Keys
@@ -216,6 +235,7 @@ public class EquipmentModel : PageModel
         equipmentCount = category.EquipmentCount
     };
 
+    // Cleans optional text values before saving
     private static string? NormalizeOptionalDescription(string? value)
     {
         var trimmed = value?.Trim();

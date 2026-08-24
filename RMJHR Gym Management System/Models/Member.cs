@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RMJHR_Gym_Management_System.Models
 {
+    // Represents a gym member and their current membership information
     public class Member
     {
         public int Id { get; set; }
@@ -25,10 +26,12 @@ namespace RMJHR_Gym_Management_System.Models
 
         public string MembershipType { get; set; } = "";
 
+        // Links member to the selected membership type
         public int? MembershipTypeId { get; set; }
 
         public MembershipType? CurrentMembershipType { get; set; }
 
+        // Stores the active membership record of the member
         public long? CurrentMembershipId { get; set; }
 
         public MemberMembership? CurrentMembership { get; set; }
@@ -41,6 +44,7 @@ namespace RMJHR_Gym_Management_System.Models
 
         public string? Photo { get; set; }
 
+        // Stores all previous and current membership records
         public ICollection<MemberMembership> MembershipHistory { get; set; } = new List<MemberMembership>();
     }
 }

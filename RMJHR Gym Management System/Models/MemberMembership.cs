@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RMJHR_Gym_Management_System.Models;
 
+// Stores a member's membership record and history
 public static class MembershipStatuses
 {
     public const string Active = "Active";
@@ -18,14 +19,17 @@ public class MemberMembership
 {
     public long Id { get; set; }
 
+    // Links membership record to a member
     public int MemberId { get; set; }
 
     public Member? Member { get; set; }
 
+    // Links membership record to the selected membership plan
     public int MembershipTypeId { get; set; }
 
     public MembershipType? MembershipType { get; set; }
 
+    // Stores membership details at the time of purchase
     [Required, MaxLength(100)]
     public string MembershipTypeNameSnapshot { get; set; } = string.Empty;
 
@@ -35,11 +39,13 @@ public class MemberMembership
 
     public DateTime ExpirationDate { get; set; }
 
+    // Tracks current membership status
     [Required, MaxLength(40)]
     public string Status { get; set; } = MembershipStatuses.Active;
 
     public decimal AmountPaid { get; set; }
 
+    // Tracks payment completion status
     [Required, MaxLength(40)]
     public string PaymentStatus { get; set; } = "Paid";
 
@@ -54,6 +60,7 @@ public class MemberMembership
 
     public DateTime? CancelledAt { get; set; }
 
+    // Stores reason when membership is cancelled
     [MaxLength(500)]
     public string? CancellationReason { get; set; }
 }

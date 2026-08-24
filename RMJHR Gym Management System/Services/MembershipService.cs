@@ -254,7 +254,16 @@ public sealed class MembershipService : IMembershipService
         var normalizedSearch = memberSearch?.Trim();
         if (!string.IsNullOrWhiteSpace(normalizedSearch))
         {
-            query = query.Where(member => member.MemberCode.Contains(normalizedSearch) || member.FirstName.Contains(normalizedSearch) || member.LastName.Contains(normalizedSearch) || member.MembershipType.Contains(normalizedSearch));
+            var search = normalizedSearch.ToUpper();
+            query = query.Where(member =>
+                member.MemberCode.ToUpper().Contains(search) ||
+                member.FirstName.ToUpper().Contains(search) ||
+                member.LastName.ToUpper().Contains(search) ||
+                (member.FirstName + " " + member.LastName).ToUpper().Contains(search) ||
+                member.MembershipType.ToUpper().Contains(search) ||
+                (member.CurrentMembership != null &&
+                    (member.CurrentMembership.MembershipTypeNameSnapshot.ToUpper().Contains(search) ||
+                    (member.CurrentMembership.MembershipType != null && member.CurrentMembership.MembershipType.Name.ToUpper().Contains(search)))));
         }
 
         if (membershipTypeId is > 0) query = query.Where(member => member.MembershipTypeId == membershipTypeId);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RMJHR_Gym_Management_System.Models;
 
+// Defines available membership plans and categories
 public static class MembershipPlanCategories
 {
     public const string WalkIn = "WalkIn";
@@ -9,6 +10,7 @@ public static class MembershipPlanCategories
 
     public static readonly string[] All = [WalkIn, Subscription];
 
+    // Converts category value into display format
     public static string Display(string planCategory) => planCategory switch
     {
         WalkIn => "Walk-In",
@@ -17,6 +19,7 @@ public static class MembershipPlanCategories
     };
 }
 
+// Defines valid membership duration units
 public static class MembershipDurationUnits
 {
     public const string Day = "Day";
@@ -27,6 +30,7 @@ public static class MembershipDurationUnits
     public static readonly string[] All = [Day, Week, Month, Year];
 }
 
+// Stores membership plan information offered by the gym
 public class MembershipType
 {
     public int Id { get; set; }
@@ -37,6 +41,7 @@ public class MembershipType
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    // Determines whether the plan is walk-in or subscription
     [Required, MaxLength(30)]
     public string PlanCategory { get; set; } = MembershipPlanCategories.Subscription;
 
@@ -44,6 +49,7 @@ public class MembershipType
 
     public int DurationValue { get; set; } = 1;
 
+    // Defines the duration unit of the membership plan
     [Required, MaxLength(20)]
     public string DurationUnit { get; set; } = MembershipDurationUnits.Month;
 
@@ -63,6 +69,7 @@ public class MembershipType
 
     public byte[]? RowVersion { get; set; }
 
+    // Stores members who use this membership plan
     public ICollection<MemberMembership> MemberMemberships { get; set; } = new List<MemberMembership>();
 }
 

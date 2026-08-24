@@ -3,12 +3,14 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RMJHR_Gym_Management_System.Models
 {
+    // Stores current inventory information for each equipment item
     public class InventoryItem
     {
         [Key]
         [StringLength(20)]
         public string Id { get; set; } = string.Empty;
 
+        // Links inventory record to its equipment
         [Required]
         [StringLength(50)]
         [ForeignKey(nameof(Equipment))]
@@ -37,19 +39,23 @@ namespace RMJHR_Gym_Management_System.Models
         public DateTime UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
 
+        // Used for concurrency control during updates
         [Timestamp]
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
+        // Displays equipment name and calculates current stock status
         public string ItemName => Equipment?.EquipmentName ?? string.Empty;
         public string Status => InventoryStockStatus.Calculate(Quantity, MinimumStockLevel);
         public bool IsLowStock => InventoryStockStatus.IsLowStock(Quantity, MinimumStockLevel);
     }
 
+    // Records all inventory movements such as stock in and stock out
     public class InventoryTransaction
     {
         [Key]
         public long Id { get; set; }
 
+        // Links transaction to inventory item
         [Required]
         [StringLength(20)]
         public string InventoryItemId { get; set; } = string.Empty;
@@ -85,6 +91,7 @@ namespace RMJHR_Gym_Management_System.Models
         [StringLength(500)]
         public string Remarks { get; set; } = string.Empty;
 
+        // Stores remaining balance after transaction
         public int BalanceAfter { get; set; }
 
         public bool IsVoided { get; set; }
@@ -95,12 +102,14 @@ namespace RMJHR_Gym_Management_System.Models
         public string VoidedBy { get; set; } = string.Empty;
     }
 
+    // Defines available stock-in status values
     public static class StockInStatuses
     {
         public const string Completed = "Completed";
         public const string Voided = "Voided";
     }
 
+    // Stores stock receiving information
     public class StockInHeader
     {
         [Key]
@@ -137,18 +146,22 @@ namespace RMJHR_Gym_Management_System.Models
         [StringLength(100)]
         public string VoidedBy { get; set; } = string.Empty;
 
+        // Contains the equipment items included in the stock entry
         public ICollection<StockInItem> Items { get; set; } = new List<StockInItem>();
     }
 
+    // Stores individual items inside a stock-in transaction
     public class StockInItem
     {
         [Key]
         public long Id { get; set; }
 
+        // Links item to stock-in header
         public long StockInHeaderId { get; set; }
 
         public StockInHeader? StockInHeader { get; set; }
 
+        // Links item to existing inventory record
         [Required]
         [StringLength(20)]
         public string InventoryItemId { get; set; } = string.Empty;
@@ -161,6 +174,7 @@ namespace RMJHR_Gym_Management_System.Models
 
         public Equipment? Equipment { get; set; }
 
+        // Stores equipment details at time of stock entry
         [Required]
         [StringLength(120)]
         public string EquipmentNameSnapshot { get; set; } = string.Empty;
@@ -172,6 +186,7 @@ namespace RMJHR_Gym_Management_System.Models
         public int BalanceAfter { get; set; }
     }
 
+    // Form model used when creating inventory items
     public class InventoryItemForm
     {
         [Required]
@@ -189,6 +204,7 @@ namespace RMJHR_Gym_Management_System.Models
         public string Id { get; set; } = string.Empty;
     }
 
+    // Form model used when editing inventory quantity
     public class InventoryEditForm
     {
         public string Id { get; set; } = string.Empty;
@@ -198,6 +214,7 @@ namespace RMJHR_Gym_Management_System.Models
         public int Quantity { get; set; }
     }
 
+    // Form model for adding stock quantity
     public class InventoryStockInItemForm
     {
         [Required]
@@ -208,6 +225,7 @@ namespace RMJHR_Gym_Management_System.Models
         public int QuantityAdded { get; set; }
     }
 
+    // Form model for stock receiving process
     public class InventoryStockInForm
     {
         [StringLength(30)]
@@ -222,6 +240,7 @@ namespace RMJHR_Gym_Management_System.Models
         public List<InventoryStockInItemForm> Items { get; set; } = new();
     }
 
+    // Form model for removing stock
     public class InventoryStockOutForm
     {
         [Required]
@@ -233,6 +252,7 @@ namespace RMJHR_Gym_Management_System.Models
 
     }
 
+    // Form model for inventory adjustment requiring authorization
     public class InventoryAdjustmentForm
     {
         [Required(ErrorMessage = "Select a stock number.")]
@@ -258,9 +278,12 @@ namespace RMJHR_Gym_Management_System.Models
 
         [StringLength(32)]
         [RegularExpression(@"^\d*$", ErrorMessage = "PIN must contain digits only.")]
+
+        // Administrator verification for sensitive adjustments
         public string AdministratorPin { get; set; } = string.Empty;
     }
 
+    // Stores individual adjustment items
     public class InventoryAdjustmentItemForm
     {
         [Required]

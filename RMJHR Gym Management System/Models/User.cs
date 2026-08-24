@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RMJHR_Gym_Management_System.Models
 {
+    // Represents system users and their access roles
     public class User
     {
         public int Id { get; set; }
@@ -21,6 +22,7 @@ namespace RMJHR_Gym_Management_System.Models
         [Required]
         public string Password { get; set; } = "";
 
+        // Determines user permissions in the system
         [Required]
         public string Role { get; set; } = "Admin";
 
@@ -31,14 +33,17 @@ namespace RMJHR_Gym_Management_System.Models
         public DateTime CreatedAt { get; set; }
     }
 
+    // Stores administrator security PIN information
     public class AdministratorSecurityPin
     {
         public long Id { get; set; }
 
+        // Links security PIN to administrator account
         public int AdministratorUserId { get; set; }
 
         public User? AdministratorUser { get; set; }
 
+        // Stores encrypted administrator PIN
         [Required]
         [StringLength(500)]
         public string PinHash { get; set; } = string.Empty;
@@ -47,6 +52,7 @@ namespace RMJHR_Gym_Management_System.Models
 
         public DateTime UpdatedAt { get; set; }
 
+        // Tracks failed PIN attempts for security
         public int FailedAttemptCount { get; set; }
 
         public DateTime? LockedUntil { get; set; }
@@ -54,6 +60,7 @@ namespace RMJHR_Gym_Management_System.Models
         public bool IsActive { get; set; } = true;
     }
 
+    // Form model used when creating or updating administrator PIN
     public class AdministratorPinForm
     {
         [Required(ErrorMessage = "PIN is required.")]
