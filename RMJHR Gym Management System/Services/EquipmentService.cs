@@ -7,26 +7,34 @@ using RMJHR_Gym_Management_System.Models;
 
 namespace RMJHR_Gym_Management_System.Services;
 
+// Handles equipment, category, inventory, and repair operations
 public sealed class EquipmentService : IEquipmentService
 {
+    // Database connection
     private readonly ApplicationDbContext _db;
+    // Provides current application date and time
     private readonly IAppDateTimeProvider _clock;
 
+    // Initializes equipment service
     public EquipmentService(ApplicationDbContext db, IAppDateTimeProvider clock)
     {
         _db = db;
         _clock = clock;
     }
 
+    // Gets equipment list and inventory summary data
     public EquipmentManagementData GetEquipmentManagementData(string? searchTerm = null)
     {
+        // Loads equipment with category information
         var query = _db.Equipment
             .Include(item => item.Category)
             .AsNoTracking();
 
+        // Gets all equipment before filtering
         var all = query.ToList();
 
         var normalizedSearch = searchTerm?.Trim();
+        // Filters equipment using search text
         if (!string.IsNullOrWhiteSpace(normalizedSearch))
         {
             query = query.Where(item =>
@@ -37,7 +45,7 @@ public sealed class EquipmentService : IEquipmentService
         }
 
         var items = query.ToList();
-
+        // Returns equipment list with quantity summaries
         return new EquipmentManagementData(
             items.OrderByDescending(item => EquipmentNumber(item.EquipmentId)).ThenBy(item => item.EquipmentName).Select(item => CloneEquipment(item)).ToList(),
             all.Count,
@@ -48,12 +56,14 @@ public sealed class EquipmentService : IEquipmentService
             all.Sum(item => item.BrokenQuantity));
     }
 
+    // Gets active equipment categories only
     public IReadOnlyList<EquipmentCategory> GetActiveCategories() => _db.EquipmentCategories
         .AsNoTracking()
         .Where(category => category.IsActive && !category.IsDeleted)
         .OrderBy(category => category.CategoryName)
         .ToList();
 
+    // Gets category list with equipment count
     public IReadOnlyList<EquipmentCategorySummary> GetCategories() => _db.EquipmentCategories
         .AsNoTracking()
         .Where(category => category.IsActive && !category.IsDeleted)
@@ -64,16 +74,20 @@ public sealed class EquipmentService : IEquipmentService
             category.Equipment.Count))
         .ToList();
 
+    // Adds a new equipment category
     public EquipmentCategoryOperationResult AddCategory(string name)
     {
+        // Removes extra spaces from category name
         var normalizedName = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedName)) return CategoryFailure("Category name is required.");
 
         try
         {
+            // Prevents duplicate category names
             if (_db.EquipmentCategories.Any(category => category.CategoryName == normalizedName))
                 return CategoryFailure("A category with this name already exists.");
 
+            // Creates new category record
             var category = new EquipmentCategory
             {
                 CategoryName = normalizedName,
@@ -86,42 +100,53 @@ public sealed class EquipmentService : IEquipmentService
         }
         catch (DbUpdateException)
         {
+            // Handles database saving errors
             return CategoryFailure("The category could not be added. Please try again.");
         }
     }
 
+    // Updates an existing equipment category
     public EquipmentCategoryOperationResult UpdateCategory(int id, string name)
     {
+        // Removes extra spaces from category name
         var normalizedName = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedName)) return CategoryFailure("Category name is required.");
 
         try
         {
+            // Finds the active category to update
             var category = _db.EquipmentCategories.SingleOrDefault(item => item.CategoryId == id && item.IsActive && !item.IsDeleted);
             if (category is null) return CategoryFailure("The selected category was not found.");
+            // Prevents duplicate category names
             if (_db.EquipmentCategories.Any(item => item.CategoryId != id && item.CategoryName == normalizedName))
                 return CategoryFailure("A category with this name already exists.");
 
+            // Updates category name
             category.CategoryName = normalizedName;
             _db.SaveChanges();
             return CategorySuccess("Category updated successfully.", CloneCategory(category));
         }
         catch (DbUpdateConcurrencyException)
         {
+            // Handles changes made by another user
             return CategoryFailure("This category was changed by another user. Reload the page and try again.");
         }
         catch (DbUpdateException)
         {
+            // Handles database update errors
             return CategoryFailure("The category could not be updated. Please try again.");
         }
     }
 
+    // Deletes an equipment category
     public EquipmentCategoryOperationResult DeleteCategory(int id)
     {
         try
         {
+            // Finds the selected category
             var category = _db.EquipmentCategories.SingleOrDefault(item => item.CategoryId == id && item.IsActive && !item.IsDeleted);
             if (category is null) return CategoryFailure("The selected category was not found.");
+            // Prevents deleting categories still assigned to equipment
             if (_db.Equipment.Any(item => item.CategoryId == id))
                 return CategoryFailure("This category is currently assigned to equipment and cannot be deleted.");
 
@@ -131,18 +156,24 @@ public sealed class EquipmentService : IEquipmentService
         }
         catch (DbUpdateConcurrencyException)
         {
+            // Handles category changes from another user
             return CategoryFailure("This category was changed by another user. Reload the page and try again.");
         }
         catch (DbUpdateException)
         {
+            // Handles delete database errors
             return CategoryFailure("The category could not be deleted. Please try again.");
         }
     }
 
+    // Gets equipment details by ID
     public Equipment? GetById(string id, bool includeHistory = false)
     {
+        // Cleans the equipment ID
         var normalizedId = id?.Trim() ?? string.Empty;
+        // Loads equipment with category information
         var query = _db.Equipment.Include(item => item.Category).AsNoTracking();
+        // Includes repair history when requested
         if (includeHistory)
         {
             query = query.Include(item => item.RepairHistory);
@@ -151,6 +182,7 @@ public sealed class EquipmentService : IEquipmentService
         var equipment = query.SingleOrDefault(item => item.EquipmentId == normalizedId);
         if (equipment is null) return null;
 
+        // Copies repair history data if available
         var history = includeHistory
             ? equipment.RepairHistory.OrderBy(item => item.CreatedDate).Select(CloneHistory).ToList()
             : null;
@@ -158,8 +190,10 @@ public sealed class EquipmentService : IEquipmentService
         return CloneEquipment(equipment, history);
     }
 
+    // Gets repair history for selected equipment
     public IReadOnlyList<EquipmentRepairHistory> GetRepairHistory(string equipmentId)
     {
+        // Cleans equipment ID
         var normalizedId = equipmentId?.Trim() ?? string.Empty;
         return _db.EquipmentRepairHistory
             .AsNoTracking()
