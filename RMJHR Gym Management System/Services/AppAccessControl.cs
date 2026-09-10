@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Linq;
 
 namespace RMJHR_Gym_Management_System.Services;
 
@@ -16,12 +17,16 @@ public static class AppRoles
     public const string LegacyEmployee = "Employee";
     public const string LegacyStaff = "Staff";
 
+    public const string AdminLabel = "Admin";
+    public const string PaymentsMembershipStaffLabel = "Membership and Payments Staff";
+    public const string EquipmentInventoryStaffLabel = "Equipment and Inventory Staff";
+
     // Roles that can be assigned to users
     public static readonly IReadOnlyList<RoleOption> AssignableRoles =
     [
-        new(Admin, "Admin"),
-        new(PaymentsMembershipStaff, "Membership & Payments Staff"),
-        new(EquipmentInventoryStaff, "Equipment & Inventory Staff")
+        new(Admin, AdminLabel),
+        new(PaymentsMembershipStaff, PaymentsMembershipStaffLabel),
+        new(EquipmentInventoryStaff, EquipmentInventoryStaffLabel)
     ];
 
     // Converts old or invalid role values into valid stored roles
@@ -31,14 +36,28 @@ public static class AppRoles
         // Uses default role if no role is provided
         if (string.IsNullOrWhiteSpace(value)) return PaymentsMembershipStaff;
         if (value.Equals(Admin, StringComparison.OrdinalIgnoreCase)) return Admin;
-        if (value.Equals(EquipmentInventoryStaff, StringComparison.OrdinalIgnoreCase)) return EquipmentInventoryStaff;
-        // Converts old staff roles into Membership & Payments Staff
+        if (value.Equals(EquipmentInventoryStaff, StringComparison.OrdinalIgnoreCase) ||
+            value.Equals(EquipmentInventoryStaffLabel, StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Equipment & Inventory Staff", StringComparison.OrdinalIgnoreCase))
+            return EquipmentInventoryStaff;
+        // Converts old staff roles into Membership and Payments Staff
         if (value.Equals(PaymentsMembershipStaff, StringComparison.OrdinalIgnoreCase) ||
+            value.Equals(PaymentsMembershipStaffLabel, StringComparison.OrdinalIgnoreCase) ||
+            IsMembershipStaffAlias(value) ||
             value.Equals(LegacyEmployee, StringComparison.OrdinalIgnoreCase) ||
             value.Equals(LegacyStaff, StringComparison.OrdinalIgnoreCase))
             return PaymentsMembershipStaff;
 
         return value;
+    }
+
+    private static bool IsMembershipStaffAlias(string value)
+    {
+        var compact = new string(value.Where(char.IsLetterOrDigit).ToArray());
+        return compact.Equals("membershippaymentsstaff", StringComparison.OrdinalIgnoreCase) ||
+            compact.Equals("paymentsmembershipstaff", StringComparison.OrdinalIgnoreCase) ||
+            compact.Equals("membershipandpaymentsstaff", StringComparison.OrdinalIgnoreCase) ||
+            compact.Equals("paymentsandmembershipstaff", StringComparison.OrdinalIgnoreCase);
     }
 
     // Checks if the stored role is allowed in the system
@@ -56,9 +75,9 @@ public static class AppRoles
         var normalized = NormalizeStoredRole(role);
         return normalized switch
         {
-            Admin => "Admin",
-            PaymentsMembershipStaff => "Membership & Payments Staff",
-            EquipmentInventoryStaff => "Equipment & Inventory Staff",
+            Admin => AdminLabel,
+            PaymentsMembershipStaff => PaymentsMembershipStaffLabel,
+            EquipmentInventoryStaff => EquipmentInventoryStaffLabel,
             _ => "Staff"
         };
     }

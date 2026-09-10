@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Security.Claims;
 using RMJHR_Gym_Management_System.Models;
 using RMJHR_Gym_Management_System.Services;
 
@@ -43,6 +44,8 @@ public class EquipmentModel : PageModel
     // Adds a new equipment record after validation
     public IActionResult OnPostAddEquipment()
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         RemoveUnrelatedModelStateErrors("NewEquipment");
         var name = NewEquipment.EquipmentName?.Trim() ?? string.Empty;
         var description = NormalizeOptionalDescription(NewEquipment.Description);
@@ -57,13 +60,15 @@ public class EquipmentModel : PageModel
 
         if (!ModelState.IsValid) return Failure(GetValidationErrors());
 
-        var result = _equipmentService.Add(name, description, categoryId, OperatorDisplayRole());
+        var result = _equipmentService.Add(name, description, categoryId, OperatorRole(), OperatorUserId());
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
     // Adds a new equipment category
     public IActionResult OnPostAddCategory(string categoryName)
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         var result = _equipmentService.AddCategory(categoryName);
         return result.Success
             ? CategoryResponse(true, result.Message, result.Category)
@@ -73,6 +78,8 @@ public class EquipmentModel : PageModel
     // Updates an existing equipment category
     public IActionResult OnPostUpdateCategory(int categoryId, string categoryName)
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         var result = _equipmentService.UpdateCategory(categoryId, categoryName);
         return result.Success
             ? CategoryResponse(true, result.Message, result.Category)
@@ -82,6 +89,8 @@ public class EquipmentModel : PageModel
     // Deletes an equipment category
     public IActionResult OnPostDeleteCategory(int categoryId)
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         var result = _equipmentService.DeleteCategory(categoryId);
         return result.Success
             ? CategoryResponse(true, result.Message, result.Category)
@@ -94,6 +103,8 @@ public class EquipmentModel : PageModel
     // Updates existing equipment information
     public IActionResult OnPostUpdateEquipment()
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         RemoveUnrelatedModelStateErrors("SelectedEquipment");
         var id = SelectedEquipment.EquipmentId?.Trim() ?? string.Empty;
         var name = SelectedEquipment.EquipmentName?.Trim() ?? string.Empty;
@@ -118,17 +129,23 @@ public class EquipmentModel : PageModel
     // Deletes an equipment record
     public IActionResult OnPostDelete(string id)
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         var result = _equipmentService.Delete(id);
         return result.Success ? DataResponse(true, result.Message) : Failure(new Dictionary<string, string[]> { [string.Empty] = [result.Message] });
     }
 
     // Sends equipment for repair
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Marks repaired equipment as available
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Returns detailed equipment information
     public JsonResult OnGetEquipmentDetails(string equipmentId) => new(ToEquipment(_equipmentService.GetById(equipmentId)));
@@ -242,5 +259,10 @@ public class EquipmentModel : PageModel
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
     }
 
-    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
+    private bool CanUpdateEquipmentStatus() => AppPermissions.CanManageInventory(User);
+
+    private string OperatorRole() => AppRoles.Label(User.FindFirstValue(ClaimTypes.Role));
+
+    private int? OperatorUserId() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
 }

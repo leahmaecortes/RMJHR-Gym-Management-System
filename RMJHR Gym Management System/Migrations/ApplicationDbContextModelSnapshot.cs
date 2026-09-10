@@ -424,6 +424,9 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
@@ -456,6 +459,8 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.HasKey("RepairHistoryId");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("EquipmentId", "CreatedDate");
 
@@ -535,6 +540,9 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsVoided")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -590,6 +598,8 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("InventoryItemId", "TransactionDate");
 
@@ -966,6 +976,9 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
@@ -1008,6 +1021,8 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("StockNumber")
                         .IsUnique();
@@ -1238,6 +1253,13 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RMJHR_Gym_Management_System.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByUser");
+
                     b.Navigation("Equipment");
                 });
 
@@ -1254,13 +1276,30 @@ namespace RMJHR_Gym_Management_System.Migrations
 
             modelBuilder.Entity("RMJHR_Gym_Management_System.Models.InventoryTransaction", b =>
                 {
+                    b.HasOne("RMJHR_Gym_Management_System.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("RMJHR_Gym_Management_System.Models.InventoryItem", "InventoryItem")
                         .WithMany()
                         .HasForeignKey("InventoryItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("CreatedByUser");
+
                     b.Navigation("InventoryItem");
+                });
+
+            modelBuilder.Entity("RMJHR_Gym_Management_System.Models.StockInHeader", b =>
+                {
+                    b.HasOne("RMJHR_Gym_Management_System.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByUser");
                 });
 
             modelBuilder.Entity("RMJHR_Gym_Management_System.Models.Member", b =>

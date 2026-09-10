@@ -154,6 +154,6 @@ public interface IStockReportService
     Task<StockReportDeliveryDetails?> GetDeliveryDetailsAsync(string deliveryReference, string transactionType, DateTime? deliveryDate = null);
     Task<IReadOnlyList<StockReportInventoryOption>> GetInventoryOptionsAsync();
     Task<InventoryReportResult> GetInventoryReportAsync(InventoryReportFilter filter);
-    Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null);
-    Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName);
+    Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, int? userId = null, string? authorisedBy = null);
+    Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName, int? userId = null);
 }

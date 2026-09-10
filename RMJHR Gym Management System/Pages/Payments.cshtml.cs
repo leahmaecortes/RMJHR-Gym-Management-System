@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Security.Claims;
 using RMJHR_Gym_Management_System.Models;
 using RMJHR_Gym_Management_System.Services;
 
@@ -111,7 +112,7 @@ public class PaymentsModel : PageModel
         return RedirectToPage();
     }
 
-    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
+    private string OperatorDisplayRole() => AppRoles.Label(User.FindFirstValue(ClaimTypes.Role));
 
     private static object ToMemberSearch(MembershipMemberSummary item) => new
     {

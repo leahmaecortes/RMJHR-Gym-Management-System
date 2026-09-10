@@ -51,6 +51,10 @@ public class EquipmentRepairHistory
     [StringLength(120)]
     public string CreatedBy { get; set; } = string.Empty;
 
+    public int? CreatedByUserId { get; set; }
+
+    public User? CreatedByUser { get; set; }
+
     // Navigation property for related equipment
     public Equipment? Equipment { get; set; }
 }

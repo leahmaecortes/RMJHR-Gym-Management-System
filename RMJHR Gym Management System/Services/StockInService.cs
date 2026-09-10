@@ -25,10 +25,18 @@ public sealed class StockInService : IStockInService
         return stockNumber;
     }
 
-    public async Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName)
+    public async Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName, int? userId = null)
     {
         var validationMessage = ValidateForm(form);
         if (!string.IsNullOrWhiteSpace(validationMessage)) return Failure(validationMessage);
+
+        // Keep the service protected even if it is called outside the Razor Page handler.
+        var actor = userId.HasValue
+            ? await _db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == userId.Value && item.IsActive)
+            : null;
+        var actorRole = AppRoles.NormalizeStoredRole(actor?.Role);
+        if (actor is null || (actorRole != AppRoles.Admin && actorRole != AppRoles.EquipmentInventoryStaff))
+            return Failure("Only Admin and Equipment and Inventory Staff can create stock-in transactions.");
 
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         try
@@ -48,8 +56,8 @@ public sealed class StockInService : IStockInService
 
             var now = _clock.Now;
             var stockNumber = await ResolveStockNumberAsync(now.Year, form.StockNumber);
-            var createdBy = string.IsNullOrWhiteSpace(userName) ? "System" : userName.Trim();
-            var header = BuildHeader(form, stockNumber, createdBy, now);
+            var createdBy = await AuditRoleAsync(userName, userId);
+            var header = BuildHeader(form, stockNumber, createdBy, userId, now);
 
             _db.StockInHeaders.Add(header);
             await _db.SaveChangesAsync();
@@ -66,7 +74,7 @@ public sealed class StockInService : IStockInService
                 item.UpdatedAt = now;
 
                 _db.StockInItems.Add(BuildDeliveryItem(header.Id, item, requestedItem.QuantityAdded, newQuantity));
-                _db.InventoryTransactions.Add(BuildInventoryHistory(item, requestedItem.QuantityAdded, newQuantity, stockNumber, createdBy, now));
+                _db.InventoryTransactions.Add(BuildInventoryHistory(item, requestedItem.QuantityAdded, newQuantity, stockNumber, createdBy, userId, now));
 
                 changedItemIds.Add(item.Id);
             }
@@ -118,7 +126,8 @@ public sealed class StockInService : IStockInService
             ItemCount = header.Items.Count,
             TotalQuantity = header.Items.Sum(item => item.Quantity),
             header.Remarks,
-            header.CreatedBy
+            header.CreatedBy,
+            CreatedByUserRole = header.CreatedByUser == null ? null : header.CreatedByUser.Role
         })
         .ToList()
         .Select(header => new StockInDeliverySummary(
@@ -129,7 +138,7 @@ public sealed class StockInService : IStockInService
             header.ItemCount,
             header.TotalQuantity,
             header.Remarks,
-            StaffDisplayName.ForInventoryAuditValue(header.CreatedBy)))
+            StaffDisplayName.ForStockReportRole(null, header.CreatedBy, _db.Users.AsNoTracking().ToList())))
         .ToList();
 
     public StockInDeliveryDetails? GetDeliveryDetails(string stockNumber)
@@ -148,6 +157,7 @@ public sealed class StockInService : IStockInService
                 header.ReferenceNumber,
                 header.Remarks,
                 header.CreatedBy,
+                CreatedByUserRole = header.CreatedByUser == null ? null : header.CreatedByUser.Role,
                 Items = header.Items
                     .OrderBy(item => item.EquipmentNameSnapshot)
                     .Select(item => new
@@ -170,7 +180,7 @@ public sealed class StockInService : IStockInService
                 header.Supplier ?? string.Empty,
                 header.ReferenceNumber,
                 header.Remarks,
-                StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
+                StaffDisplayName.ForStockReportRole(null, header.CreatedBy, _db.Users.AsNoTracking().ToList()),
                 header.Items
                     .Select(item => new StockInDeliveryItemDetails(
                         item.EquipmentId,
@@ -200,14 +210,15 @@ public sealed class StockInService : IStockInService
         .Select(item => new RequestedStockInItem(Normalize(item.ItemId), item.QuantityAdded))
         .ToList();
 
-    private static StockInHeader BuildHeader(InventoryStockInForm form, string stockNumber, string createdBy, DateTime now) => new()
+    private static StockInHeader BuildHeader(InventoryStockInForm form, string stockNumber, string createdBy, int? createdByUserId, DateTime now) => new()
     {
         StockNumber = stockNumber,
         DeliveryDate = form.DeliveryDate.Date,
         Supplier = NormalizeOptional(form.Supplier),
         ReferenceNumber = string.Empty,
         Remarks = string.Empty,
-        CreatedBy = StaffDisplayName.ForInventoryAuditValue(createdBy),
+        CreatedBy = createdBy,
+        CreatedByUserId = createdByUserId,
         CreatedDate = now,
         LastUpdated = now,
         Status = StockInStatuses.Completed
@@ -229,6 +240,7 @@ public sealed class StockInService : IStockInService
         int balanceAfter,
         string stockNumber,
         string createdBy,
+        int? createdByUserId,
         DateTime now) => new()
         {
             InventoryItemId = item.Id,
@@ -236,7 +248,8 @@ public sealed class StockInService : IStockInService
             Type = "Stock In",
             Quantity = quantityAdded,
             TransactionDate = now,
-            UserName = StaffDisplayName.ForInventoryAuditValue(createdBy),
+            UserName = createdBy,
+            CreatedByUserId = createdByUserId,
             ReferenceNumber = stockNumber,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -299,6 +312,20 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
         .ToList();
 
     private static StockInOperationResult Failure(string message) => new(false, message);
+    private static string AuditName(string? value)
+    {
+        var normalized = Normalize(value);
+        return string.IsNullOrWhiteSpace(normalized) ? "System" : normalized;
+    }
+
+    private async Task<string> AuditRoleAsync(string? value, int? userId)
+    {
+        var user = userId.HasValue
+            ? await _db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == userId.Value)
+            : null;
+        return StaffDisplayName.ForStockReportRole(user, AuditName(value));
+    }
+
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
     private static string? NormalizeOptional(string? value)
     {

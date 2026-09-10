@@ -30,8 +30,9 @@ public sealed class StockReportService : IStockReportService
         var pageIndex = filter.PageIndex <= 0 ? 1 : filter.PageIndex;
         var normalizedType = Normalize(filter.TransactionType);
 
-        var stockInDeliveries = await GetStockInSummariesAsync(filter);
-        var movementDeliveries = await GetTransactionSummariesAsync(filter);
+        var auditUsers = await _db.Users.AsNoTracking().ToListAsync();
+        var stockInDeliveries = await GetStockInSummariesAsync(filter, auditUsers);
+        var movementDeliveries = await GetTransactionSummariesAsync(filter, auditUsers);
 
         var combined = stockInDeliveries
             .Concat(movementDeliveries)
@@ -63,7 +64,7 @@ public sealed class StockReportService : IStockReportService
             : await GetTransactionDetailsAsync(reference, type, deliveryDate);
     }
 
-    private async Task<List<StockReportDeliverySummary>> GetStockInSummariesAsync(StockReportFilter filter)
+    private async Task<List<StockReportDeliverySummary>> GetStockInSummariesAsync(StockReportFilter filter, IReadOnlyList<Models.User> auditUsers)
     {
         var selectedDateRange = GetStockReportDateRange(filter);
         var query = _db.StockInHeaders.AsNoTracking();
@@ -73,6 +74,7 @@ public sealed class StockReportService : IStockReportService
         query = ApplyHeaderFilters(query, filter);
 
         var headers = await query
+            .Include(header => header.CreatedByUser)
             .Include(header => header.Items)
                 .ThenInclude(item => item.Equipment)
             .OrderByDescending(header => header.DeliveryDate)
@@ -96,12 +98,12 @@ public sealed class StockReportService : IStockReportService
                 header.Supplier ?? string.Empty,
                 header.ReferenceNumber,
                 header.Remarks,
-                StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
+                StaffDisplayName.ForStockReportRole(header.CreatedByUser, header.CreatedBy, auditUsers),
                 header.Status))
             .ToList();
     }
 
-    private async Task<List<StockReportDeliverySummary>> GetTransactionSummariesAsync(StockReportFilter filter)
+    private async Task<List<StockReportDeliverySummary>> GetTransactionSummariesAsync(StockReportFilter filter, IReadOnlyList<Models.User> auditUsers)
     {
         var selectedDateRange = GetStockReportDateRange(filter);
         var query = _db.InventoryTransactions.AsNoTracking()
@@ -154,6 +156,7 @@ public sealed class StockReportService : IStockReportService
                 Description = item.InventoryItem == null || item.InventoryItem.Equipment == null ? string.Empty : item.InventoryItem.Equipment.Description,
                 item.Quantity,
                 item.UserName,
+                CreatedByUserRole = item.CreatedByUser == null ? null : item.CreatedByUser.Role,
                 item.Remarks
             })
             .ToListAsync();
@@ -175,7 +178,7 @@ public sealed class StockReportService : IStockReportService
                     string.Empty,
                     first.ReferenceNumber,
                     first.Remarks,
-                    StaffDisplayName.ForInventoryAuditValue(first.UserName),
+                    StaffDisplayName.ForStockReportRole(null, first.UserName, auditUsers),
                     "Completed");
             })
             .ToList();
@@ -208,6 +211,7 @@ public sealed class StockReportService : IStockReportService
                 header.ReferenceNumber,
                 header.Remarks,
                 header.CreatedBy,
+                CreatedByUserRole = header.CreatedByUser == null ? null : header.CreatedByUser.Role,
                 header.Status,
                 header.CreatedDate,
                 Items = header.Items
@@ -251,7 +255,7 @@ public sealed class StockReportService : IStockReportService
             header.Supplier ?? string.Empty,
             header.ReferenceNumber,
             header.Remarks,
-            StaffDisplayName.ForInventoryAuditValue(header.CreatedBy),
+            DisplayName(header.CreatedByUserRole, header.CreatedBy),
             header.Status,
             header.Items.Select(item =>
             {
@@ -314,6 +318,7 @@ public sealed class StockReportService : IStockReportService
                 item.Quantity,
                 item.TransactionDate,
                 item.UserName,
+                CreatedByUserRole = item.CreatedByUser == null ? null : item.CreatedByUser.Role,
                 item.ReferenceNumber,
                 item.Remarks,
                 item.BalanceAfter
@@ -346,7 +351,7 @@ public sealed class StockReportService : IStockReportService
             string.Empty,
             first.ReferenceNumber,
             first.Remarks,
-            StaffDisplayName.ForInventoryAuditValue(first.UserName),
+                    DisplayName(first.CreatedByUserRole, first.UserName),
             "Completed",
             transactions.Select(item =>
             {
@@ -708,27 +713,27 @@ public sealed class StockReportService : IStockReportService
         return rows;
     }
 
-    public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, string? authorisedBy = null)
+    public async Task<StockReportMutationResult> UpdateDeliveryAsync(StockReportEditRequest request, string? userName, int? userId = null, string? authorisedBy = null)
     {
         var type = Normalize(request.TransactionType);
         return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
-            ? await UpdateStockInAsync(request, userName, authorisedBy)
+            ? await UpdateStockInAsync(request, userName, userId, authorisedBy)
             : type.Equals(StockOut, StringComparison.OrdinalIgnoreCase)
-                ? await UpdateStockOutAsync(request, userName, authorisedBy)
+                ? await UpdateStockOutAsync(request, userName, userId, authorisedBy)
                 : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be edited.");
     }
 
-    public async Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName)
+    public async Task<StockReportMutationResult> DeleteDeliveryAsync(string deliveryReference, string transactionType, string? userName, int? userId = null)
     {
         var type = Normalize(transactionType);
         return type.Equals(StockIn, StringComparison.OrdinalIgnoreCase)
-            ? await VoidStockInAsync(deliveryReference, userName)
+            ? await VoidStockInAsync(deliveryReference, userName, userId)
             : type.Equals(StockOut, StringComparison.OrdinalIgnoreCase)
-                ? await VoidStockOutAsync(deliveryReference, userName)
+                ? await VoidStockOutAsync(deliveryReference, userName, userId)
                 : new StockReportMutationResult(false, "Only Stock In and Stock Out transactions can be deleted.");
     }
 
-    private async Task<StockReportMutationResult> UpdateStockInAsync(StockReportEditRequest request, string? userName, string? authorisedBy)
+    private async Task<StockReportMutationResult> UpdateStockInAsync(StockReportEditRequest request, string? userName, int? userId, string? authorisedBy)
     {
         var validation = ValidateEditRequest(request);
         if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
@@ -797,7 +802,7 @@ public sealed class StockReportService : IStockReportService
                     });
                 }
 
-                AddAudit(inventoryItem, EditStockIn, Math.Abs(delta), adjustedQuantity, reference, userName, authorisedBy,
+                AddAudit(inventoryItem, EditStockIn, Math.Abs(delta), adjustedQuantity, reference, userName, userId, authorisedBy,
                     $"Stock-in item edited from {oldQuantity} to {newQuantity}.");
             }
 
@@ -815,7 +820,7 @@ public sealed class StockReportService : IStockReportService
         }
     }
 
-    private async Task<StockReportMutationResult> UpdateStockOutAsync(StockReportEditRequest request, string? userName, string? authorisedBy)
+    private async Task<StockReportMutationResult> UpdateStockOutAsync(StockReportEditRequest request, string? userName, int? userId, string? authorisedBy)
     {
         var validation = ValidateEditRequest(request);
         if (!string.IsNullOrWhiteSpace(validation)) return Failure(validation);
@@ -884,13 +889,14 @@ public sealed class StockReportService : IStockReportService
                         Quantity = newQuantity,
                         TransactionDate = request.DeliveryDate.Date,
                         UserName = UserName(userName),
+                        CreatedByUserId = userId,
                         ReferenceNumber = reference,
                         Remarks = "Stock-out quantity issued.",
                         BalanceAfter = adjustedQuantity
                     });
                 }
 
-                AddAudit(inventoryItem, EditStockOut, Math.Abs(delta), adjustedQuantity, reference, userName, authorisedBy,
+                AddAudit(inventoryItem, EditStockOut, Math.Abs(delta), adjustedQuantity, reference, userName, userId, authorisedBy,
                     $"Stock-out item edited from {oldQuantity} to {newQuantity}.");
             }
 
@@ -905,7 +911,7 @@ public sealed class StockReportService : IStockReportService
         }
     }
 
-    private async Task<StockReportMutationResult> VoidStockInAsync(string deliveryReference, string? userName)
+    private async Task<StockReportMutationResult> VoidStockInAsync(string deliveryReference, string? userName, int? userId)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
@@ -926,7 +932,7 @@ public sealed class StockReportService : IStockReportService
                 if (adjustedQuantity < 0)
                     return Failure($"Stock In {reference} cannot be deleted because it would make {inventoryItem.Equipment.EquipmentName} negative.");
                 ApplyInventoryQuantity(inventoryItem, adjustedQuantity);
-                AddAudit(inventoryItem, VoidStockIn, stockInItem.Quantity, adjustedQuantity, reference, userName, null,
+                AddAudit(inventoryItem, VoidStockIn, stockInItem.Quantity, adjustedQuantity, reference, userName, userId, null,
                     "Stock-in transaction voided and inventory effect reversed.");
             }
 
@@ -945,7 +951,7 @@ public sealed class StockReportService : IStockReportService
         }
     }
 
-    private async Task<StockReportMutationResult> VoidStockOutAsync(string deliveryReference, string? userName)
+    private async Task<StockReportMutationResult> VoidStockOutAsync(string deliveryReference, string? userName, int? userId)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
@@ -967,7 +973,7 @@ public sealed class StockReportService : IStockReportService
                 movement.IsVoided = true;
                 movement.VoidedAt = _clock.Now;
                 movement.VoidedBy = UserName(userName);
-                AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName, null,
+                AddAudit(inventoryItem, VoidStockOut, movement.Quantity, adjustedQuantity, reference, userName, userId, null,
                     "Stock-out transaction voided and inventory effect reversed.");
             }
 
@@ -1079,6 +1085,7 @@ public sealed class StockReportService : IStockReportService
                     Date = item.StockInHeader!.DeliveryDate,
                     Supplier = item.StockInHeader.Supplier ?? string.Empty,
                     PerformedBy = item.StockInHeader.CreatedBy,
+                    PerformedByUserRole = item.StockInHeader.CreatedByUser == null ? null : item.StockInHeader.CreatedByUser.Role,
                     Notes = item.StockInHeader.Remarks
                 })
                 .ToListAsync()
@@ -1092,7 +1099,7 @@ public sealed class StockReportService : IStockReportService
                     Math.Max(0, item.BalanceAfter - item.Quantity),
                     item.BalanceAfter,
                     item.Supplier,
-                    StaffDisplayName.ForInventoryAuditValue(item.PerformedBy),
+                    DisplayName(item.PerformedByUserRole, item.PerformedBy),
                     item.Notes)).ToList()));
         }
 
@@ -1120,7 +1127,8 @@ public sealed class StockReportService : IStockReportService
                 item.BalanceAfter,
                 item.Remarks,
                 item.TransactionDate,
-                item.UserName
+                item.UserName,
+                CreatedByUserRole = item.CreatedByUser == null ? null : item.CreatedByUser.Role
             })
             .ToListAsync();
 
@@ -1137,7 +1145,7 @@ public sealed class StockReportService : IStockReportService
                 previous,
                 ApplyHistoricalEvent(new HistoricalLedgerEvent(string.Empty, 0, item.InventoryItemId, item.Type, item.Quantity, item.BalanceAfter, item.Remarks, item.TransactionDate, item.TransactionDate, 0), previous),
                 string.Empty,
-                StaffDisplayName.ForInventoryAuditValue(item.UserName),
+                DisplayName(item.CreatedByUserRole, item.UserName),
                 item.Remarks);
         }));
 
@@ -1268,6 +1276,7 @@ public sealed class StockReportService : IStockReportService
         int balanceAfter,
         string reference,
         string? userName,
+        int? userId,
         string? authorisedBy,
         string remarks)
     {
@@ -1284,6 +1293,7 @@ public sealed class StockReportService : IStockReportService
             Quantity = Math.Max(0, quantity),
             TransactionDate = _clock.Now,
             UserName = initiator,
+            CreatedByUserId = userId,
             ReferenceNumber = reference,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -1506,6 +1516,9 @@ public sealed class StockReportService : IStockReportService
 
     private static StockReportMutationResult Failure(string message) => new(false, message);
     private static string UserName(string? userName) => StaffDisplayName.ForInventoryAuditValue(userName);
+    private static string DisplayName(string? role, string? legacyName, IEnumerable<Models.User>? users = null)
+        => StaffDisplayName.ForStockReportRole(null, role ?? legacyName, users);
+
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
     private static string? NormalizeOptional(string? value)
     {

@@ -79,6 +79,10 @@ namespace RMJHR_Gym_Management_System.Models
         [StringLength(100)]
         public string UserName { get; set; } = string.Empty;
 
+        public int? CreatedByUserId { get; set; }
+
+        public User? CreatedByUser { get; set; }
+
         [StringLength(120)]
         public string ReferenceNumber { get; set; } = string.Empty;
 
@@ -133,6 +137,10 @@ namespace RMJHR_Gym_Management_System.Models
 
         [StringLength(100)]
         public string CreatedBy { get; set; } = string.Empty;
+
+        public int? CreatedByUserId { get; set; }
+
+        public User? CreatedByUser { get; set; }
 
         public DateTime CreatedDate { get; set; }
 
@@ -311,5 +319,6 @@ namespace RMJHR_Gym_Management_System.Models
         bool IsAdministrator,
         bool RequiresAdministratorPin,
         string InitiatedBy,
+        int? InitiatedByUserId,
         string? AdministratorPin);
 }

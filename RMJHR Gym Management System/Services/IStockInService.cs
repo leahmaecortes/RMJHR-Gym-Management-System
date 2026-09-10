@@ -37,7 +37,7 @@ public sealed record StockInDeliveryDetails(
 public interface IStockInService
 {
     Task<string> PreviewNextStockNumberAsync();
-    Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName);
+    Task<StockInOperationResult> CreateDeliveryAsync(InventoryStockInForm form, string? userName, int? userId = null);
     IReadOnlyList<StockInDeliverySummary> GetDeliveryHistory(int take = 8);
     StockInDeliveryDetails? GetDeliveryDetails(string stockNumber);
 }

@@ -2,7 +2,7 @@
 @model RMJHR_Gym_Management_System.Pages.PaymentsModel
 @{
     ViewData["Title"] = "Payments";
-    var currentStaffDisplayName = RMJHR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "System");
+    var currentStaffDisplayName = RMJHR_Gym_Management_System.Services.AppRoles.Label(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value);
 }
 
 <style>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using System.Security.Claims;
 using RMJHR_Gym_Management_System.Models;
 using RMJHR_Gym_Management_System.Services;
 using InventoryItemModel = RMJHR_Gym_Management_System.Models.InventoryItem;
@@ -93,7 +94,7 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("editItem", isAjax);
 
-        var result = _inventoryService.Update(SelectedItem, OperatorDisplayRole());
+        var result = _inventoryService.Update(SelectedItem, OperatorRole(), OperatorUserId());
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -140,7 +141,7 @@ public class InventoryManagementModel : PageModel
         if (!ModelState.IsValid)
             return InvalidSubmission("stockIn", isAjax);
 
-        var result = await _stockInService.CreateDeliveryAsync(StockIn, OperatorDisplayRole());
+        var result = await _stockInService.CreateDeliveryAsync(StockIn, OperatorRole(), OperatorUserId());
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -166,7 +167,8 @@ public class InventoryManagementModel : PageModel
         var authorizationResult = _inventoryService.AuthorizeAdjustment(new AdjustmentAuthorizationContext(
             AppPermissions.IsAdmin(User),
             AdjustmentRequiresAdministratorPin,
-            OperatorDisplayRole(),
+            OperatorRole(),
+            OperatorUserId(),
             Adjustment.AdministratorPin));
         if (!authorizationResult.Success)
         {
@@ -185,7 +187,7 @@ public class InventoryManagementModel : PageModel
                 InventoryItemId = item.InventoryItemId,
                 Quantity = item.Quantity
             }).ToList()
-        }, OperatorDisplayRole(), authorizationResult.AuthorisedBy);
+        }, OperatorRole(), OperatorUserId(), authorizationResult.AuthorisedBy);
         if (!result.Success)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -382,7 +384,7 @@ public class InventoryManagementModel : PageModel
             type = transaction.Type,
             quantity = transaction.Quantity,
             transactionDate = transaction.TransactionDate.ToString("MMM dd, yyyy HH:mm"),
-            userName = StaffDisplayName.ForInventoryAuditValue(transaction.UserName),
+            userName = StaffDisplayName.ForStockReportRole(transaction.CreatedByUser, transaction.UserName),
             referenceNumber = transaction.ReferenceNumber,
             remarks = transaction.Remarks,
             balanceAfter = transaction.BalanceAfter
@@ -488,5 +490,8 @@ public class InventoryManagementModel : PageModel
 
     private bool CanStockInAccess() => AppPermissions.CanManageInventory(User);
 
-    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
+    private string OperatorRole() => AppRoles.Label(User.FindFirstValue(ClaimTypes.Role));
+
+    private int? OperatorUserId() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
 }

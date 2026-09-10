@@ -74,6 +74,7 @@ public class ApplicationDbContext : DbContext
         history.Property(item => item.Remarks).HasMaxLength(500);
         history.Property(item => item.CreatedBy).HasMaxLength(120);
         history.HasOne(item => item.Equipment).WithMany(item => item.RepairHistory).HasForeignKey(item => item.EquipmentId).OnDelete(DeleteBehavior.Cascade);
+        history.HasOne(item => item.CreatedByUser).WithMany().HasForeignKey(item => item.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
         history.HasIndex(item => new { item.EquipmentId, item.CreatedDate });
 
         var inventory = modelBuilder.Entity<InventoryItem>();
@@ -113,6 +114,10 @@ public class ApplicationDbContext : DbContext
             .WithMany()
             .HasForeignKey(item => item.InventoryItemId)
             .OnDelete(DeleteBehavior.Restrict);
+        inventoryTransaction.HasOne(item => item.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(item => item.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
         inventoryTransaction.HasIndex(item => new { item.InventoryItemId, item.TransactionDate });
 
         var stockInHeader = modelBuilder.Entity<StockInHeader>();
@@ -125,6 +130,10 @@ public class ApplicationDbContext : DbContext
         stockInHeader.Property(item => item.CreatedBy).HasMaxLength(100).IsRequired();
         stockInHeader.Property(item => item.Status).HasMaxLength(30).IsRequired();
         stockInHeader.Property(item => item.VoidedBy).HasMaxLength(100).IsRequired();
+        stockInHeader.HasOne(item => item.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(item => item.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
         stockInHeader.HasIndex(item => item.StockNumber).IsUnique();
 
         var stockInItem = modelBuilder.Entity<StockInItem>();

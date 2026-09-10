@@ -12,10 +12,10 @@ public interface IInventoryService
     IReadOnlyList<AdjustmentStockNumberOption> GetAdjustmentStockNumbers();
     InventoryItem? GetById(string id);
     bool HasActiveRecordForEquipment(string equipmentId);
-    InventoryOperationResult Add(InventoryItemForm form, string? userName);
-    InventoryOperationResult Update(InventoryEditForm form, string? userName);
+    InventoryOperationResult Add(InventoryItemForm form, string? userName, int? userId = null);
+    InventoryOperationResult Update(InventoryEditForm form, string? userName, int? userId = null);
     InventoryOperationResult Delete(string id);
-    InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName);
+    InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName, int? userId = null);
     InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization);
     AdministratorPinResult AuthorizeAdjustment(AdjustmentAuthorizationContext authorization);
 }

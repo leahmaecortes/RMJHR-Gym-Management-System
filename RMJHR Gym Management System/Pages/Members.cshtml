@@ -3,7 +3,7 @@
 @using RMJHR_Gym_Management_System.Models
 @{
     ViewData["Title"] = "Membership Management";
-    var currentStaffDisplayName = RMJHR_Gym_Management_System.Services.StaffDisplayName.FromClaims(User, "System");
+    var currentStaffDisplayName = RMJHR_Gym_Management_System.Services.AppRoles.Label(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value);
 }
 
 <style>

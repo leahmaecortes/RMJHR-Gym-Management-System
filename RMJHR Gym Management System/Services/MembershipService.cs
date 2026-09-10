@@ -1371,10 +1371,25 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             user.Email == userName ||
             user.FullName == userName);
 
-        return StaffDisplayName.ForAuditValue(userName, matchedUser is null ? null : [matchedUser]);
+        return matchedUser is null
+            ? StaffDisplayName.RoleLabel(userName)
+            : StaffDisplayName.RoleLabel(matchedUser.Role);
     }
 
-    private static string UserName(string? userName) => StaffDisplayName.ForAuditValue(userName);
+    private string UserName(string? userName)
+    {
+        var normalized = userName?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized)) return AppRoles.AdminLabel;
+
+        var matchedUser = _db.Users.AsNoTracking().FirstOrDefault(user =>
+            user.Username == normalized ||
+            user.Email == normalized ||
+            user.FullName == normalized);
+
+        return matchedUser is null
+            ? StaffDisplayName.RoleLabel(normalized)
+            : StaffDisplayName.RoleLabel(matchedUser.Role);
+    }
 }
 
 

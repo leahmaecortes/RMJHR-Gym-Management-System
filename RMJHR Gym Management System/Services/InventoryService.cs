@@ -33,6 +33,7 @@ public sealed class InventoryService : IInventoryService
         .AsNoTracking()
         .Include(item => item.InventoryItem)
             .ThenInclude(item => item!.Equipment)
+        .Include(item => item.CreatedByUser)
         .OrderByDescending(item => item.TransactionDate)
         .ThenByDescending(item => item.Id)
         .ToList();
@@ -90,7 +91,7 @@ public sealed class InventoryService : IInventoryService
             _db.InventoryItems.Any(item => item.EquipmentId == normalizedId && !item.IsDeleted);
     }
 
-    public InventoryOperationResult Add(InventoryItemForm form, string? userName)
+    public InventoryOperationResult Add(InventoryItemForm form, string? userName, int? userId = null)
     {
         var equipmentId = form.EquipmentId?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(equipmentId)) return Failure("Select an existing equipment item.");
@@ -120,7 +121,7 @@ public sealed class InventoryService : IInventoryService
 
             _db.InventoryItems.Add(item);
             AddTransaction(item, "Initial Stock", form.Quantity, form.Quantity,
-                $"Initial stock entry for {equipment.EquipmentName}", userName);
+                $"Initial stock entry for {equipment.EquipmentName}", userName, null, userId);
             SaveAndCommit(transaction);
             return Success("Inventory item added successfully.", LoadForResponse(item.Id));
         }
@@ -143,7 +144,7 @@ public sealed class InventoryService : IInventoryService
         }
     }
 
-    public InventoryOperationResult Update(InventoryEditForm form, string? userName)
+    public InventoryOperationResult Update(InventoryEditForm form, string? userName, int? userId = null)
     {
         if (string.IsNullOrWhiteSpace(form.Id)) return Failure("The selected inventory item was not found.");
         if (form.Quantity < 0) return Failure("Quantity cannot be negative.");
@@ -159,7 +160,7 @@ public sealed class InventoryService : IInventoryService
             item.UpdatedAt = _clock.Now;
 
             if (previousQuantity != form.Quantity)
-                AddTransaction(item, "Inventory Edited", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory quantity adjustment", userName);
+                AddTransaction(item, "Inventory Edited", Math.Abs(form.Quantity - previousQuantity), form.Quantity, "Manual inventory quantity adjustment", userName, null, userId);
 
             SaveAndCommit(transaction);
             return Success("Inventory item updated successfully.", LoadForResponse(item.Id));
@@ -232,10 +233,10 @@ public sealed class InventoryService : IInventoryService
         }
     }
 
-    public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName)
+    public InventoryOperationResult StockOut(InventoryStockOutForm form, string? userName, int? userId = null)
     {
         if (form.QuantityRemoved < 1) return Failure("Quantity removed must be at least 1.");
-        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, generateStockNumber: true);
+        return ChangeQuantity(form.ItemId, -form.QuantityRemoved, "Stock Out", "Stock-out quantity issued.", userName, userId, generateStockNumber: true);
     }
 
     public InventoryOperationResult Adjust(InventoryAdjustmentForm form, AdjustmentAuthorizationContext authorization)
@@ -279,7 +280,10 @@ public sealed class InventoryService : IInventoryService
                 _ => "Exact Quantity Adjustment"
             };
             AddTransaction(item, transactionType, Math.Abs(newQuantity - previousQuantity), newQuantity,
-                BuildAdjustmentRemarks(adjustmentType, previousQuantity, newQuantity, authorizationResult.AuthorisedBy, authorization.RequiresAdministratorPin), authorization.InitiatedBy, stockNumber);
+                BuildAdjustmentRemarks(adjustmentType, previousQuantity, newQuantity, authorizationResult.AuthorisedBy, authorization.RequiresAdministratorPin),
+                authorization.InitiatedBy,
+                stockNumber,
+                authorization.InitiatedByUserId);
             SaveAndCommit(transaction);
             return Success("Inventory adjusted successfully.", LoadForResponse(item.Id));
         }
@@ -314,6 +318,7 @@ public sealed class InventoryService : IInventoryService
         string type,
         string? remarks,
         string? userName,
+        int? userId,
         string? referenceNumber = null,
         bool generateStockNumber = false)
     {
@@ -332,7 +337,7 @@ public sealed class InventoryService : IInventoryService
             item.Quantity = newQuantity;
             item.UpdatedAt = _clock.Now;
             var resolvedReferenceNumber = generateStockNumber ? GenerateNextStockNumber(_clock.Now.Year) : referenceNumber;
-            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, resolvedReferenceNumber);
+            AddTransaction(item, type, Math.Abs(delta), newQuantity, remarks, userName, resolvedReferenceNumber, userId);
             SaveAndCommit(transaction);
             return Success($"{type} recorded successfully.", LoadForResponse(item.Id));
         }
@@ -423,7 +428,8 @@ public sealed class InventoryService : IInventoryService
         int balanceAfter,
         string? remarks,
         string? userName,
-        string? referenceNumber = null)
+        string? referenceNumber = null,
+        int? userId = null)
     {
         _db.InventoryTransactions.Add(new InventoryTransaction
         {
@@ -432,7 +438,8 @@ public sealed class InventoryService : IInventoryService
             Type = type,
             Quantity = Math.Max(0, quantity),
             TransactionDate = _clock.Now,
-            UserName = StaffDisplayName.ForInventoryAuditValue(userName),
+            UserName = AuditName(userName),
+            CreatedByUserId = userId,
             ReferenceNumber = Normalize(referenceNumber),
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -503,5 +510,11 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
 
     private static InventoryOperationResult Success(string message, InventoryItem? item = null) => new(true, message, item);
     private static InventoryOperationResult Failure(string message) => new(false, message);
+    private static string AuditName(string? value)
+    {
+        var normalized = Normalize(value);
+        return string.IsNullOrWhiteSpace(normalized) ? "System" : normalized;
+    }
+
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
 }

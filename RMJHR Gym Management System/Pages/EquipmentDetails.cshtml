@@ -8,6 +8,7 @@
     var brokenEligibleLabel = equipment.UnderRepairQuantity > 0 ? "Under repair" : "Damaged";
     var statusText = equipment.Status == "Active" ? "Good Condition" : equipment.Status;
     var statusClass = equipment.Status == "Under Repair" ? "status-repair" : equipment.Status == "Damaged" ? "status-damaged" : equipment.Status == "Broken" ? "status-broken" : "status-good";
+    var canUpdateEquipmentStatus = Model.CanUpdateEquipmentStatus();
     string RepairActionText(string actionType) => actionType switch
     {
         EquipmentRepairActionTypes.SentToRepair => "Send to Repair",
@@ -49,10 +50,13 @@
             <div class="text-white-50">Equipment ID: @equipment.EquipmentId &middot; @equipment.Category.CategoryName &middot; @(string.IsNullOrWhiteSpace(equipment.Description) ? "-" : equipment.Description)</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.DamagedQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
-            <button id="repairedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#repairedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-check2-circle me-2"></i>Mark as Repaired</button>
-            <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
-            <button id="brokenAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#brokenModal" @(brokenEligibleQuantity == 0 ? "disabled" : "")><i class="bi bi-exclamation-octagon me-2"></i>Mark as Broken</button>
+            @if (canUpdateEquipmentStatus)
+            {
+                <button id="sendRepairAction" class="btn btn-light fw-semibold" data-bs-toggle="modal" data-bs-target="#sendRepairModal" @(equipment.DamagedQuantity == 0 ? "disabled" : "")><i class="bi bi-wrench-adjustable me-2"></i>Send to Repair</button>
+                <button id="repairedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#repairedModal" @(equipment.UnderRepairQuantity == 0 ? "disabled" : "")><i class="bi bi-check2-circle me-2"></i>Mark as Repaired</button>
+                <button id="damagedAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#damagedModal" @(equipment.AvailableQuantity == 0 ? "disabled" : "")><i class="bi bi-shield-x me-2"></i>Mark as Damaged</button>
+                <button id="brokenAction" class="btn btn-outline-light fw-semibold" data-bs-toggle="modal" data-bs-target="#brokenModal" @(brokenEligibleQuantity == 0 ? "disabled" : "")><i class="bi bi-exclamation-octagon me-2"></i>Mark as Broken</button>
+            }
             <a asp-page="/Equipment" asp-route-editId="@equipment.EquipmentId" class="btn btn-outline-light fw-semibold" title="Edit Equipment"><i class="bi bi-pencil-square me-2"></i>Edit Equipment</a>
             <button class="btn btn-outline-light" onclick="deleteEquipment('@equipment.EquipmentId')" title="Delete Equipment"><i class="bi bi-trash"></i></button>
         </div>

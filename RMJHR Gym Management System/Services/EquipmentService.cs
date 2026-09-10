@@ -176,7 +176,8 @@ public sealed class EquipmentService : IEquipmentService
         // Includes repair history when requested
         if (includeHistory)
         {
-            query = query.Include(item => item.RepairHistory);
+            query = query.Include(item => item.RepairHistory)
+                .ThenInclude(item => item.CreatedByUser);
         }
 
         var equipment = query.SingleOrDefault(item => item.EquipmentId == normalizedId);
@@ -197,6 +198,7 @@ public sealed class EquipmentService : IEquipmentService
         var normalizedId = equipmentId?.Trim() ?? string.Empty;
         return _db.EquipmentRepairHistory
             .AsNoTracking()
+            .Include(history => history.CreatedByUser)
             .Where(history => history.EquipmentId == normalizedId)
             .OrderBy(history => history.CreatedDate)
             .ToList()
@@ -226,7 +228,7 @@ public sealed class EquipmentService : IEquipmentService
             (normalizedId == null || item.EquipmentId != normalizedId));
     }
 
-    public EquipmentOperationResult Add(string name, string? description, int categoryId, string? createdBy = null)
+    public EquipmentOperationResult Add(string name, string? description, int categoryId, string? createdBy = null, int? createdByUserId = null)
     {
         var normalizedName = Normalize(name);
         var normalizedDescription = NormalizeOptionalDescription(description);
@@ -266,7 +268,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             equipment.InitializeInventory(0);
 
             _db.Equipment.Add(equipment);
-            EnsureInventoryRecord(equipment, createdBy);
+            EnsureInventoryRecord(equipment, createdBy, createdByUserId);
             _db.SaveChanges();
             transaction.Commit();
             return Success("Equipment added successfully.", CloneEquipment(equipment));
@@ -417,7 +419,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         }
     }
 
-    public EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+    public EquipmentOperationResult SendToRepair(string id, int quantity, string? remarks = null, string? createdBy = null, int? createdByUserId = null) =>
         ExecuteConditionOperation(
             id,
             quantity,
@@ -426,6 +428,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             EquipmentStatuses.UnderRepair,
             remarks,
             createdBy,
+            createdByUserId,
             equipment => equipment.DamagedQuantity == 0
                 ? "This equipment must first be marked as Damaged before it can be sent for repair."
                 : equipment.DamagedQuantity >= quantity
@@ -438,7 +441,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             },
             "Equipment sent to repair.");
 
-    public EquipmentOperationResult MarkAsRepaired(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+    public EquipmentOperationResult MarkAsRepaired(string id, int quantity, string? remarks = null, string? createdBy = null, int? createdByUserId = null) =>
         ExecuteConditionOperation(
             id,
             quantity,
@@ -447,6 +450,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             EquipmentStatuses.Active,
             remarks,
             createdBy,
+            createdByUserId,
             equipment => equipment.UnderRepairQuantity >= quantity
                 ? null
                 : "Quantity cannot exceed the Under Repair Quantity.",
@@ -457,7 +461,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             },
             "Equipment marked as repaired.");
 
-    public EquipmentOperationResult MarkAsDamaged(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+    public EquipmentOperationResult MarkAsDamaged(string id, int quantity, string? remarks = null, string? createdBy = null, int? createdByUserId = null) =>
         ExecuteConditionOperation(
             id,
             quantity,
@@ -466,6 +470,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             EquipmentStatuses.Damaged,
             remarks,
             createdBy,
+            createdByUserId,
             equipment => equipment.AvailableQuantity >= quantity
                 ? null
                 : "Quantity cannot exceed the Available Quantity.",
@@ -476,7 +481,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             },
             "Equipment marked as damaged.");
 
-    public EquipmentOperationResult MarkAsBroken(string id, int quantity, string? remarks = null, string? createdBy = null) =>
+    public EquipmentOperationResult MarkAsBroken(string id, int quantity, string? remarks = null, string? createdBy = null, int? createdByUserId = null) =>
         ExecuteConditionOperation(
             id,
             quantity,
@@ -485,6 +490,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             EquipmentStatuses.Broken,
             remarks,
             createdBy,
+            createdByUserId,
             equipment => BrokenSourceQuantity(equipment) == 0
                 ? "Only damaged or under repair equipment can be marked as broken."
                 : BrokenSourceQuantity(equipment) >= quantity
@@ -506,7 +512,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
                 SyncInventoryQuantity(equipment);
             },
             "Equipment marked as broken.",
-            (equipment, brokenQuantity, actor) => AddBrokenStockOutTransaction(equipment, brokenQuantity, actor));
+            (equipment, brokenQuantity, actor, actorId) => AddBrokenStockOutTransaction(equipment, brokenQuantity, actor, actorId));
 
     private EquipmentOperationResult ExecuteConditionOperation(
         string id,
@@ -516,10 +522,11 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         string newStatus,
         string? remarks,
         string? createdBy,
+        int? createdByUserId,
         Func<Equipment, string?> validate,
         Action<Equipment> update,
         string successMessage,
-        Action<Equipment, int, string?>? afterUpdate = null)
+        Action<Equipment, int, string?, int?>? afterUpdate = null)
     {
         if (quantity <= 0) return Failure("Quantity must be greater than zero.");
 
@@ -535,7 +542,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
 
             var recordedPreviousStatus = previousStatus(equipment);
             update(equipment);
-            afterUpdate?.Invoke(equipment, quantity, createdBy);
+            afterUpdate?.Invoke(equipment, quantity, createdBy, createdByUserId);
             equipment.UpdateStatusFromInventory();
             if (!equipment.HasValidInventoryTotals) return Failure("The quantity balance would become inconsistent.");
 
@@ -548,7 +555,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
                 PreviousStatus = recordedPreviousStatus,
                 NewStatus = newStatus,
                 Remarks = remarks?.Trim() ?? string.Empty,
-                CreatedBy = StaffDisplayName.ForAuditValue(createdBy),
+                CreatedBy = EquipmentAuditRole(createdBy, createdByUserId),
+                CreatedByUserId = createdByUserId,
                 CreatedDate = _clock.Now
             });
 
@@ -585,7 +593,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         transaction.Commit();
     }
 
-    private void EnsureInventoryRecord(Equipment equipment, string? createdBy = null)
+    private void EnsureInventoryRecord(Equipment equipment, string? createdBy = null, int? createdByUserId = null)
     {
         var existingInventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId);
         if (existingInventory is not null)
@@ -623,7 +631,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Type = "Initial Stock",
             Quantity = 0,
             TransactionDate = _clock.Now,
-            UserName = StaffDisplayName.ForInventoryAuditValue(createdBy),
+            UserName = EquipmentAuditRole(createdBy, createdByUserId),
+            CreatedByUserId = createdByUserId,
             ReferenceNumber = string.Empty,
             Purpose = string.Empty,
             IssuedTo = string.Empty,
@@ -640,7 +649,7 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
         inventory.UpdatedAt = _clock.Now;
     }
 
-    private void AddBrokenStockOutTransaction(Equipment equipment, int quantity, string? userName)
+    private void AddBrokenStockOutTransaction(Equipment equipment, int quantity, string? userName, int? userId)
     {
         var inventory = _db.InventoryItems.SingleOrDefault(item => item.EquipmentId == equipment.EquipmentId && !item.IsDeleted);
         if (inventory is null) return;
@@ -653,7 +662,8 @@ IF @lockResult < 0 THROW 51000, 'Equipment ID generation is busy.', 1;");
             Type = "Stock Out",
             Quantity = quantity,
             TransactionDate = _clock.Now,
-            UserName = StaffDisplayName.ForInventoryAuditValue(userName),
+            UserName = EquipmentAuditRole(userName, userId),
+            CreatedByUserId = userId,
             ReferenceNumber = GenerateNextInventoryReference(_clock.Now.Year),
             Purpose = "Equipment Management",
             IssuedTo = string.Empty,
@@ -825,6 +835,30 @@ IF @lockResult < 0 THROW 51001, 'Stock number generation is busy.', 1;");
             NewStatus = item.NewStatus,
             Remarks = item.Remarks,
             CreatedDate = item.CreatedDate,
-            CreatedBy = StaffDisplayName.ForAuditValue(item.CreatedBy)
+            CreatedBy = EquipmentAuditRoleFromStoredValue(item.CreatedByUser?.Role, item.CreatedBy),
+            CreatedByUserId = item.CreatedByUserId,
+            CreatedByUser = item.CreatedByUser
+        };
+
+    private string EquipmentAuditRole(string? submittedRole, int? userId, string? storedValue = null)
+    {
+        var role = userId.HasValue
+            ? _db.Users.AsNoTracking()
+                .Where(user => user.Id == userId.Value)
+                .Select(user => user.Role)
+                .SingleOrDefault()
+            : submittedRole;
+
+        return EquipmentAuditRoleFromStoredValue(role, storedValue);
+    }
+
+    private static string EquipmentAuditRoleFromStoredValue(string? role, string? storedValue = null) =>
+        AppRoles.NormalizeStoredRole(role) switch
+        {
+            AppRoles.Admin => AppRoles.AdminLabel,
+            AppRoles.EquipmentInventoryStaff => AppRoles.EquipmentInventoryStaffLabel,
+            _ => storedValue is not null && storedValue.Equals(AppRoles.AdminLabel, StringComparison.OrdinalIgnoreCase)
+                ? AppRoles.AdminLabel
+                : AppRoles.EquipmentInventoryStaffLabel
         };
 }

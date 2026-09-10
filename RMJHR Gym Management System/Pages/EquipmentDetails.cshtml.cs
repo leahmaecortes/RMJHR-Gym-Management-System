@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Security.Claims;
 using RMJHR_Gym_Management_System.Models;
 using RMJHR_Gym_Management_System.Services;
 
@@ -29,23 +30,33 @@ public class EquipmentDetailsModel : PageModel
 
     // Updates equipment status to repair
     public IActionResult OnPostSendToRepair(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.SendToRepair(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Updates equipment status after repair completion
     public IActionResult OnPostMarkAsRepaired(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.MarkAsRepaired(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Marks equipment as damaged
     public IActionResult OnPostMarkAsDamaged(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.MarkAsDamaged(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Marks equipment as broken
     public IActionResult OnPostMarkAsBroken(string equipmentId, int quantity, string? remarks)
-        => RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorDisplayRole()));
+        => CanUpdateEquipmentStatus()
+            ? RepairResponse(_equipmentService.MarkAsBroken(equipmentId?.Trim() ?? string.Empty, quantity, remarks, OperatorRole(), OperatorUserId()))
+            : Forbid();
 
     // Deletes equipment record
     public IActionResult OnPostDelete(string equipmentId)
     {
+        if (!CanUpdateEquipmentStatus()) return Forbid();
+
         var result = _equipmentService.Delete(equipmentId);
         return new JsonResult(new { success = result.Success, message = result.Message });
     }
@@ -97,5 +108,10 @@ public class EquipmentDetailsModel : PageModel
         createdDate = entry.CreatedDate
     };
 
-    private string OperatorDisplayRole() => StaffDisplayName.FromClaims(User, "System");
+    public bool CanUpdateEquipmentStatus() => AppPermissions.CanManageInventory(User);
+
+    private string OperatorRole() => AppRoles.Label(User.FindFirstValue(ClaimTypes.Role));
+
+    private int? OperatorUserId() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
 }
