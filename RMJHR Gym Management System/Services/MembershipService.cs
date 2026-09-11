@@ -1362,33 +1362,48 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
 
     private string DisplayStaffName(string? userName)
     {
-        if (string.IsNullOrWhiteSpace(userName)) return "System";
-        if (StaffDisplayName.IsKnownAdminAlias(userName) || userName.Trim().Equals("System", StringComparison.OrdinalIgnoreCase))
-            return StaffDisplayName.ForAuditValue(userName);
-
-        var matchedUser = _db.Users.AsNoTracking().FirstOrDefault(user =>
-            user.Username == userName ||
-            user.Email == userName ||
-            user.FullName == userName);
-
-        return matchedUser is null
-            ? StaffDisplayName.RoleLabel(userName)
-            : StaffDisplayName.RoleLabel(matchedUser.Role);
-    }
-
-    private string UserName(string? userName)
-    {
         var normalized = userName?.Trim();
-        if (string.IsNullOrWhiteSpace(normalized)) return AppRoles.AdminLabel;
+        if (string.IsNullOrWhiteSpace(normalized) || normalized.Equals("System", StringComparison.OrdinalIgnoreCase))
+            return AppRoles.AdminLabel;
+        if (StaffDisplayName.IsKnownAdminAlias(normalized)) return AppRoles.AdminLabel;
 
         var matchedUser = _db.Users.AsNoTracking().FirstOrDefault(user =>
             user.Username == normalized ||
             user.Email == normalized ||
             user.FullName == normalized);
+        if (matchedUser is not null)
+            return StaffDisplayName.RoleLabel(matchedUser.Role);
 
-        return matchedUser is null
+        // Member details belong to the membership module. Legacy role labels
+        // without an account link must not retain the old equipment attribution.
+        return AppRoles.PaymentsMembershipStaffLabel;
+    }
+
+    private string UserName(string? userName)
+    {
+        return MembershipAuditRole(userName);
+    }
+
+    // Membership and payment audit columns store a role label, never an account name.
+    // The fallback is the membership role because this service is only used by the
+    // membership/payment workflows.
+    private string MembershipAuditRole(string? value)
+    {
+        var normalized = value?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized) || normalized.Equals("System", StringComparison.OrdinalIgnoreCase))
+            return AppRoles.AdminLabel;
+        if (StaffDisplayName.IsKnownAdminAlias(normalized)) return AppRoles.AdminLabel;
+
+        var matchedUser = _db.Users.AsNoTracking().FirstOrDefault(user =>
+            user.Username == normalized ||
+            user.Email == normalized ||
+            user.FullName == normalized);
+        if (matchedUser is not null)
+            return StaffDisplayName.RoleLabel(matchedUser.Role);
+
+        return StaffDisplayName.IsRoleDisplayLabel(normalized)
             ? StaffDisplayName.RoleLabel(normalized)
-            : StaffDisplayName.RoleLabel(matchedUser.Role);
+            : AppRoles.PaymentsMembershipStaffLabel;
     }
 }
 
