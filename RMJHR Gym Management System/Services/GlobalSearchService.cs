@@ -37,6 +37,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
         return _db.Members
             .AsNoTracking()
             .Include(member => member.CurrentMembershipType)
+            .Where(member => !member.IsArchived)
             .Where(member =>
                 EF.Functions.Like(member.MemberCode, pattern) ||
                 EF.Functions.Like(member.FirstName, pattern) ||

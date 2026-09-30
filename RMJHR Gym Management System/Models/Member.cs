@@ -42,6 +42,16 @@ namespace RMJHR_Gym_Management_System.Models
 
         public bool IsActive { get; set; }
 
+        public bool IsArchived { get; set; }
+
+        public DateTime? ArchivedAt { get; set; }
+
+        public int? ArchivedByUserId { get; set; }
+
+        public DateTime? RestoredAt { get; set; }
+
+        public int? RestoredByUserId { get; set; }
+
         public string? Photo { get; set; }
 
         // Stores all previous and current membership records

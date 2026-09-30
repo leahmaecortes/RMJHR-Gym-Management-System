@@ -636,6 +636,18 @@ namespace RMJHR_Gym_Management_System.Migrations
                     b.Property<DateTime>("ExpirationDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RestoredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RestoredByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -650,6 +662,11 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -683,6 +700,8 @@ namespace RMJHR_Gym_Management_System.Migrations
                         .IsUnique();
 
                     b.HasIndex("MembershipTypeId");
+
+                    b.HasIndex("IsArchived");
 
                     b.ToTable("Members", null, t =>
                         {

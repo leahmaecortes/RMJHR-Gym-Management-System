@@ -182,6 +182,10 @@ public class ApplicationDbContext : DbContext
         member.Property(item => item.Address).HasMaxLength(250).IsRequired();
         member.Property(item => item.MembershipType).HasMaxLength(100).IsRequired();
         member.Property(item => item.IsActive).HasDefaultValue(true);
+        member.Property(item => item.IsArchived).HasDefaultValue(false);
+        member.Property(item => item.RestoredAt);
+        member.Property(item => item.RestoredByUserId);
+        member.HasIndex(item => item.IsArchived);
         member.ToTable("Members", table => table.HasCheckConstraint("CK_Members_MemberCode_Format", "[MemberCode] LIKE N'MBR-[0-9][0-9][0-9][0-9]'"));
         member.HasIndex(item => item.MemberCode).IsUnique();
         member.HasOne(item => item.CurrentMembershipType)

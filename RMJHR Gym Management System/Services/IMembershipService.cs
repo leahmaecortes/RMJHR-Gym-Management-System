@@ -28,7 +28,8 @@ public sealed record MembershipMemberSummary(
     string Status,
     decimal Price,
     decimal AmountPaid,
-    string PaymentStatus);
+    string PaymentStatus,
+    bool IsArchived);
 
 public sealed record MembershipPaymentSummary(string MemberName, string Date, string Method, decimal Amount, string Status);
 
@@ -281,7 +282,8 @@ public interface IMembershipService
     MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName);
     MembershipOperationResult ProcessWalkInPayment(WalkInPaymentForm form, string? userName);
     MembershipOperationResult UpdateMember(MemberEditForm form, string? userName);
-    MembershipOperationResult DeleteMember(int id, string? userName);
+    MembershipOperationResult ArchiveMember(int id, int? archivedByUserId);
+    MembershipOperationResult RestoreMember(int id, int? restoredByUserId);
     MembershipOperationResult RenewMember(int memberId, int membershipTypeId, decimal amountPaid, string? paymentType, string? gCashReferenceNumber, string? userName);
     SalesReportResult GetSalesReport(SalesReportFilter filter);
     MembershipReceiptSummary? GetReceipt(int paymentId);

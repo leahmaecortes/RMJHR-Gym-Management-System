@@ -53,6 +53,7 @@ public sealed class MembershipService : IMembershipService
             .Where(membership =>
                 membershipTypeIds.Contains(membership.MembershipTypeId) &&
                 membership.IsActive &&
+                _db.Members.Any(member => member.Id == membership.MemberId && !member.IsArchived) &&
                 (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.NearExpiry))
             .GroupBy(membership => membership.MembershipTypeId)
             .Select(group => new { MembershipTypeId = group.Key, ActiveMembers = group.Count() })
@@ -251,6 +252,11 @@ public sealed class MembershipService : IMembershipService
             .Where(member => member.CurrentMembership == null || member.CurrentMembership.Status != MembershipStatuses.Cancelled)
             .AsQueryable();
 
+        if (string.Equals(statusFilter, "Archived", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(member => member.IsArchived);
+        else if (!string.Equals(statusFilter, "All", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(member => !member.IsArchived);
+
         var normalizedSearch = memberSearch?.Trim();
         if (!string.IsNullOrWhiteSpace(normalizedSearch))
         {
@@ -267,7 +273,9 @@ public sealed class MembershipService : IMembershipService
         }
 
         if (membershipTypeId is > 0) query = query.Where(member => member.MembershipTypeId == membershipTypeId);
-        if (!string.IsNullOrWhiteSpace(statusFilter))
+        if (!string.IsNullOrWhiteSpace(statusFilter) &&
+            !string.Equals(statusFilter, "Archived", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(statusFilter, "All", StringComparison.OrdinalIgnoreCase))
         {
             query = statusFilter switch
             {
@@ -399,7 +407,7 @@ public sealed class MembershipService : IMembershipService
         var member = _db.Members
             .Include(item => item.CurrentMembership)
             .SingleOrDefault(item => item.Id == form.Id);
-        if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return MembershipOperationResult.Fail("The selected member was not found.");
+        if (member is null || member.IsArchived || member.CurrentMembership?.Status == MembershipStatuses.Cancelled) return MembershipOperationResult.Fail("The selected member was not found.");
 
         try
         {
@@ -419,49 +427,61 @@ public sealed class MembershipService : IMembershipService
         }
     }
 
-    public MembershipOperationResult DeleteMember(int id, string? userName)
+    public MembershipOperationResult ArchiveMember(int id, int? archivedByUserId)
     {
-        using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
         try
         {
-            var member = _db.Members
-                .Include(item => item.CurrentMembership)
-                .SingleOrDefault(item => item.Id == id);
-            if (member is null) return MembershipOperationResult.Fail("Member could not be found or has already been deleted.");
+            using var transaction = _db.Database.BeginTransaction();
+            var member = _db.Members.SingleOrDefault(item => item.Id == id);
+            if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (member.IsArchived) return MembershipOperationResult.Ok("Member is already archived.");
 
-            member.CurrentMembershipId = null;
+            member.IsArchived = true;
+            member.ArchivedAt = _clock.Now;
+            member.ArchivedByUserId = archivedByUserId;
+            member.RestoredAt = null;
+            member.RestoredByUserId = null;
             _db.SaveChanges();
-
-            var attendanceIds = _db.Attendance
-                .Where(item => item.MemberId == id)
-                .Select(item => item.Id)
-                .ToList();
-
-            var queueEntries = _db.AttendanceQueueEntries
-                .Where(item => item.MemberId == id || (item.AttendanceId.HasValue && attendanceIds.Contains(item.AttendanceId.Value)))
-                .ToList();
-            if (queueEntries.Count > 0) _db.AttendanceQueueEntries.RemoveRange(queueEntries);
-
-            var payments = _db.Payments.Where(item => item.MemberId == id).ToList();
-            if (payments.Count > 0) _db.Payments.RemoveRange(payments);
-
-            var attendance = _db.Attendance.Where(item => item.MemberId == id).ToList();
-            if (attendance.Count > 0) _db.Attendance.RemoveRange(attendance);
-
-            var memberships = _db.MemberMemberships.Where(item => item.MemberId == id).ToList();
-            if (memberships.Count > 0) _db.MemberMemberships.RemoveRange(memberships);
-
-            _db.Members.Remove(member);
-            _db.SaveChanges();
-            SyncMemberNumberSequenceToCurrentMembers();
             transaction.Commit();
-            return MembershipOperationResult.Ok("Member deleted successfully.");
+            return MembershipOperationResult.Ok("Member archived successfully.");
         }
-        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        catch (DbUpdateException ex)
         {
-            transaction.Rollback();
-            _logger.LogError(ex, "Failed to permanently delete member {MemberId} by {UserName}.", id, UserName(userName));
-            return MembershipOperationResult.Fail("The member could not be deleted safely. Please try again.");
+            _logger.LogError(ex, "Failed to archive member {MemberId} by user {UserId}.", id, archivedByUserId);
+            return MembershipOperationResult.Fail("The member could not be archived. Please try again.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected failure archiving member {MemberId} by user {UserId}.", id, archivedByUserId);
+            return MembershipOperationResult.Fail("The member could not be archived. Please try again.");
+        }
+    }
+
+    public MembershipOperationResult RestoreMember(int id, int? restoredByUserId)
+    {
+        try
+        {
+            using var transaction = _db.Database.BeginTransaction();
+            var member = _db.Members.SingleOrDefault(item => item.Id == id);
+            if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (!member.IsArchived) return MembershipOperationResult.Ok("Member is already active.");
+
+            member.IsArchived = false;
+            member.RestoredAt = _clock.Now;
+            member.RestoredByUserId = restoredByUserId;
+            _db.SaveChanges();
+            transaction.Commit();
+            return MembershipOperationResult.Ok("Member restored successfully.");
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogError(ex, "Failed to restore member {MemberId} by user {UserId}.", id, restoredByUserId);
+            return MembershipOperationResult.Fail("The member could not be restored. Please try again.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected failure restoring member {MemberId} by user {UserId}.", id, restoredByUserId);
+            return MembershipOperationResult.Fail("The member could not be restored. Please try again.");
         }
     }
     public MembershipOperationResult EnrollMember(MemberEnrollmentForm form, string? userName)
@@ -596,7 +616,7 @@ public sealed class MembershipService : IMembershipService
                 .Include(item => item.CurrentMembership)
                     .ThenInclude(membership => membership!.MembershipType)
                 .SingleOrDefault(item => item.Id == memberId);
-            if (member is null) return MembershipOperationResult.Fail("The selected member was not found.");
+            if (member is null || member.IsArchived) return MembershipOperationResult.Fail("The selected member was not found.");
             var renewalBaseMembership = member.CurrentMembership ?? _db.MemberMemberships
                 .Include(membership => membership.MembershipType)
                 .Where(membership => membership.MemberId == member.Id && membership.Status != MembershipStatuses.Cancelled)
@@ -828,7 +848,7 @@ public sealed class MembershipService : IMembershipService
 
         var activeMembers = _db.Members
             .Include(member => member.CurrentMembership)
-            .Where(member => member.CurrentMembership != null)
+            .Where(member => !member.IsArchived && member.CurrentMembership != null)
             .ToList();
         foreach (var member in activeMembers)
         {
@@ -1262,7 +1282,8 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
             current?.Status ?? (member.IsActive ? MembershipStatuses.Active : MembershipStatuses.Expired),
             current?.PriceSnapshot ?? 0m,
             amountPaid,
-            current?.PaymentStatus ?? string.Empty);
+            current?.PaymentStatus ?? string.Empty,
+            member.IsArchived);
     }
 
     private static string Clean(string? value) => value?.Trim() ?? string.Empty;
@@ -1319,11 +1340,11 @@ IF @lockResult < 0 THROW 51003, 'Membership renewal is busy.', 1;");
         var contactNumber = Clean(form.ContactNumber);
         var birthDate = form.BirthDate?.Date;
 
-        return _db.Members.Any(member =>
-            (!string.IsNullOrWhiteSpace(contactNumber) && member.ContactNumber == contactNumber) ||
-            (member.FirstName.ToUpper() == firstName &&
-             member.LastName.ToUpper() == lastName &&
-             (!birthDate.HasValue || member.BirthDate == birthDate.Value)));
+        return _db.Members.Any(member => !member.IsArchived &&
+            ((!string.IsNullOrWhiteSpace(contactNumber) && member.ContactNumber == contactNumber) ||
+             (member.FirstName.ToUpper() == firstName &&
+              member.LastName.ToUpper() == lastName &&
+              (!birthDate.HasValue || member.BirthDate == birthDate.Value))));
     }
 
     private static string? NormalizeOptional(string? value)

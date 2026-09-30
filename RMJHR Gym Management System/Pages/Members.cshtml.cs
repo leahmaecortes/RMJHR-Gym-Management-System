@@ -74,10 +74,17 @@ public class MembersModel : PageModel
         return ResultResponse(result);
     }
 
-    // Deletes a member record
-    public IActionResult OnPostDeleteMember(int id)
+    // Archives a member without deleting related history
+    public IActionResult OnPostArchiveMember(int id)
     {
-        var result = _membershipService.DeleteMember(id, OperatorDisplayRole());
+        var result = _membershipService.ArchiveMember(id, OperatorUserId());
+        return ResultResponse(result);
+    }
+
+    // Restores an archived member
+    public IActionResult OnPostRestoreMember(int id)
+    {
+        var result = _membershipService.RestoreMember(id, OperatorUserId());
         return ResultResponse(result);
     }
 
@@ -163,6 +170,7 @@ public class MembersModel : PageModel
         price = item.Price,
         amountPaid = item.AmountPaid,
         paymentStatus = item.PaymentStatus
+        ,isArchived = item.IsArchived
     };
 
     private static object ToMemberDetails(MemberDetailsSummary item) => new
@@ -257,6 +265,8 @@ public class MembersModel : PageModel
     }
 
     private string OperatorDisplayRole() => AppRoles.Label(User.FindFirstValue(ClaimTypes.Role));
+
+    private int? OperatorUserId() => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }
 
 

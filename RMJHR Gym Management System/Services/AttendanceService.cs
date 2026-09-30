@@ -40,7 +40,7 @@ public sealed class AttendanceService : IAttendanceService
             .AsNoTracking()
             .Include(member => member.CurrentMembership)
                 .ThenInclude(membership => membership!.MembershipType)
-            .Where(member => member.CurrentMembership != null && member.CurrentMembership.Status != MembershipStatuses.Cancelled)
+            .Where(member => !member.IsArchived && member.CurrentMembership != null && member.CurrentMembership.Status != MembershipStatuses.Cancelled)
             .Where(member =>
                 member.MemberCode.ToUpper().Contains(upper) ||
                 member.FirstName.ToUpper().Contains(upper) ||
@@ -488,7 +488,7 @@ public sealed class AttendanceService : IAttendanceService
                     .ThenInclude(membership => membership!.MembershipType)
                 .SingleOrDefault(item => item.Id == memberId);
             // Checks if member can enter the gym.
-            if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled)
+            if (member is null || member.IsArchived || member.CurrentMembership?.Status == MembershipStatuses.Cancelled)
                 return AttendanceOperationResult.Fail("The selected member could not be found.");
             if (!member.IsActive) return AttendanceOperationResult.Fail("This membership is inactive.");
             if (member.CurrentMembership is null) return AttendanceOperationResult.Fail("This member is not currently eligible to check in.");
@@ -610,7 +610,7 @@ public sealed class AttendanceService : IAttendanceService
     private static string ValidateMemberForAttendance(Member? member, DateTime now)
     {
         // Checks if member exists and membership is not cancelled
-        if (member is null || member.CurrentMembership?.Status == MembershipStatuses.Cancelled)
+        if (member is null || member.IsArchived || member.CurrentMembership?.Status == MembershipStatuses.Cancelled)
             return "The selected member could not be found.";
         // Checks if account is active
         if (!member.IsActive) return "This membership is inactive.";
